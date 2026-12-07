@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.npm-cache/
+
+# Env & Secrets
+.env
+.env.*
+!.env.example
+
+# Build outputs
+dist/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# AI / Tooling local caches
+.codegraph/
+graphify-out/
+
+# Documentation & AI context (kept local only)
+docs/
+design/
+AGENTS.md
+CLAUDE.md
