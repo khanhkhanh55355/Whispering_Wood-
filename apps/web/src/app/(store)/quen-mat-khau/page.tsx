@@ -1,7 +1,2 @@
-﻿export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/(store)/quen-mat-khau</h1>
-    </main>
-  );
-}
+import { AuthForm } from '@/features/account/AuthForm';
+export default function Page() { return <AuthForm mode="forgot" />; }

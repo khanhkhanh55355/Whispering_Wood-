@@ -1,0 +1,22 @@
+import type * as A from '@/types/auth.types';
+import type { Order, OrderItem, OrderStatus } from '@/types/orders.types';
+import { get, post, patch, remove, segment } from './client';
+export const authApi = {
+  register: (body: A.RegisterRequest) => post<A.UserProfile>('/auth/register', body),
+  login: (body: A.LoginRequest) => post<A.AuthSession>('/auth/login', body, { quiet: true }),
+  google: (body: A.GoogleLoginRequest) => post<A.AuthSession>('/auth/google', body, { quiet: true }),
+  verifyEmail: (body: A.TokenRequest) => post<A.UserProfile>('/auth/verify-email', body, { quiet: true }),
+  forgotPassword: (body: A.EmailRequest) => post<{ message: string }>('/auth/forgot-password', body, { quiet: true }),
+  resetPassword: (body: A.ResetPasswordRequest) => post<null>('/auth/reset-password', body, { quiet: true }),
+  changePassword: (body: A.ChangePasswordRequest) => post<A.AuthSession>('/auth/change-password', body),
+  logout: () => post<null>('/auth/logout'),
+  me: (quiet = false) => get<A.UserProfile>('/me', undefined, { quiet }),
+  updateProfile: (body: A.UpdateProfileRequest) => patch<A.UserProfile>('/me', body),
+  deleteAccount: (body: A.DeleteAccountRequest) => post<null>('/me/delete-account', body),
+  addresses: () => get<A.Address[]>('/me/addresses'),
+  createAddress: (body: A.CreateAddressRequest) => post<A.Address>('/me/addresses', body),
+  updateAddress: (id: string, body: A.UpdateAddressRequest) => patch<A.Address>(`/me/addresses/${segment(id)}`, body),
+  deleteAddress: (id: string) => remove(`/me/addresses/${segment(id)}`),
+  orders: (query?: { page?: number; limit?: number; status?: OrderStatus }) => get<(Order & { items: OrderItem[] })[]>('/me/orders', query),
+  points: (query?: { page?: number; limit?: number }) => get<A.MyPoints>('/me/points', query),
+};

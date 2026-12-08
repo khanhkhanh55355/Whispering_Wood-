@@ -1,0 +1,88 @@
+const { test, afterEach } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+// Run the actual TS helpers with the installed compiler; no second test runtime.
+const cache = new Map();
+function load(file) {
+  const full = path.resolve(__dirname, '..', file);
+  if (cache.has(full)) return cache.get(full).exports;
+  const module = { exports: {} }; cache.set(full, module);
+  const source = ts.transpileModule(fs.readFileSync(full, 'utf8'), { fileName: full, compilerOptions: { esModuleInterop: true, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX } }).outputText;
+  const localRequire = name => {
+    if (!name.startsWith('.') && !name.startsWith('@/')) return require(name);
+    let target = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(full), name);
+    if (!path.extname(target)) target += '.ts';
+    if (target.endsWith('.json')) return JSON.parse(fs.readFileSync(target, 'utf8'));
+    return load(path.relative(path.resolve(__dirname, '..'), target));
+  };
+  new Function('require', 'module', 'exports', source)(localRequire, module, module.exports);
+  return module.exports;
+}
+const client = load('src/lib/api/client.ts');
+const nativeFetch = global.fetch; const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+afterEach(() => { global.fetch = nativeFetch; delete global.window; if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL; else process.env.NEXT_PUBLIC_API_URL = originalUrl; });
+const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+test('API preserves pagination and sends cookies, headers and encoded filters', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1/';
+  let request;
+  global.fetch = async (url, init) => { request = { url, init }; return json({ success: true, data: [], meta: { page: 2, limit: 24, total: 40 } }); };
+  const result = await client.api('/products', { query: { q: 'Moon & Sun', tags: ['a', 'b'], isOwnBrand: false, ignored: undefined }, headers: { 'x-test': 'value' } });
+  const url = new URL(request.url); assert.equal(url.pathname, '/api/v1/products'); assert.equal(url.searchParams.get('q'), 'Moon & Sun'); assert.deepEqual(url.searchParams.getAll('tags'), ['a', 'b']); assert.equal(url.searchParams.get('isOwnBrand'), 'false'); assert.equal(url.searchParams.has('ignored'), false);
+  assert.equal(request.init.credentials, 'include'); assert.equal(request.init.headers.get('x-test'), 'value'); assert.equal(request.init.cache, 'no-store'); assert.equal(result.meta.total, 40);
+});
+test('normalized 401/403/503 errors retain code and notify the shell', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1'; const events = [];
+  global.window = { dispatchEvent: event => events.push(event.detail) };
+  for (const [status, code] of [[401, 'AUTH_INVALID_CREDENTIALS'], [403, 'GUEST_ORDER_NOT_ALLOWED'], [503, 'STORE_PAUSED']]) {
+    global.fetch = async () => json({ success: false, error: { code, message: 'Expected', details: [{ field: 'email', issue: 'invalid' }] } }, status);
+    await assert.rejects(client.get('/me'), error => error instanceof client.AppError && error.status === status && error.code === code && error.details[0].field === 'email');
+  }
+  assert.equal(events.length, 3);
+});
+test('network failures, non-JSON responses and rate limiting are actionable; abort stays an abort', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  global.fetch = async () => { throw new TypeError('offline'); }; await assert.rejects(client.get('/me'), { code: 'NETWORK_ERROR' });
+  global.fetch = async () => new Response('<html>error</html>', { status: 502 }); await assert.rejects(client.get('/me'), { code: 'INVALID_RESPONSE', status: 502 });
+  global.fetch = async () => json({ success: false, error: { code: 'RATE_LIMIT_EXCEEDED', message: 'Wait' } }, 429, { 'Retry-After': '17' }); await assert.rejects(client.get('/me'), { retryAfter: 17 });
+  global.fetch = async () => { throw new DOMException('aborted', 'AbortError'); }; await assert.rejects(client.get('/me'), { name: 'AbortError' });
+});
+test('guest credentials stay in headers and raw Excel does not become JSON', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1'; const calls = [];
+  global.fetch = async (url, init) => { calls.push({ url, init }); return json({ success: true, data: null }); };
+  const { supportApi } = load('src/lib/api/support.api.ts'); const { ordersApi } = load('src/lib/api/orders.api.ts'); const { adminApi } = load('src/lib/api/admin.api.ts');
+  await supportApi.sendLive({ body: 'Hello' }, 'guest-chat'); await ordersApi.detail('WW/123', 'order-token');
+  const file = new Blob(['sku,stockQuantity\nA,1'], { type: 'text/csv' }); await adminApi.importInventory(file, true);
+  assert.equal(calls[0].init.headers.get('x-guest-chat-token'), 'guest-chat'); assert.equal(JSON.parse(calls[0].init.body).body, 'Hello');
+  assert.equal(calls[1].init.headers.get('x-guest-order-token'), 'order-token'); assert.match(calls[1].url, /WW%2F123$/);
+  assert.equal(calls[2].init.body, file); assert.equal(calls[2].init.headers.get('Content-Type'), 'text/csv'); assert.match(calls[2].url, /dryRun=true/);
+});
+test('binary export and signed upload preserve provider fields without leaking shop credentials', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  global.fetch = async () => new Response('csv-data'); const blob = await client.api('/admin/inventory/export-excel', { binary: true }); assert.equal(await blob.text(), 'csv-data');
+  let request; global.fetch = async (url, init) => { request = { url, init }; return json({ secure_url: 'https://res.cloudinary.com/demo/image/upload/a.png' }); };
+  const signature = { uploadUrl: 'https://api.cloudinary.com/v1_1/demo/image/upload', apiKey: 'public-key', signature: 'signature', params: { overwrite: false, public_id: 'uuid', folder: 'whispering/tickets/123', timestamp: 1, allowed_formats: 'png' } };
+  await client.uploadSignedMedia(signature, new File(['image'], 'a.png', { type: 'image/png' }));
+  assert.equal(request.init.credentials, 'omit'); assert.equal(request.init.body.get('overwrite'), 'false'); assert.equal(request.init.body.get('folder'), 'whispering/tickets/123'); assert.equal(request.init.headers, undefined);
+  await assert.rejects(client.uploadSignedMedia({ ...signature, uploadUrl: 'https://attacker.test/upload' }, new File(['x'], 'x.png')), { code: 'INVALID_UPLOAD_URL' });
+});
+test('ticket window keeps the original completion deadline through refund and fails closed on missing timestamps', () => {
+  const { isTicketWindowOpen } = load('src/features/support/ticketWindow.ts'); const completedAt = '2026-12-01T00:00:00Z'; const start = Date.parse(completedAt);
+  assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: true }, start + 47 * 3600000), true);
+  assert.equal(isTicketWindowOpen({ completedAt, status: 'REFUNDED', isTicketWindowOpen: true }, start + 49 * 3600000), false);
+  assert.equal(isTicketWindowOpen({ completedAt: null, status: 'COMPLETED', isTicketWindowOpen: true }, start), false);
+  assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: false }, start), false);
+});
+test('locale parity, Vietnamese fallback, integer money and Vietnam timezone', () => {
+  const { getDictionary, resolveLocale, localizedContent } = load('src/lib/i18n.ts'); const base = Object.keys(getDictionary('vi').ui).sort();
+  for (const locale of ['vi', 'en', 'zh', 'ko']) { const dict = getDictionary(locale); assert.deepEqual(Object.keys(dict.ui).sort(), base); assert.ok(Object.values(dict.ui).every(value => value && !value.includes('??'))); }
+  assert.equal(resolveLocale('ja'), 'vi'); assert.equal(localizedContent({ vi: 'Gốc' }, 'ko'), 'Gốc');
+  const { formatMoney, formatDate } = load('src/lib/format.ts'); assert.match(formatMoney(3000000000), /VNĐ$/); assert.throws(() => formatMoney(1.5), RangeError); assert.throws(() => formatMoney(NaN), RangeError);
+  assert.match(formatDate('2026-12-01T20:00:00Z', 'en'), /2 Dec 2026/);
+});
+test('password byte limit and return URL reject unsafe inputs', () => {
+  const { validPassword, safeNext } = load('src/features/account/useAuthForm.ts');
+  assert.equal(validPassword('Password123'), true); assert.equal(validPassword('password123'), false); assert.equal(validPassword('Aa1' + '界'.repeat(24)), false);
+  assert.equal(safeNext('//evil.test'), '/tai-khoan'); assert.equal(safeNext('/\\evil.test'), '/tai-khoan'); assert.equal(safeNext('/thanh-toan?ok=1'), '/thanh-toan?ok=1');
+});

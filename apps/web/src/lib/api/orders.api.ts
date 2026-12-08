@@ -1,0 +1,15 @@
+import type * as O from '@/types/orders.types';
+import { get, post, patch, remove, segment } from './client';
+function changed<T>(result: T) { if (typeof window !== 'undefined') window.dispatchEvent(new Event('ww:cart-updated')); return result; }
+export const ordersApi = {
+  cart: () => get<O.CloudCart>('/cart'),
+  saveCart: (body: O.CartWriteRequest) => post<O.CloudCart>('/cart', body).then(changed),
+  updateCart: (body: O.CartPatchRequest) => patch<O.CloudCart>('/cart', body).then(changed),
+  deleteCart: (body: O.CartDeleteRequest = {}) => remove<O.CloudCart>('/cart', body).then(changed),
+  validate: (body: O.BasketRequest) => post<O.OrderPreview>('/cart/validate', body),
+  preview: (body: O.BasketRequest) => post<O.OrderPreview>('/orders/preview', body),
+  create: (body: O.CheckoutRequest) => post<O.CreatedOrder>('/orders', body),
+  detail: (code: string, guestOrderToken?: string) => get<O.OrderDetail>(`/orders/${segment(code)}`, undefined, { guestOrderToken }),
+  lookup: (body: O.GuestOrderLookup) => post<O.OrderDetail>('/orders/lookup', body),
+  cancel: (code: string, body: O.CancelOrderRequest = {}) => post<O.Order>(`/orders/${segment(code)}/cancel`, body),
+};

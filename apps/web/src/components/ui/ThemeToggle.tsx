@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { useLocale } from '@/features/account/AppProviders';
 
 export interface ThemeToggleProps {
   compact?: boolean;
@@ -13,9 +14,11 @@ export interface ThemeToggleProps {
  */
 export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProps) {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const { t } = useLocale();
 
   useEffect(() => {
-    const saved = window.localStorage.getItem('ww-theme');
+    let saved: string | null = null;
+    try { saved = window.localStorage.getItem('ww-theme'); } catch { /* Storage may be unavailable in private mode. */ }
     const current = document.documentElement.getAttribute('data-theme');
     const resolved = saved === 'light' || saved === 'dark' ? saved : current === 'light' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', resolved);
@@ -25,7 +28,7 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', next);
-    window.localStorage.setItem('ww-theme', next);
+    try { window.localStorage.setItem('ww-theme', next); } catch { /* Theme still works for this visit. */ }
     setTheme(next);
   };
 
@@ -33,8 +36,10 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === 'dark' ? 'Chuyển sang Light Mode' : 'Chuyển sang Dark Mode'}
-      className={`inline-flex min-h-[40px] items-center gap-2 border px-3 py-1.5 text-xs font-medium tracking-wider uppercase transition-colors cursor-pointer ${className}`}
+      aria-label={t(theme === 'dark' ? 'light' : 'dark')}
+      aria-pressed={theme === 'light'}
+      className={`ww-button ${className}`}
+      data-variant="secondary"
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
@@ -43,7 +48,7 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
       }}
     >
       {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
-      {!compact && <span className="font-mono-meta">{theme === 'dark' ? 'LIGHT' : 'DARK'}</span>}
+      {!compact && <span>{t(theme === 'dark' ? 'light' : 'dark')}</span>}
     </button>
   );
 }

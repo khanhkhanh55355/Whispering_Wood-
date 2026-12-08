@@ -1,0 +1,67 @@
+import type * as C from '@/types/catalog.types';
+import type * as A from '@/types/auth.types';
+import type * as O from '@/types/orders.types';
+import type * as S from '@/types/support.types';
+import type { Locale } from '@/types/common.types';
+import { api, get, post, patch, put, remove, segment } from './client';
+type PageQuery = { page?: number; limit?: number };
+export type AdminProduct = C.Product;
+type Resources = { products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
+function accounts(group: 'customers' | 'staff') {
+  const path = `/admin/${group}`;
+  return {
+    list: (query?: PageQuery) => get<A.UserProfile[]>(path, query),
+    detail: (id: string) => get<A.UserProfile>(`${path}/${segment(id)}`),
+    create: (body: A.AdminCreateAccountRequest) => post<A.UserProfile>(path, body),
+    update: (id: string, body: A.AdminUpdateAccountRequest) => patch<A.UserProfile>(`${path}/${segment(id)}`, body),
+    delete: (id: string, body: A.ReasonRequest) => remove(`${path}/${segment(id)}`, body),
+  };
+}
+export const adminApi = {
+  dashboard: () => get<S.AdminDashboard>('/admin/dashboard'),
+  orders: (query?: Pick<S.StaffOrderQuery, 'page' | 'limit' | 'status'>) => get<S.StaffOrder[]>('/admin/orders', query),
+  order: (id: string) => get<S.StaffOrder>(`/admin/orders/${segment(id)}`),
+  cancel: (id: string, body: A.ReasonRequest) => post<O.Order>(`/admin/orders/${segment(id)}/cancel`, body),
+  refund: (id: string, body: O.RefundRequest) => post<O.RefundRecord>(`/admin/orders/${segment(id)}/refund`, body),
+  unmatched: (query?: PageQuery) => get<O.UnmatchedPayment[]>('/admin/sepay/unmatched', query),
+  matchPayment: (body: O.ManualMatchRequest) => post<O.Order>('/admin/sepay/unmatched', body),
+  customers: accounts('customers'), staff: accounts('staff'),
+  list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
+  detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
+  createProduct: (body: C.ProductCreateInput) => post<AdminProduct>('/admin/products', body),
+  updateProduct: (id: string, body: C.ProductPatchInput) => patch<AdminProduct>(`/admin/products/${segment(id)}`, body),
+  deleteProduct: (id: string) => remove(`/admin/products/${segment(id)}`),
+  createVariant: (id: string, body: C.VariantCreateInput) => post<C.ProductVariant>(`/admin/products/${segment(id)}/variants`, body),
+  updateVariant: (id: string, variant: string, body: C.VariantPatchInput) => patch<C.ProductVariant>(`/admin/products/${segment(id)}/variants/${segment(variant)}`, body),
+  deleteVariant: (id: string, variant: string) => remove(`/admin/products/${segment(id)}/variants/${segment(variant)}`),
+  translation: (id: string, locale: Locale, body: C.TranslationInput) => put<C.ProductTranslation>(`/admin/products/${segment(id)}/translations/${locale}`, body),
+  deleteTranslation: (id: string, locale: Locale) => remove(`/admin/products/${segment(id)}/translations/${locale}`),
+  media: (id: string, media: C.MediaInput[]) => put<C.ProductMedia[]>(`/admin/products/${segment(id)}/media`, { media }),
+  tags: (id: string, tagIds: string[]) => put<{ tagIds: string[] }>(`/admin/products/${segment(id)}/tags`, { tagIds }),
+  createCombo: (body: C.ComboInput) => post<C.Combo>('/admin/combos', body),
+  updateCombo: (id: string, body: Partial<C.ComboInput>) => patch<C.Combo>(`/admin/combos/${segment(id)}`, body),
+  deleteCombo: (id: string) => remove(`/admin/combos/${segment(id)}`),
+  createVoucher: (body: C.VoucherInput) => post<C.Voucher>('/admin/vouchers', body),
+  updateVoucher: (id: string, body: Partial<C.VoucherInput>) => patch<C.Voucher>(`/admin/vouchers/${segment(id)}`, body),
+  deleteVoucher: (id: string) => remove(`/admin/vouchers/${segment(id)}`),
+  createBanner: (body: C.BannerInput) => post<C.Banner>('/admin/banners', body),
+  updateBanner: (id: string, body: Partial<C.BannerInput>) => patch<C.Banner>(`/admin/banners/${segment(id)}`, body),
+  deleteBanner: (id: string) => remove(`/admin/banners/${segment(id)}`),
+  createTag: (body: C.TagInput) => post<C.Tag>('/admin/tags', body),
+  updateTag: (id: string, body: Partial<C.TagInput>) => patch<C.Tag>(`/admin/tags/${segment(id)}`, body),
+  deleteTag: (id: string) => remove(`/admin/tags/${segment(id)}`),
+  createCategory: (body: Pick<C.Category, 'code' | 'slug'> & { sortOrder?: number }) => post<C.Category>('/admin/categories', body),
+  updateCategory: (id: string, body: Partial<Pick<C.Category, 'slug' | 'sortOrder'>>) => patch<C.Category>(`/admin/categories/${segment(id)}`, body),
+  deleteCategory: (id: string) => remove(`/admin/categories/${segment(id)}`),
+  savePolicy: (slug: string, body: C.PolicyInput) => put<C.PolicyPage>(`/admin/policies/${segment(slug)}`, body),
+  deletePolicy: (id: string) => remove(`/admin/policies/${segment(id)}`),
+  moderateReview: (id: string, isVisible: boolean) => patch<C.AdminReview>(`/admin/reviews/${segment(id)}`, { isVisible }),
+  deleteReview: (id: string) => remove(`/admin/reviews/${segment(id)}`),
+  settings: () => get<C.StoreSetting>('/admin/settings'),
+  updateSettings: (body: C.SettingsInput) => put<C.StoreSetting>('/admin/settings', body),
+  auditLogs: (query?: PageQuery) => get<C.AuditLog[]>('/admin/audit-logs', query),
+  adjustInventory: (body: C.InventoryAdjustment) => post<C.ProductVariant>('/admin/inventory/adjust', body),
+  importInventory: (file: Blob, dryRun = true) => post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun }, headers: { 'Content-Type': file.type === 'text/csv' ? 'text/csv' : 'application/octet-stream' } }),
+  exportInventory: (format: 'xlsx' | 'csv' = 'xlsx') => api('/admin/inventory/export-excel', { query: { format }, binary: true }),
+  signMedia: (body: S.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
+};

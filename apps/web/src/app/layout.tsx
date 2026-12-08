@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
-import { Philosopher } from 'next/font/google';
+import { Cormorant_Garamond, Be_Vietnam_Pro, JetBrains_Mono } from 'next/font/google';
+import { AppProviders } from '@/features/account/AppProviders';
+import { ErrorPopup } from '@/components/ui/ErrorPopup';
 import './globals.css';
 
-const philosopher = Philosopher({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '700'],
-  variable: '--font-sans',
-});
+const sans = Be_Vietnam_Pro({ subsets: ['latin', 'vietnamese'], weight: ['400', '500', '600', '700'], variable: '--font-sans', display: 'swap' });
+const display = Cormorant_Garamond({ subsets: ['latin', 'vietnamese'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
+const mono = JetBrains_Mono({ subsets: ['latin', 'vietnamese'], variable: '--font-mono', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Whispering Woods — Tarot & Spiritual Sanctuary',
@@ -18,10 +18,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="vi"
       data-theme="dark"
-      className={philosopher.variable}
+      className={`${sans.variable} ${display.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
-      <body>{children}</body>
+      <body><AppProviders>{children}<ErrorPopup /></AppProviders></body>
     </html>
   );
 }

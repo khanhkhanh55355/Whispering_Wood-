@@ -28,13 +28,15 @@ export function ForestBackground({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ForestEngineHandle | null>(null);
+  const sensitivityRef = useRef(sensitivity);
+  sensitivityRef.current = sensitivity;
 
   useEffect(() => {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
     if (!stage || !canvas) return;
 
-    const handle = mountForestBackground(canvas, stage, { sensitivity, seed });
+    const handle = mountForestBackground(canvas, stage, { sensitivity: sensitivityRef.current, seed });
     engineRef.current = handle;
 
     return () => {
