@@ -1,6 +1,6 @@
 {
   "brand": "Whispering Woods",
-  "nav": { "tarot": "Tarot", "oracle": "Oracle", "lenormand": "Lenormand", "accessory": "Accessories" },
+  "nav": { "tarot": "Tarot", "oracle": "Oracle", "lenormand": "Lenormand", "accessory": "Accessories", "other": "Other" },
   "emptyCategory": "This category will be updated soon",
   "freeshipBadge": "Your order qualifies for Free Standard Shipping"
 }

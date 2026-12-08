@@ -1,0 +1,16 @@
+﻿import { Router } from 'express';
+import * as controller from '../controllers/auth.controller';
+import * as schema from '../validators/auth.schema';
+import { validate, asyncHandler } from '../middlewares/validate.middleware';
+import { requireAuth } from '../middlewares/auth.middleware';
+import { authRateLimit } from '../middlewares/rateLimit.middleware';
+export const authRouter = Router();
+authRouter.use(authRateLimit);
+authRouter.post('/register', validate(schema.registerSchema), asyncHandler(controller.register));
+authRouter.post('/login', validate(schema.loginSchema), asyncHandler(controller.login));
+authRouter.post('/google', validate(schema.googleSchema), asyncHandler(controller.google));
+authRouter.post('/verify-email', validate(schema.tokenSchema), asyncHandler(controller.verifyEmail));
+authRouter.post('/forgot-password', validate(schema.emailRequestSchema), asyncHandler(controller.forgotPassword));
+authRouter.post('/reset-password', validate(schema.resetSchema), asyncHandler(controller.resetPassword));
+authRouter.post('/change-password', requireAuth, validate(schema.changePasswordSchema), asyncHandler(controller.changePassword));
+authRouter.post('/logout', requireAuth, asyncHandler(controller.logout));

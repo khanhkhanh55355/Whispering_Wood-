@@ -34,6 +34,7 @@ enum CategoryCode {
   ORACLE
   LENORMAND
   ACCESSORY
+  OTHER
 }
 
 enum OriginCountry {
@@ -393,6 +394,7 @@ model InventoryLog {
   variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
 
   @@index([variantId, createdAt(sort: Desc)])
+  @@index([referenceId, variantId])
 }
 
 model Review {
@@ -673,6 +675,7 @@ model StoreSetting {
   shopBirthdayDay    Int      @default(29)
   birthdayUserOffer  Json?
   birthdayShopOffer  Json?
+  maxOrderDiscountPercent Int?
   messengerPageUrl   String?
   b2bHotline         String?
   updatedAt          DateTime @updatedAt @db.Timestamptz(6)

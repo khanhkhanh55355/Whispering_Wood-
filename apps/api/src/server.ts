@@ -1,0 +1,25 @@
+import { env } from './config/env';
+import { createApp } from './app';
+import { prisma } from './lib/prisma';
+import { startReleaseExpiredOrdersJob } from './jobs/release-expired-orders.job';
+import { startSupabaseKeepaliveJob } from './jobs/supabase-keepalive.job';
+
+const app = createApp();
+const stopExpiry = startReleaseExpiredOrdersJob();
+const stopKeepalive = startSupabaseKeepaliveJob();
+
+const server = app.listen(env.PORT, () => {
+  console.log(`Whispering API running on http://localhost:${env.PORT}`);
+});
+
+async function shutdown() {
+  stopExpiry();
+  stopKeepalive();
+  server.close(async () => {
+    await prisma.$disconnect();
+    process.exit(0);
+  });
+}
+
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

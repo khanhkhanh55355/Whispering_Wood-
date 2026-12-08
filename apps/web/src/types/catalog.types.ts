@@ -1,0 +1,79 @@
+import type { ISODate, Locale, Vnd, Role } from './common.types';
+
+export type OriginCountry = 'CN' | 'VN' | 'US' | 'EU' | 'JP' | 'KR' | 'OTHER';
+export type CategoryCode = 'TAROT' | 'ORACLE' | 'LENORMAND' | 'ACCESSORY' | 'OTHER';
+export type TarotSystem = 'RWS' | 'THOTH' | 'MARSEILLE' | 'OTHER';
+export type SkillLevel = 'BEGINNER' | 'INTERMEDIATE' | 'COLLECTOR';
+export type StockMode = 'IN_STOCK' | 'ORDER' | 'PRE_ORDER' | 'OUT_OF_STOCK';
+export type GuidebookType = 'PRINTED' | 'QR_PDF' | 'NONE';
+export interface Category { id: string; code: CategoryCode; slug: string; sortOrder: number }
+export interface ProductTranslation { id: string; productId: string; locale: Locale; title: string; shortSummary: string | null; storyMarkdown: string | null }
+export interface ProductVariant {
+  id: string; productId: string; sku: string; slug: string; nameVi: string; nameEn: string | null;
+  price: Vnd; salePrice: Vnd | null; saleStartAt: ISODate | null; saleEndAt: ISODate | null;
+  stockQuantity: number; lowStockThreshold: number; allowOrder: boolean; isPreOrder: boolean;
+  etaText: string | null; etaDate: ISODate | null; isLimited: boolean; cardCount: number | null;
+  cardSizeMm: string | null; paperGsm: string | null; cardFinish: string | null; edgeFinish: string | null; boxType: string | null;
+  guidebookType: GuidebookType; guidebookLang: string | null; warehouseCode: string; isActive: boolean; sortOrder: number;
+}
+export interface CatalogVariant extends ProductVariant { stockMode: StockMode; isOnSale: boolean; effectivePrice: Vnd }
+export interface ProductMedia { id: string; productId: string; variantId: string | null; mediaType: 'IMAGE' | 'VIDEO'; url: string; publicId: string; role: 'COVER' | 'SAMPLE_CARD' | 'FLIP_VIDEO' | 'GALLERY'; sortOrder: number }
+export interface Tag { id: string; slug: string; nameVi: string; nameEn: string | null; nameZh: string | null; nameKo: string | null }
+export interface CatalogTag extends Tag { name: string }
+export interface Product {
+  id: string; categoryId: string; slug: string; titleEn: string; titleVi: string; originCountry: OriginCountry; isOwnBrand: boolean;
+  tarotSystem: TarotSystem; skillLevel: SkillLevel; publisher: string | null; author: string | null; illustrator: string | null;
+  freeGuidebookUrl: string | null; isPublished: boolean; soldCount: number; ratingAvg: number; ratingCount: number; productKind: string;
+  createdAt: ISODate; updatedAt: ISODate; category: Category; translations: ProductTranslation[]; variants: CatalogVariant[]; media: ProductMedia[]; tags: CatalogTag[];
+  title: string; shortSummary: string | null; storyMarkdown: string | null; contentLocale: Locale;
+}
+export interface PublicReview { id: string; authorName: string; rating: number; comment: string; mediaUrls: string[] | null; isVerified: boolean; createdAt: ISODate }
+export interface ProductDetail extends Product { reviews: PublicReview[] }
+export interface AdminReview extends PublicReview { productId: string; userId: string | null; isVisible: boolean }
+export interface ReviewInput { rating: number; comment: string; mediaUrls?: string[] }
+export interface ReviewSubmission extends PublicReview { isVisible: boolean }
+export interface CatalogFilters {
+  q?: string; category?: string; originCountry?: OriginCountry; isOwnBrand?: boolean; system?: TarotSystem; level?: SkillLevel; tags?: string[];
+  publisher?: string; author?: string; illustrator?: string; stockMode?: StockMode; minPrice?: Vnd; maxPrice?: Vnd;
+  sort?: 'newest' | 'bestselling' | 'price_asc' | 'price_desc'; locale?: Locale; page?: number; limit?: number;
+}
+export type VariantCreateInput = Pick<ProductVariant, 'sku' | 'slug' | 'nameVi' | 'price'> & Partial<Omit<ProductVariant, 'id' | 'productId' | 'sku' | 'slug' | 'nameVi' | 'price'>>;
+export type VariantPatchInput = Partial<Omit<VariantCreateInput, 'stockQuantity'>>;
+export type TranslationInput = Pick<ProductTranslation, 'title'> & Partial<Pick<ProductTranslation, 'shortSummary' | 'storyMarkdown'>>;
+export type MediaInput = Pick<ProductMedia, 'mediaType' | 'url' | 'publicId'> & Partial<Pick<ProductMedia, 'variantId' | 'role' | 'sortOrder'>>;
+export type ProductInput = Pick<Product, 'categoryId' | 'slug' | 'titleVi' | 'titleEn'> & Partial<Pick<Product, 'originCountry' | 'isOwnBrand' | 'tarotSystem' | 'skillLevel' | 'publisher' | 'author' | 'illustrator' | 'freeGuidebookUrl' | 'isPublished'>>;
+export interface ProductCreateInput extends ProductInput { variants?: VariantCreateInput[]; translations?: (TranslationInput & { locale: Locale })[]; media?: MediaInput[]; tagIds?: string[] }
+export type ProductPatchInput = Partial<ProductInput>;
+export interface ComboItem { id: string; comboId: string; variantId: string; quantity: number; variant: ProductVariant & { product: Pick<Product, 'id' | 'slug' | 'titleVi' | 'titleEn' | 'isPublished'> } }
+export interface Combo {
+  id: string; slug: string; titleVi: string; titleEn: string | null; description: string | null; comboPrice: Vnd; coverUrl: string | null;
+  isPublished: boolean; createdAt: ISODate; items: ComboItem[]; effectiveStock: number; effectiveStockMode: StockMode; showBuySeparately: boolean;
+}
+export interface ComboInput { slug: string; titleVi: string; titleEn?: string | null; description?: string | null; comboPrice: Vnd; coverUrl?: string | null; isPublished?: boolean; items: { variantId: string; quantity: number }[] }
+export interface Banner { id: string; title: string; imageUrl: string; mobileUrl: string | null; linkUrl: string | null; sortOrder: number; isActive: boolean }
+export type BannerInput = Pick<Banner, 'title' | 'imageUrl'> & Partial<Omit<Banner, 'id' | 'title' | 'imageUrl'>>;
+export type TagInput = Pick<Tag, 'slug' | 'nameVi'> & Partial<Pick<Tag, 'nameEn' | 'nameZh' | 'nameKo'>>;
+export interface PolicyTranslation { id: string; policyPageId: string; locale: Locale; title: string; bodyMarkdown: string }
+export interface PolicyPage { id: string; slug: string; updatedAt: ISODate; translations: PolicyTranslation[] }
+export interface PublicPolicy { id: string; slug: string; title: string; bodyMarkdown: string; contentLocale: Locale; updatedAt: ISODate }
+export interface PolicyInput { translations: Pick<PolicyTranslation, 'locale' | 'title' | 'bodyMarkdown'>[] }
+export type DiscountType = 'PERCENT' | 'FIXED';
+export type VoucherScope = 'ALL' | 'CATEGORY' | 'PRODUCT';
+export interface Voucher {
+  id: string; code: string; discountType: DiscountType; discountValue: number; maxDiscount: Vnd | null; minOrderValue: Vnd; scope: VoucherScope; scopeTargetIds: string[] | null;
+  excludeSaleItems: boolean; usageLimit: number | null; usedCount: number; perUserLimit: number; startAt: ISODate; endAt: ISODate; isActive: boolean; createdAt: ISODate;
+}
+export type VoucherInput = Pick<Voucher, 'code' | 'discountType' | 'discountValue' | 'startAt' | 'endAt'> & Partial<Pick<Voucher, 'maxDiscount' | 'minOrderValue' | 'scope' | 'scopeTargetIds' | 'usageLimit' | 'perUserLimit' | 'isActive'>> & { excludeSaleItems?: true };
+export interface BirthdayOffer { discountType: DiscountType; discountValue: number; maxDiscount?: Vnd | null; minOrderValue: Vnd; daysBefore: number; daysAfter: number }
+export interface StoreSetting {
+  id: string; reservationMinutes: number; isMaintenanceMode: boolean; maintenanceMessage: string | null; holidayDates: string[] | null; shopBirthdayMonth: number; shopBirthdayDay: number;
+  birthdayUserOffer: BirthdayOffer | null; birthdayShopOffer: BirthdayOffer | null; maxOrderDiscountPercent: number | null;
+  messengerPageUrl: string | null; b2bHotline: string | null; updatedAt: ISODate;
+}
+export type SettingsInput = Partial<Omit<StoreSetting, 'id' | 'updatedAt'>>;
+export interface StoreConfig { isMaintenanceMode: boolean; maintenanceMessage: string | null; messengerPageUrl: string | null; b2bHotline: string | null; banners: Banner[]; categories: (Category & { productCount: number })[] }
+export interface InventoryAdjustment { variantId: string; delta: number; reason: string }
+export interface InventoryChange { row: number; sku: string; beforeStock: number | null; afterStock: number; beforePrice: Vnd | null; afterPrice: Vnd; isNew: boolean }
+export interface InventoryImportResult { dryRun: boolean; errors: { row: number; field: string; issue: string }[]; changes: InventoryChange[]; imported: number }
+export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export interface AuditLog { id: string; actorId: string | null; actorRole: Role | null; action: string; entityType: string; entityId: string; beforeJson: JsonValue | null; afterJson: JsonValue | null; reason: string | null; ipAddress: string | null; createdAt: ISODate }

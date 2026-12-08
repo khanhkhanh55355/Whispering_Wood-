@@ -1,0 +1,181 @@
+import { randomUUID } from 'node:crypto';
+import type { SupportConversation, User } from '@prisma/client';
+import type { z } from 'zod';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../lib/errors';
+import { logger } from '../lib/logger';
+import { canAccessOrder, lockedUser, lockOrder } from './orders.service';
+import { sendEmail } from '../integrations/resend.adapter';
+import { signMediaUpload } from '../integrations/cloudinary.adapter';
+import type { sessionSchema, messageSchema, ticketSchema, mediaSignSchema, messageQuerySchema, inboxQuerySchema, conversationPatchSchema } from '../validators/support.schema';
+
+const conversationView = (value: SupportConversation) => {
+  const { guestSessionToken: _token, ...safe } = value;
+  return safe;
+};
+export const ticketWindowOpen = (order: { status: string; completedAt: Date | null }) => order.completedAt ? Date.now() - order.completedAt.getTime() <= 48 * 3600000 : order.status !== 'COMPLETED';
+function customerRole(user?: User) {
+  if (user && (user.role !== 'MEMBER' || user.mustChangePassword)) throw new AppError(403, 'AUTH_FORBIDDEN', 'Chỉ thành viên được thực hiện thao tác này.');
+}
+export async function openSession(input: z.infer<typeof sessionSchema>, user?: User, token?: string) {
+  customerRole(user);
+  return prisma.$transaction(async tx => {
+    if (user) await lockedUser(tx, user);
+    if (input.contextProductId && !await tx.product.findFirst({ where: { id: input.contextProductId, isPublished: true } })) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+    let conversation = user ? await tx.supportConversation.findFirst({ where: { userId: user.id, type: 'LIVE_CHAT', status: { not: 'CLOSED' } }, orderBy: { createdAt: 'desc' } })
+      : token ? await tx.supportConversation.findFirst({ where: { guestSessionToken: token, userId: null, type: 'LIVE_CHAT' } }) : null;
+    if (!user && token && !conversation) throw new AppError(401, 'CHAT_SESSION_INVALID', 'Phiên chat không hợp lệ.');
+    if (!conversation) conversation = await tx.supportConversation.create({ data: { type: 'LIVE_CHAT', userId: user?.id, guestSessionToken: user ? null : randomUUID(), contextProductId: input.contextProductId, guestContact: input.guestContact } });
+    else if (input.contextProductId || input.guestContact) conversation = await tx.supportConversation.update({ where: { id: conversation.id }, data: { contextProductId: input.contextProductId, guestContact: input.guestContact } });
+    return { conversationId: conversation.id, guestSessionToken: conversation.guestSessionToken, status: conversation.status };
+  });
+}
+async function liveConversation(user?: User, token?: string) {
+  customerRole(user);
+  const conversation = user ? await prisma.supportConversation.findFirst({ where: { userId: user.id, type: 'LIVE_CHAT', status: { not: 'CLOSED' } }, orderBy: { createdAt: 'desc' } })
+    : token && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token) ? await prisma.supportConversation.findFirst({ where: { guestSessionToken: token, userId: null, type: 'LIVE_CHAT' } }) : null;
+  if (!conversation) throw new AppError(401, 'CHAT_SESSION_INVALID', 'Phiên chat không hợp lệ.');
+  return conversation;
+}
+export async function validateChatAccess(user?: User, token?: string) { return liveConversation(user, token); }
+export async function messages(conversationId: string, query: z.infer<typeof messageQuerySchema>) {
+  if (query.before && !await prisma.supportMessage.findFirst({ where: { id: query.before, conversationId } })) throw new AppError(400, 'VALIDATION_ERROR', 'Mốc tin nhắn không hợp lệ.');
+  return (await prisma.supportMessage.findMany({ where: { conversationId }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: query.limit, ...(query.before ? { cursor: { id: query.before }, skip: 1 } : {}) })).reverse();
+}
+export async function liveMessages(query: z.infer<typeof messageQuerySchema>, user?: User, token?: string) { return messages((await liveConversation(user, token)).id, query); }
+async function appendMessage(conversationId: string, input: z.infer<typeof messageSchema>, sender: 'CUSTOMER' | 'STAFF', user?: User) {
+  return prisma.$transaction(async tx => {
+    if (user && sender === 'CUSTOMER') await lockedUser(tx, user);
+    await tx.$queryRaw`SELECT id FROM "SupportConversation" WHERE id = ${conversationId}::uuid FOR UPDATE`;
+    const conversation = await tx.supportConversation.findUnique({ where: { id: conversationId } });
+    if (!conversation) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+    if (conversation.status === 'CLOSED') throw new AppError(400, 'CONVERSATION_CLOSED', 'Hội thoại đã đóng.');
+    if (conversation.type === 'ORDER_TICKET' && input.attachments?.length) {
+      const previous = await tx.supportMessage.findMany({ where: { conversationId }, select: { attachments: true } });
+      const used = previous.reduce((sum, message) => sum + (Array.isArray(message.attachments) ? message.attachments.length : 0), 0);
+      if (used + input.attachments.length > 5) throw new AppError(400, 'ATTACHMENT_LIMIT_REACHED', 'Ticket chỉ nhận tối đa 5 tệp đính kèm trong toàn bộ trao đổi.');
+    }
+    const message = await tx.supportMessage.create({ data: { conversationId, senderType: sender, senderId: user?.id, body: input.body, attachments: input.attachments } });
+    await tx.supportConversation.update({ where: { id: conversationId }, data: { lastMessageAt: message.createdAt } });
+    if (sender === 'STAFF' && user) await tx.auditLog.create({ data: { actorId: user.id, actorRole: user.role, action: 'SUPPORT_REPLY', entityType: 'SupportConversation', entityId: conversationId, afterJson: { messageId: message.id } } });
+    return message;
+  });
+}
+export async function sendLiveMessage(input: z.infer<typeof messageSchema>, user?: User, token?: string) { return appendMessage((await liveConversation(user, token)).id, input, 'CUSTOMER', user); }
+export async function createTicket(input: z.infer<typeof ticketSchema>, user?: User) {
+  customerRole(user);
+  return prisma.$transaction(async tx => {
+    const found = await tx.order.findUnique({ where: { orderCode: input.orderCode }, select: { id: true } });
+    if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    const order = await lockOrder(tx, found.id);
+    if (user) await lockedUser(tx, user);
+    if (!canAccessOrder(order, user, input.contact, input.guestOrderToken)) throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập đơn hàng.');
+    if (!ticketWindowOpen(order)) throw new AppError(400, 'TICKET_WINDOW_EXPIRED_48H', 'Đơn đã qua 48 giờ hỗ trợ; vui lòng liên hệ Fanpage hoặc Live Chat.');
+    const ticket = await tx.supportConversation.create({ data: { type: 'ORDER_TICKET', ticketCode: `TK${randomUUID().replace(/-/g, '').toUpperCase()}`, userId: user?.id, guestContact: user ? null : input.contact, orderId: order.id, subject: input.subject,
+      messages: { create: { senderType: 'CUSTOMER', senderId: user?.id, body: input.body, attachments: input.attachments } } } });
+    return { ...conversationView(ticket), isTicketWindowOpen: true };
+  });
+}
+async function ticketAccess(ticketCode: string, user?: User, contact?: string, token?: string) {
+  const conversation = await prisma.supportConversation.findUnique({ where: { ticketCode }, include: { order: true } });
+  if (!conversation || conversation.type !== 'ORDER_TICKET' || !conversation.order) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy Ticket.');
+  if (user?.role === 'STAFF' && !user.mustChangePassword) return conversation;
+  customerRole(user);
+  if (!canAccessOrder(conversation.order, user, contact, token)) throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập Ticket.');
+  return conversation;
+}
+export async function ticketMessages(ticketCode: string, query: z.infer<typeof messageQuerySchema>, user?: User) {
+  return messages((await ticketAccess(ticketCode, user, query.contact, query.guestOrderToken)).id, query);
+}
+export async function sendTicketMessage(ticketCode: string, input: z.infer<typeof messageSchema> & { contact?: string; guestOrderToken?: string }, user?: User) {
+  const ticket = await ticketAccess(ticketCode, user, input.contact, input.guestOrderToken);
+  return user?.role === 'STAFF' ? reply(ticket.id, input, user) : appendMessage(ticket.id, input, 'CUSTOMER', user);
+}
+export async function inbox(query: z.infer<typeof inboxQuerySchema>) {
+  const where = {
+    type: query.type,
+    status: query.status,
+    ...(query.q ? {
+      OR: [
+        { guestContact: { contains: query.q, mode: 'insensitive' as const } },
+        { ticketCode: { contains: query.q, mode: 'insensitive' as const } },
+        { subject: { contains: query.q, mode: 'insensitive' as const } },
+        { customer: { is: { OR: [{ fullName: { contains: query.q, mode: 'insensitive' as const } }, { email: { contains: query.q, mode: 'insensitive' as const } }, { phone: { contains: query.q, mode: 'insensitive' as const } }] } } },
+        { order: { is: { orderCode: { contains: query.q, mode: 'insensitive' as const } } } },
+      ],
+    } : {}),
+  };
+  const [rows, total] = await prisma.$transaction([
+    prisma.supportConversation.findMany({
+      where,
+      include: {
+        order: { select: { orderCode: true, status: true, completedAt: true } },
+        customer: { select: { id: true, fullName: true, email: true, phone: true } },
+        messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1, select: { id: true, senderType: true, body: true, attachments: true, createdAt: true } },
+      },
+      orderBy: [{ lastMessageAt: 'desc' }, { id: 'asc' }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.supportConversation.count({ where }),
+  ]);
+  const productIds = [...new Set(rows.map(r => r.contextProductId).filter((id): id is string => Boolean(id)))];
+  const products = productIds.length ? await prisma.product.findMany({ where: { id: { in: productIds } }, select: { id: true, slug: true, titleVi: true, titleEn: true } }) : [];
+  const productMap = new Map(products.map(p => [p.id, p]));
+  return {
+    data: rows.map(({ messages: lastMessages, ...row }) => ({
+      ...conversationView(row),
+      participantType: row.userId ? 'MEMBER' as const : 'GUEST' as const,
+      displayName: row.customer?.fullName ?? row.guestContact ?? `Khách #${row.id.slice(0, 6).toUpperCase()}`,
+      lastMessage: lastMessages[0] ?? null,
+      contextProduct: row.contextProductId ? productMap.get(row.contextProductId) ?? null : null,
+      order: row.order,
+      customer: row.customer,
+      isTicketWindowOpen: row.order ? ticketWindowOpen(row.order) : null,
+    })),
+    meta: { page: query.page, limit: query.limit, total },
+  };
+}
+export async function staffMessages(id: string, query: z.infer<typeof messageQuerySchema>) {
+  if (!await prisma.supportConversation.findUnique({ where: { id } })) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+  return messages(id, query);
+}
+export async function reply(id: string, input: z.infer<typeof messageSchema>, actor: User) {
+  const message = await appendMessage(id, input, 'STAFF', actor);
+  const conversation = await prisma.supportConversation.findUniqueOrThrow({ where: { id }, include: { order: true, customer: true } });
+  const email = conversation.order?.customerEmail ?? conversation.customer?.email ?? conversation.guestContact;
+  if (conversation.type === 'ORDER_TICKET' && email && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    try { await sendEmail('TICKET_REPLIED', email, { ticketCode: conversation.ticketCode, orderCode: conversation.order?.orderCode, message: input.body }); } catch { logger.error('ticket_email_failed'); }
+  }
+  return message;
+}
+export async function updateConversation(id: string, input: z.infer<typeof conversationPatchSchema>, actor: User) {
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "SupportConversation" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.supportConversation.findUnique({ where: { id } });
+    if (!before) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+    if (input.assignedStaffId && !await tx.user.findFirst({ where: { id: input.assignedStaffId, role: 'STAFF', isDeleted: false, isSuspended: false } })) throw new AppError(400, 'VALIDATION_ERROR', 'Nhân viên được phân công không hợp lệ.');
+    const updated = await tx.supportConversation.update({ where: { id }, data: input });
+    await tx.auditLog.create({ data: { actorId: actor.id, actorRole: actor.role, action: 'SUPPORT_UPDATE', entityType: 'SupportConversation', entityId: id, beforeJson: { status: before.status, assignedStaffId: before.assignedStaffId }, afterJson: { status: updated.status, assignedStaffId: updated.assignedStaffId } } });
+    return conversationView(updated);
+  });
+}
+export async function mediaSignature(input: z.infer<typeof mediaSignSchema>, user?: User, token?: string) {
+  if (input.purpose === 'review') {
+    customerRole(user);
+    if (!user || !input.productId) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Cần đăng nhập và chọn sản phẩm để gửi ảnh đánh giá.');
+    const bought = await prisma.orderItem.findFirst({ where: { variant: { productId: input.productId }, order: { userId: user.id, status: 'COMPLETED' } } });
+    if (!bought) throw new AppError(403, 'REVIEW_PURCHASE_REQUIRED', 'Chỉ khách đã mua mới được gửi ảnh đánh giá.');
+    return signMediaUpload(`whispering/reviews/${user.id}`, input.mimeType, input.sizeBytes);
+  }
+  if (input.conversationId) {
+    const conversation = await prisma.supportConversation.findUnique({ where: { id: input.conversationId } });
+    if (!conversation) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+    if (user?.role === 'STAFF' && !user.mustChangePassword) { /* Staff operates through the same signed upload endpoint. */ }
+    else if (conversation.type === 'ORDER_TICKET' && conversation.ticketCode) await ticketAccess(conversation.ticketCode, user, input.contact, input.guestOrderToken);
+    else if ((await liveConversation(user, token)).id !== conversation.id) throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền tải ảnh cho hội thoại.');
+    return signMediaUpload(`whispering/tickets/${conversation.id}`, input.mimeType, input.sizeBytes);
+  }
+  const conversation = await liveConversation(user, token);
+  return signMediaUpload(`whispering/tickets/${conversation.id}`, input.mimeType, input.sizeBytes);
+}

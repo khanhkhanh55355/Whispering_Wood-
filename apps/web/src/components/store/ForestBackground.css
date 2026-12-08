@@ -1,0 +1,82 @@
+/* ==========================================================================
+   WHISPERING WOODS — FOREST BACKGROUND ATMOSPHERIC TOKENS & LAYOUT
+   Extends Moonlit Sanctuary tokens without pure black or pure white.
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  --forest-far: #1B3348;
+  --forest-mid-bark: #463A35;
+  --forest-near-bark: #3A2E29;
+  --forest-bark-shadow: #211B19;
+  --forest-bark-rim: #786557;
+  --forest-moss: #2D5C54;
+  --forest-leaf-far: #1E3E4A;
+  --forest-leaf-emerald: #1D4744;
+  --forest-leaf-moss: #295E50;
+  --forest-leaf-sage: #387568;
+  --forest-leaf-olive: #4E6B52;
+  --forest-leaf-rim: #6CCBC4;
+  --meadow-ground: #142736;
+  --grass-back: #1E414A;
+  --grass-mid: #285759;
+  --grass-front: #36706A;
+  --deer-body: #6E523F;
+  --deer-belly: #B89D82;
+  --deer-rim: #A8BCD1;
+  --deer-antler: #D6C6B2;
+  --moon-halo: rgba(138, 198, 235, 0.14);
+}
+
+[data-theme="light"] {
+  --forest-far: #CFE0EC;
+  --forest-mid-bark: #7C6351;
+  --forest-near-bark: #69503E;
+  --forest-bark-shadow: #4A372B;
+  --forest-bark-rim: #A1856F;
+  --forest-moss: #5B8B78;
+  --forest-leaf-far: #C4DBDD;
+  --forest-leaf-emerald: #447563;
+  --forest-leaf-moss: #588C74;
+  --forest-leaf-sage: #72A58A;
+  --forest-leaf-olive: #8B9B68;
+  --forest-leaf-rim: #DCE6F2;
+  --meadow-ground: #DDE8EA;
+  --grass-back: #A7C7BE;
+  --grass-mid: #78A89A;
+  --grass-front: #4C8777;
+  --deer-body: #7B5A42;
+  --deer-belly: #C9B29A;
+  --deer-rim: #E8EEF5;
+  --deer-antler: #5C4332;
+  --moon-halo: rgba(37, 105, 158, 0.10);
+}
+
+.ww-forest-stage {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 24%, var(--moon-halo) 0%, transparent 52%), var(--bg-canvas);
+  transition: background-color 0.25s ease;
+}
+
+.ww-forest-stage--fixed {
+  position: fixed;
+  z-index: 0;
+}
+
+.ww-forest-stage--contained {
+  position: absolute;
+  z-index: 0;
+}
+
+.ww-forest-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}

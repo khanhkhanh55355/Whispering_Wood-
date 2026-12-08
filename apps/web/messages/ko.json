@@ -1,6 +1,6 @@
 {
   "brand": "Whispering Woods",
-  "nav": { "tarot": "타로", "oracle": "오라클", "lenormand": "레노먼드", "accessory": "액세서리" },
+  "nav": { "tarot": "타로", "oracle": "오라클", "lenormand": "레노먼드", "accessory": "액세서리", "other": "기타" },
   "emptyCategory": "해당 카테고리는 곧 업데이트될 예정입니다",
   "freeshipBadge": "주문 건에 무료 표준 배송이 적용되었습니다"
 }

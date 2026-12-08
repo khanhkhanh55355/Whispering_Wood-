@@ -1,0 +1,13 @@
+﻿import type { Request, Response } from 'express';
+import * as service from '../services/me.service';
+import { publicUser } from '../services/auth.service';
+import { paginationSchema } from '../validators/auth.schema';
+export function profile(req: Request, res: Response) { res.json({ success: true, data: publicUser(req.user!) }); }
+export async function updateProfile(req: Request, res: Response) { res.json({ success: true, data: await service.updateProfile(req.user!.id, req.body) }); }
+export async function deleteAccount(req: Request, res: Response) { await service.deleteAccount(req.user!, req.body.password); res.clearCookie('accessToken', { path: '/' }).json({ success: true, data: null }); }
+export async function addresses(req: Request, res: Response) { res.json({ success: true, data: await service.listAddresses(req.user!.id) }); }
+export async function createAddress(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.saveAddress(req.user!.id, req.body) }); }
+export async function editAddress(req: Request, res: Response) { res.json({ success: true, data: await service.editAddress(req.user!.id, String(req.params.id), req.body) }); }
+export async function removeAddress(req: Request, res: Response) { await service.removeAddress(req.user!.id, String(req.params.id)); res.json({ success: true, data: null }); }
+export async function orders(req: Request, res: Response) { res.json({ success: true, ...await service.listMyOrders(req.user!.id, paginationSchema.parse(req.query)) }); }
+export async function points(req: Request, res: Response) { res.json({ success: true, data: await service.myPoints(req.user!.id, paginationSchema.parse(req.query)) }); }

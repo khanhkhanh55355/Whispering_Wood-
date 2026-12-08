@@ -1,0 +1,144 @@
+import { randomUUID } from 'node:crypto';
+import jwt from 'jsonwebtoken';
+import type { Prisma, User, Order } from '@prisma/client';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../lib/errors';
+import { env } from '../config/env';
+import type { BasketInput, CheckoutInput } from '../validators/orders.schema';
+import { quoteOrder } from './pricing.service';
+import { reserveInventory, releaseInventory } from './inventory.service';
+import { saveAddressInTransaction } from './me.service';
+import { sepayQrUrl } from '../integrations/sepay.adapter';
+
+export async function lockOrder(tx: Prisma.TransactionClient, id: string) {
+  await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
+  const order = await tx.order.findUnique({ where: { id }, include: { items: true } });
+  if (!order) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+  return order;
+}
+export async function lockedUser(tx: Prisma.TransactionClient, user?: User | null) {
+  if (!user) return null;
+  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+  const current = await tx.user.findUnique({ where: { id: user.id } });
+  if (!current || current.isDeleted || current.isSuspended || current.tokenVersion !== user.tokenVersion) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+  if (current.role !== 'MEMBER' || current.mustChangePassword) throw new AppError(403, 'AUTH_FORBIDDEN', 'Chỉ thành viên được thực hiện thao tác này.');
+  return current;
+}
+const guestOrderToken = (order: Pick<Order, 'id'>) => jwt.sign({}, env.JWT_ACCESS_SECRET, { subject: order.id, audience: 'guest-order', algorithm: 'HS256', expiresIn: '1h' });
+export function canAccessOrder(order: Order, user?: User | null, contact?: string, token?: string) {
+  if (user) return order.userId === user.id && user.role === 'MEMBER';
+  if (contact && (order.customerPhone === contact || order.customerEmail?.toLowerCase() === contact.toLowerCase())) return true;
+  if (token) {
+    try { const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, { algorithms: ['HS256'], audience: 'guest-order' }); return typeof payload !== 'string' && payload.sub === order.id; } catch { return false; }
+  }
+  return false;
+}
+export const publicOrder = (order: Order & { items?: unknown[] }) => ({ ...order, exchangeRate: order.exchangeRate.toString(), isTicketWindowOpen: order.completedAt ? Date.now() - order.completedAt.getTime() <= 48 * 3600000 : order.status !== 'COMPLETED' });
+export async function previewOrder(input: BasketInput, user?: User) {
+  return prisma.$transaction(async tx => {
+    const current = user ? await lockedUser(tx, user) : null;
+    const settings = await tx.storeSetting.upsert({ where: { id: 'default' }, create: {}, update: {} });
+    return quoteOrder(tx, input, current, settings);
+  });
+}
+export async function createOrder(input: CheckoutInput, user?: User) {
+  return prisma.$transaction(async tx => {
+    const current = await lockedUser(tx, user);
+    const settings = await tx.storeSetting.upsert({ where: { id: 'default' }, create: {}, update: {} });
+    if (settings.isMaintenanceMode) throw new AppError(503, 'STORE_PAUSED', 'Cửa hàng đang tạm nghỉ.');
+    const address = input.addressId && current ? await tx.address.findFirst({ where: { id: input.addressId, userId: current.id } }) : null;
+    if (input.addressId && !address) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ không tồn tại.');
+    const shipping = address ? { customerName: address.fullName, customerPhone: address.phone, province: address.province, district: address.district, ward: address.ward, street: address.street } : { customerName: input.customerName!, customerPhone: input.customerPhone!, province: input.province!, district: input.district!, ward: input.ward!, street: input.street! };
+    const customerEmail = input.customerEmail ?? current?.email;
+    if (!current && !customerEmail) throw new AppError(400, 'VALIDATION_ERROR', 'Khách mua nhanh cần email xác nhận.');
+    const province = shipping.province.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^a-z]/g, '');
+    if (input.shippingMethod === 'EXPRESS_HCM' && !['hcm', 'tphcm', 'hochiminh', 'tphochiminh', 'thanhphohochiminh'].includes(province)) throw new AppError(400, 'EXPRESS_HCM_OUT_OF_AREA', 'Hỏa tốc chỉ áp dụng tại TP. Hồ Chí Minh.');
+    const quote = await quoteOrder(tx, input, current, settings, true, { customerEmail, customerPhone: shipping.customerPhone });
+    if (!current && quote.hasOrderItem) throw new AppError(403, 'GUEST_ORDER_NOT_ALLOWED', 'Cần đăng nhập để đặt hàng Order hoặc Pre-order.');
+    if (quote.finalAmount <= 0) throw new AppError(400, 'MONEY_OUT_OF_RANGE', 'Đơn hàng phải còn số tiền thanh toán dương.');
+    const orderCode = `WW${Date.now()}${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`;
+    await reserveInventory(tx, quote.items.filter(i => i.stockModeAtBuy === 'IN_STOCK'), orderCode, current?.id);
+    if (quote.pointsUsed && current) {
+      const used = await tx.user.updateMany({ where: { id: current.id, availablePoints: { gte: quote.pointsUsed } }, data: { availablePoints: { decrement: quote.pointsUsed } } });
+      if (!used.count) throw new AppError(400, 'INSUFFICIENT_POINTS', 'Điểm khả dụng không đủ.');
+    }
+    if (quote.voucherId) await tx.voucher.update({ where: { id: quote.voucherId }, data: { usedCount: { increment: 1 } } });
+    if (input.saveAddress) {
+      if (!current) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Cần đăng nhập để lưu địa chỉ.');
+      await saveAddressInTransaction(tx, current.id, { fullName: shipping.customerName, phone: shipping.customerPhone, province: shipping.province, district: shipping.district, ward: shipping.ward, street: shipping.street, replaceAddressId: input.replaceAddressId });
+    }
+    const { items, warnings, ...totals } = quote;
+    const order = await tx.order.create({ data: { orderCode, ...shipping, customerEmail, customerNote: input.customerNote, extraContact: input.extraContact, userId: current?.id, shippingMethod: input.shippingMethod, locale: input.locale, ...totals, expiresAt: new Date(Date.now() + Math.min(20, Math.max(5, settings.reservationMinutes)) * 60000), items: { create: items.map(({ productId: _productId, categoryId: _categoryId, etaText: _etaText, etaDate: _etaDate, ...item }) => item) } }, include: { items: true } });
+    if (quote.pointsUsed && current) await tx.pointTransaction.create({ data: { userId: current.id, orderId: order.id, type: 'REDEEM_ORDER', points: -quote.pointsUsed, note: 'CHECKOUT_REDEEM' } });
+    return { ...publicOrder(order), qrUrl: sepayQrUrl(order.orderCode, order.finalAmount), guestOrderToken: current ? null : guestOrderToken(order), warnings, message: 'Nhân viên CSKH sẽ liên hệ xác nhận đơn hàng trong thời gian sớm nhất.' };
+  }, { timeout: 20000 });
+}
+export async function getOrder(orderCode: string, user?: User, contact?: string, token?: string) {
+  const order = await prisma.order.findUnique({ where: { orderCode }, include: { items: true } });
+  if (!order || !canAccessOrder(order, user, contact, token)) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn khớp thông tin xác nhận.');
+  return { ...publicOrder(order), qrUrl: order.status === 'PENDING_PAYMENT' ? sepayQrUrl(orderCode, order.finalAmount) : null, guestOrderToken: !user ? guestOrderToken(order) : null };
+}
+export async function lookupOrder(orderCode: string, contact: string) {
+  const order = await prisma.order.findUnique({ where: { orderCode }, include: { items: true } });
+  if (!order || !(order.customerPhone === contact || order.customerEmail?.toLowerCase() === contact.toLowerCase())) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn khớp thông tin xác nhận.');
+  return { ...publicOrder(order), guestOrderToken: guestOrderToken(order) };
+}
+export async function releasePendingBenefits(tx: Prisma.TransactionClient, order: Order) {
+  if (order.userId) {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${order.userId}::uuid FOR UPDATE`;
+    const redeemed = await tx.pointTransaction.aggregate({ where: { orderId: order.id, userId: order.userId, type: 'REDEEM_ORDER' }, _sum: { points: true } });
+    const outstanding = -(redeemed._sum.points ?? 0);
+    if (outstanding > 0) {
+      await tx.user.update({ where: { id: order.userId }, data: { availablePoints: { increment: outstanding } } });
+      await tx.pointTransaction.create({ data: { userId: order.userId, orderId: order.id, type: 'REDEEM_ORDER', points: outstanding, note: 'UNPAID_ORDER_RELEASE' } });
+    }
+  }
+  await releaseInventory(tx, order.orderCode, 'ORDER_RELEASE');
+  if (order.voucherId) await tx.voucher.updateMany({ where: { id: order.voucherId, usedCount: { gt: 0 } }, data: { usedCount: { decrement: 1 } } });
+}
+export async function selfCancel(orderCode: string, user?: User, contact?: string, token?: string) {
+  return prisma.$transaction(async tx => {
+    const found = await tx.order.findUnique({ where: { orderCode }, select: { id: true } });
+    if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    const order = await lockOrder(tx, found.id);
+    if (!canAccessOrder(order, user, contact, token)) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn khớp thông tin xác nhận.');
+    if (order.status !== 'PENDING_PAYMENT') throw new AppError(400, 'ORDER_CANNOT_SELF_CANCEL', 'Chỉ tự hủy đơn chưa thanh toán.');
+    await releasePendingBenefits(tx, order);
+    return publicOrder(await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED_BY_USER' } }));
+  });
+}
+
+export const readCart = async (userId: string) => ({ items: await prisma.cartItem.findMany({ where: { userId }, orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }] }) });
+export async function writeCart(user: User, items: BasketInput['items']) {
+  return prisma.$transaction(async tx => {
+    await lockedUser(tx, user);
+    if (items.length) {
+      const settings = await tx.storeSetting.upsert({ where: { id: 'default' }, create: {}, update: {} });
+      await quoteOrder(tx, { items, shippingMethod: 'SPX_STANDARD', redeemPoints: 0, locale: user.preferredLocale }, user, settings);
+    }
+    const grouped = new Map<string, { variantId?: string; comboId?: string; quantity: number }>();
+    for (const item of items) {
+      const key = item.variantId ?? item.comboId!;
+      grouped.set(key, { variantId: item.variantId, comboId: item.comboId, quantity: (grouped.get(key)?.quantity ?? 0) + item.quantity });
+    }
+    await tx.cartItem.deleteMany({ where: { userId: user.id } });
+    if (grouped.size) await tx.cartItem.createMany({ data: [...grouped.values()].map(item => ({ ...item, userId: user.id })) });
+    return { items: await tx.cartItem.findMany({ where: { userId: user.id }, orderBy: { id: 'asc' } }) };
+  });
+}
+export async function patchCart(user: User, id: string, quantity: number) {
+  return prisma.$transaction(async tx => {
+    await lockedUser(tx, user);
+    const updated = await tx.cartItem.updateMany({ where: { id, userId: user.id }, data: { quantity } });
+    if (!updated.count) throw new AppError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy mục giỏ hàng.');
+    return { items: await tx.cartItem.findMany({ where: { userId: user.id }, orderBy: { id: 'asc' } }) };
+  });
+}
+export async function deleteCart(user: User, id?: string) {
+  return prisma.$transaction(async tx => {
+    await lockedUser(tx, user);
+    const deleted = await tx.cartItem.deleteMany({ where: { userId: user.id, ...(id ? { id } : {}) } });
+    if (id && !deleted.count) throw new AppError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy mục giỏ hàng.');
+    return { items: await tx.cartItem.findMany({ where: { userId: user.id } }) };
+  });
+}

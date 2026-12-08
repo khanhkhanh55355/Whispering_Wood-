@@ -1,0 +1,68 @@
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #182B44;
+  --bg-surface: #213957;
+  --bg-elevated: #2D4A6B;
+  --bg-hover: #38587B;
+  --bg-active: #38587B;
+  --card-media-bg: #1B314D;
+  --card-media-bg-end: #2D4A6B;
+  --border-subtle: #3B5A7D;
+  --card-shadow: 0 8px 28px rgba(138, 198, 235, 0.12);
+  --text-primary: #EDF2F7;
+  --text-secondary: #BDCEE0;
+  --text-muted: #A8BCD1;
+  --cta-bg: #EBD58D;
+  --cta-hover: #F4E3A8;
+  --cta-text: #182B44;
+  --accent-gold: #EBD58D;
+  --accent-lavender: #C8A6E3;
+  --accent-rose: #D996C8;
+  --accent-celestial: #8AC6EB;
+  --accent-teal: #6CCBC4;
+  --accent-error: #E89FAC;
+
+  /* Translucent Pill & Hairline Helpers (strictly derived from locked tokens) */
+  --pill-gold-bg: rgba(235, 213, 141, 0.14);
+  --pill-lavender-bg: rgba(200, 166, 227, 0.14);
+  --pill-rose-bg: rgba(217, 150, 200, 0.15);
+  --pill-celestial-bg: rgba(138, 198, 235, 0.14);
+  --pill-teal-bg: rgba(108, 203, 196, 0.14);
+  --pill-error-bg: rgba(232, 159, 172, 0.15);
+  --surface-glass: rgba(33, 57, 87, 0.84);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #F2F4F8;
+  --bg-surface: #FAFBFD;
+  --bg-elevated: #E8EEF5;
+  --bg-hover: #E8EEF5;
+  --bg-active: #DCE6F2;
+  --card-media-bg: #1B314D;
+  --card-media-bg-end: #2D4A6B;
+  --border-subtle: #D2DCE8;
+  --card-shadow: 0 10px 26px rgba(30, 52, 82, 0.07);
+  --text-primary: #1E3452;
+  --text-secondary: #3D5473;
+  --text-muted: #5E7491;
+  --cta-bg: #41648A;
+  --cta-hover: #4D7299;
+  --cta-text: #F8FAFC;
+  --accent-gold: #8C6715;
+  --accent-lavender: #7A4D9E;
+  --accent-rose: #9E4A88;
+  --accent-celestial: #25699E;
+  --accent-teal: #1E7D76;
+  --accent-error: #B54860;
+
+  /* Translucent Pill & Hairline Helpers (strictly derived from locked tokens) */
+  --pill-gold-bg: rgba(140, 103, 21, 0.11);
+  --pill-lavender-bg: rgba(122, 77, 158, 0.11);
+  --pill-rose-bg: rgba(158, 74, 136, 0.11);
+  --pill-celestial-bg: rgba(37, 105, 158, 0.11);
+  --pill-teal-bg: rgba(30, 125, 118, 0.11);
+  --pill-error-bg: rgba(181, 72, 96, 0.11);
+  --surface-glass: rgba(250, 251, 253, 0.88);
+}

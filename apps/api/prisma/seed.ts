@@ -20,12 +20,13 @@ async function main() {
     },
   });
 
-  // 2. 4 Danh mục cố định (FR-001)
+  // 2. 5 Danh mục cố định (FR-001)
   const categories = [
     { code: CategoryCode.TAROT, slug: 'tarot', sortOrder: 1 },
     { code: CategoryCode.ORACLE, slug: 'oracle', sortOrder: 2 },
     { code: CategoryCode.LENORMAND, slug: 'lenormand', sortOrder: 3 },
     { code: CategoryCode.ACCESSORY, slug: 'phu-kien', sortOrder: 4 },
+    { code: CategoryCode.OTHER, slug: 'khac', sortOrder: 5 },
   ];
 
   const categoryMap: Record<CategoryCode, string> = {} as Record<CategoryCode, string>;

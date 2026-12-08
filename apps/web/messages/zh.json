@@ -1,6 +1,6 @@
 {
   "brand": "Whispering Woods",
-  "nav": { "tarot": "塔罗牌", "oracle": "神谕卡", "lenormand": "雷诺曼", "accessory": "周边配件" },
+  "nav": { "tarot": "塔罗牌", "oracle": "神谕卡", "lenormand": "雷诺曼", "accessory": "周边配件", "other": "其他" },
   "emptyCategory": "该分类即将更新商品",
   "freeshipBadge": "您的订单已享受免费标准配送"
 }

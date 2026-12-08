@@ -1,0 +1,149 @@
+import { Prisma, type OrderItem, type ProductVariant, type StoreSetting, type User } from '@prisma/client';
+import { AppError } from '../lib/errors';
+import { money, multiplyMoney, percentMoney, sumMoney } from '../lib/money';
+import { birthdayOfferSchema } from '../validators/admin.schema';
+import type { BasketInput } from '../validators/orders.schema';
+import { comboAvailability, comboInclude, stockMode, variantPrice } from './catalog.service';
+
+export type PricedLine = Pick<OrderItem, 'variantId' | 'comboId' | 'productTitle' | 'variantName' | 'unitPrice' | 'quantity' | 'isSaleItem' | 'stockModeAtBuy'> & { productId: string; categoryId: string; etaText: string | null; etaDate: Date | null };
+type Variant = ProductVariant & { product: { id: string; categoryId: string; titleVi: string; isPublished: boolean } };
+export interface Quote {
+  items: PricedLine[]; subtotal: number; discountAmount: number; discountSource: string | null; voucherId: string | null; pointsUsed: number; finalAmount: number;
+  isFreeShipApplied: boolean; hasOrderItem: boolean; expectedEtaText: string | null; expectedEtaDate: Date | null; warnings: string[];
+}
+
+function birthdayWindow(month: number, day: number, before: number, after: number, now: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(now);
+  const value = (type: string) => Number(parts.find(p => p.type === type)!.value);
+  const year = value('year');
+  const today = Date.UTC(year, value('month') - 1, value('day'));
+  return [year - 1, year, year + 1].some(y => {
+    const anchor = new Date(Date.UTC(y, month - 1, day));
+    return anchor.getUTCMonth() === month - 1 && anchor.getUTCDate() === day && today >= anchor.getTime() - before * 86400000 && today <= anchor.getTime() + after * 86400000;
+  });
+}
+
+export async function quoteOrder(tx: Prisma.TransactionClient, input: BasketInput, user: User | null, settings: StoreSetting, lock = false, contact?: { customerEmail?: string; customerPhone?: string }): Promise<Quote> {
+  const grouped = new Map<string, { variantId?: string; comboId?: string; quantity: number; previousUnitPrice?: number }>();
+  for (const item of input.items) {
+    const key = item.variantId ? `variant:${item.variantId}` : `combo:${item.comboId}`;
+    const existing = grouped.get(key);
+    grouped.set(key, { ...item, quantity: (existing?.quantity ?? 0) + item.quantity });
+  }
+  const entries = [...grouped.values()];
+  const comboIds = entries.flatMap(i => i.comboId ? [i.comboId] : []).sort();
+  if (lock && comboIds.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "Combo" WHERE id IN (${Prisma.join(comboIds.map(id => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`);
+  const combos = await tx.combo.findMany({ where: { id: { in: comboIds }, isPublished: true }, include: comboInclude });
+  if (combos.length !== comboIds.length) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Combo không còn bán.');
+  const ids = [...new Set([...entries.flatMap(i => i.variantId ? [i.variantId] : []), ...combos.flatMap(c => c.items.map(i => i.variantId))])].sort();
+  if (lock && ids.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "ProductVariant" WHERE id IN (${Prisma.join(ids.map(id => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`);
+  const variants = await tx.productVariant.findMany({ where: { id: { in: ids } }, include: { product: { select: { id: true, categoryId: true, titleVi: true, isPublished: true } } } });
+  const variantMap = new Map(variants.map(v => [v.id, v]));
+  const items: PricedLine[] = [];
+  const warnings: string[] = [];
+  const now = new Date();
+  let hasOrderItem = false;
+  let totalQuantity = 0;
+  const add = (variant: Variant | undefined, quantity: number, amount: number, comboId: string | null, forcedMode?: 'ORDER' | 'PRE_ORDER', fallbackEta?: string, fallbackDate?: Date | null) => {
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 2147483647) throw new AppError(400, 'VALIDATION_ERROR', 'Số lượng vượt giới hạn.');
+    if (!variant || !variant.isActive || !variant.product.isPublished) throw new AppError(409, 'INSUFFICIENT_STOCK', 'Sản phẩm không còn bán.');
+    const mode = forcedMode ?? stockMode(variant);
+    if (mode === 'OUT_OF_STOCK') throw new AppError(409, 'INSUFFICIENT_STOCK', 'Sản phẩm đã hết hàng.');
+    if (mode !== 'IN_STOCK') {
+      hasOrderItem = true;
+      if (!variant.etaText && !fallbackEta) throw new AppError(409, 'PRODUCT_ETA_REQUIRED', 'Sản phẩm đặt hàng chưa có ETA.');
+    }
+    totalQuantity += quantity;
+    const unitPrice = Math.floor(amount / quantity);
+    const remainder = amount % quantity;
+    const base = { variantId: variant.id, comboId, productId: variant.productId, categoryId: variant.product.categoryId, productTitle: variant.product.titleVi, variantName: variant.nameVi, isSaleItem: variantPrice(variant, now).isOnSale, stockModeAtBuy: mode, etaText: variant.etaText ?? fallbackEta ?? null, etaDate: variant.etaDate ?? fallbackDate ?? null };
+    if (quantity > remainder) items.push({ ...base, unitPrice, quantity: quantity - remainder });
+    if (remainder) items.push({ ...base, unitPrice: unitPrice + 1, quantity: remainder });
+  };
+  for (const entry of entries) {
+    if (entry.variantId) {
+      const variant = variantMap.get(entry.variantId);
+      if (!variant) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy biến thể.');
+      const price = variantPrice(variant, now).effectivePrice;
+      add(variant, entry.quantity, multiplyMoney(price, entry.quantity), null);
+      if (entry.previousUnitPrice !== undefined && entry.previousUnitPrice !== price) warnings.push('PRICE_CHANGED');
+    } else {
+      const combo = combos.find(c => c.id === entry.comboId)!;
+      const components = combo.items.map(i => ({ ...i, variant: variantMap.get(i.variantId)! }));
+      const availability = comboAvailability(components.map(i => ({ ...i, quantity: i.quantity * entry.quantity })));
+      if (availability.effectiveStockMode === 'OUT_OF_STOCK') throw new AppError(409, 'INSUFFICIENT_STOCK', 'Combo không còn đủ thành phần.');
+      if (availability.effectiveStockMode !== 'IN_STOCK') hasOrderItem = true;
+      const comboEta = [...new Set(components.flatMap(i => i.variant.etaText ? [i.variant.etaText] : []))].join('; ');
+      const comboDate = components.flatMap(i => i.variant.etaDate ? [i.variant.etaDate] : []).sort((a, b) => b.getTime() - a.getTime())[0];
+      const amount = multiplyMoney(combo.comboPrice, entry.quantity);
+      const weights = components.map(i => BigInt(i.variant.price) * BigInt(i.quantity));
+      const totalWeight = weights.reduce((a, b) => a + b, 0n);
+      let allocated = 0;
+      components.forEach((component, index) => {
+        const value = index === components.length - 1 ? amount - allocated : Number(BigInt(amount) * weights[index]! / totalWeight);
+        allocated += value;
+        const quantity = component.quantity * entry.quantity;
+        const deferred = !component.variant.isPreOrder && component.variant.allowOrder && quantity > component.variant.stockQuantity ? 'ORDER' as const : undefined;
+        add(component.variant, quantity, value, combo.id, deferred, comboEta, comboDate);
+      });
+      if (entry.previousUnitPrice !== undefined && entry.previousUnitPrice !== combo.comboPrice) warnings.push('PRICE_CHANGED');
+    }
+  }
+  const required = new Map<string, number>();
+  const allDemand = new Map<string, number>();
+  for (const item of items) allDemand.set(item.variantId, (allDemand.get(item.variantId) ?? 0) + item.quantity);
+  for (const [id, quantity] of allDemand) {
+    const variant = variantMap.get(id)!;
+    if (!variant.isPreOrder && !variant.allowOrder && quantity > variant.stockQuantity) throw new AppError(409, 'INSUFFICIENT_STOCK', 'Thành phần không cho đặt thêm đã vượt tồn kho.');
+  }
+  for (const item of items.filter(i => i.stockModeAtBuy === 'IN_STOCK')) required.set(item.variantId, (required.get(item.variantId) ?? 0) + item.quantity);
+  for (const [id, quantity] of required) if (variantMap.get(id)!.stockQuantity < quantity) throw new AppError(409, 'INSUFFICIENT_STOCK', 'Tổng số lượng vượt tồn kho.');
+  const subtotal = sumMoney(items.map(i => multiplyMoney(i.unitPrice, i.quantity)));
+  const eligibleItems = items.filter(i => !i.isSaleItem);
+  const eligibleSubtotal = sumMoney(eligibleItems.map(i => multiplyMoney(i.unitPrice, i.quantity)));
+  const codes = [...new Set([...(input.voucherCodes ?? []), ...(input.voucherCode ? [input.voucherCode] : [])])].sort();
+  if ((codes.length || input.redeemPoints) && !eligibleSubtotal) throw new AppError(400, 'VOUCHER_EXCLUDED_SALE_ITEM', 'Hàng Sale off không được giảm thêm.');
+  if ((codes.length || input.redeemPoints) && !settings.maxOrderDiscountPercent) throw new AppError(400, 'DISCOUNT_LIMIT_NOT_CONFIGURED', 'Ưu đãi chưa được bật.');
+  const cap = percentMoney(eligibleSubtotal, settings.maxOrderDiscountPercent ?? 0);
+  const perBenefitCap = percentMoney(subtotal, 5);
+  const candidates: { amount: number; source: string; voucherId?: string }[] = [];
+  const discounted = (base: number, offer: { discountType: string; discountValue: number; maxDiscount?: number | null }) => Math.min(base, offer.discountType === 'PERCENT' ? Math.min(percentMoney(base, offer.discountValue), offer.maxDiscount ?? 0) : offer.discountValue, cap, perBenefitCap);
+  if (lock && codes.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "Voucher" WHERE code IN (${Prisma.join(codes)}) ORDER BY id FOR UPDATE`);
+  const vouchers = await tx.voucher.findMany({ where: { code: { in: codes } } });
+  for (const code of codes) {
+    const voucher = vouchers.find(v => v.code === code);
+    if (!voucher || !voucher.isActive || voucher.startAt > now || voucher.endAt <= now || voucher.usageLimit !== null && voucher.usedCount >= voucher.usageLimit) throw new AppError(400, 'VOUCHER_INVALID_OR_EXPIRED', 'Voucher không còn hiệu lực.');
+    const targets = Array.isArray(voucher.scopeTargetIds) ? voucher.scopeTargetIds : [];
+    const base = sumMoney(eligibleItems.filter(i => voucher.scope === 'ALL' || targets.includes(voucher.scope === 'PRODUCT' ? i.productId : i.categoryId)).map(i => multiplyMoney(i.unitPrice, i.quantity)));
+    if (!base || base < voucher.minOrderValue) throw new AppError(400, 'VOUCHER_INVALID_OR_EXPIRED', 'Đơn không đạt phạm vi hoặc giá trị tối thiểu.');
+    const identity: Prisma.OrderWhereInput | null = user ? { userId: user.id } : contact?.customerEmail || contact?.customerPhone ? { userId: null, OR: [...(contact.customerEmail ? [{ customerEmail: contact.customerEmail }] : []), ...(contact.customerPhone ? [{ customerPhone: contact.customerPhone }] : [])] } : null;
+    if (identity) {
+      const used = await tx.order.count({ where: { ...identity, voucherId: voucher.id, status: { notIn: ['CANCELLED_BY_USER', 'CANCELLED_EXPIRED'] }, NOT: { status: 'CANCELLED_BY_ADMIN', paymentStatus: { in: ['UNPAID', 'RECONCILING'] } } } });
+      if (used >= voucher.perUserLimit) throw new AppError(400, 'VOUCHER_INVALID_OR_EXPIRED', 'Voucher đã hết lượt cho khách hàng.');
+    }
+    candidates.push({ amount: discounted(base, voucher), source: 'VOUCHER', voucherId: voucher.id });
+  }
+  const birthday = (raw: unknown, month: number, day: number, source: string) => {
+    const parsed = birthdayOfferSchema.safeParse(raw);
+    if (parsed.success && eligibleSubtotal >= parsed.data.minOrderValue && birthdayWindow(month, day, parsed.data.daysBefore, parsed.data.daysAfter, now)) candidates.push({ amount: discounted(eligibleSubtotal, parsed.data), source });
+  };
+  if (cap) {
+    if (user?.birthday) birthday(settings.birthdayUserOffer, user.birthday.getUTCMonth() + 1, user.birthday.getUTCDate(), 'BIRTHDAY_USER');
+    birthday(settings.birthdayShopOffer, settings.shopBirthdayMonth, settings.shopBirthdayDay, 'BIRTHDAY_SHOP');
+  }
+  const best = candidates.sort((a, b) => b.amount - a.amount)[0];
+  const promotionAmount = money(best?.amount ?? 0);
+  let pointsUsed = 0;
+  if (input.redeemPoints) {
+    if (!user) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Cần đăng nhập để đổi điểm.');
+    if (input.redeemPoints > user.availablePoints) throw new AppError(400, 'INSUFFICIENT_POINTS', 'Điểm khả dụng không đủ.');
+    pointsUsed = Math.min(input.redeemPoints, perBenefitCap, eligibleSubtotal - promotionAmount, cap - promotionAmount);
+  }
+  const discountAmount = sumMoney([promotionAmount, pointsUsed]);
+  const discountSource = promotionAmount ? (pointsUsed ? `${best!.source}_POINTS` : best!.source) : pointsUsed ? 'POINTS' : null;
+  const etaItems = items.filter(i => i.stockModeAtBuy !== 'IN_STOCK');
+  const etaDates = etaItems.flatMap(i => i.etaDate ? [i.etaDate] : []).sort((a, b) => b.getTime() - a.getTime());
+  if (hasOrderItem) warnings.push('WAIT_FOR_ALL_ITEMS');
+  if (hasOrderItem && !user) warnings.push('GUEST_ORDER_NOT_ALLOWED');
+  return { items, subtotal, discountAmount, discountSource, voucherId: promotionAmount ? best?.voucherId ?? null : null, pointsUsed, finalAmount: money(subtotal - discountAmount), isFreeShipApplied: totalQuantity >= 2 && input.shippingMethod === 'SPX_STANDARD', hasOrderItem, expectedEtaText: etaItems.length ? [...new Set(etaItems.map(i => i.etaText).filter(Boolean))].join('; ') : null, expectedEtaDate: etaDates[0] ?? null, warnings: [...new Set(warnings)] };
+}

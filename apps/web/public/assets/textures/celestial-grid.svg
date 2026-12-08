@@ -1,0 +1,6 @@
+<svg width="640" height="640" viewBox="0 0 640 640" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="320" cy="320" r="240" stroke="#827F77" stroke-opacity="0.18" stroke-width="1"/>
+  <circle cx="320" cy="320" r="180" stroke="#D6BC83" stroke-opacity="0.16" stroke-width="1" stroke-dasharray="4 6"/>
+  <circle cx="320" cy="320" r="110" stroke="#827F77" stroke-opacity="0.18" stroke-width="1"/>
+  <path d="M320 40V600M40 320H600" stroke="#827F77" stroke-opacity="0.14" stroke-width="1"/>
+</svg>

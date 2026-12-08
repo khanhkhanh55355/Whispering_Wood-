@@ -1,0 +1,65 @@
+﻿import type { Request, Response } from 'express';
+import * as service from '../services/admin.service';
+import { paginationSchema } from '../validators/auth.schema';
+import { catalogPagination } from '../validators/catalog.schema';
+import { exportQuerySchema } from '../validators/admin.schema';
+import * as inventory from '../services/inventory.service';
+import * as payments from '../services/sepay.service';
+import { signMediaUpload } from '../integrations/cloudinary.adapter';
+import { prisma } from '../lib/prisma';
+import { AppError } from '../lib/errors';
+export async function dashboard(_req: Request, res: Response) { res.json({ success: true, data: await service.dashboard() }); }
+export async function readOrders(req: Request, res: Response) { res.json({ success: true, ...await service.readOrders(paginationSchema.parse(req.query)) }); }
+export async function readOrder(req: Request, res: Response) { res.json({ success: true, data: await service.readOrder(String(req.params.id)) }); }
+export async function signMedia(req: Request, res: Response) {
+  if (req.body.productId && !await prisma.product.findUnique({ where: { id: req.body.productId } })) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+  res.json({ success: true, data: signMediaUpload(`whispering/products${req.body.productId ? `/${req.body.productId}` : ''}`, req.body.mimeType, req.body.sizeBytes) });
+}
+export async function unmatchedPayments(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.listUnmatched(q.page, q.limit) }); }
+export async function matchPayment(req: Request, res: Response) { res.json({ success: true, data: await payments.matchUnmatched(req.user!, req.body.unmatchedPaymentId, req.body.orderCode, req.body.reason) }); }
+export async function refundOrder(req: Request, res: Response) { res.json({ success: true, data: await payments.refundOrder(req.user!, String(req.params.id), req.body.amount, req.body.refundReferenceId, req.body.reason) }); }
+export async function cancelOrder(req: Request, res: Response) { res.json({ success: true, data: await payments.cancelByAdmin(req.user!, String(req.params.id), req.body.reason) }); }
+const group = (req: Request) => req.path.startsWith('/customers') ? 'customers' as const : 'staff' as const;
+export async function accounts(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await service.listAccounts(group(req), q.page, q.limit) }); }
+export async function account(req: Request, res: Response) { res.json({ success: true, data: await service.getAccount(group(req), String(req.params.id)) }); }
+export async function createAccount(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createAccount(req.user!, group(req), req.body) }); }
+export async function changeAccount(req: Request, res: Response) { res.json({ success: true, data: await service.changeAccount(req.user!, group(req), String(req.params.id), req.body) }); }
+export async function removeAccount(req: Request, res: Response) { res.json({ success: true, data: await service.changeAccount(req.user!, group(req), String(req.params.id), req.body, true) }); }
+export async function createProduct(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createProduct(req.user!, req.body) }); }
+export async function changeProduct(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.changeProduct(req.user!, String(req.params.id), req.body) }); }
+export async function deleteProduct(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteProduct(req.user!, String(req.params.id)) }); }
+export async function createVariant(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createVariant(req.user!, String(req.params.id), req.body) }); }
+export async function changeVariant(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.changeVariant(req.user!, String(req.params.id), String(req.params.variantId), req.body) }); }
+export async function deleteVariant(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteVariant(req.user!, String(req.params.id), String(req.params.variantId)) }); }
+export async function putTranslation(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.putTranslation(req.user!, String(req.params.id), req.params.locale as 'vi' | 'en' | 'zh' | 'ko', req.body) }); }
+export async function deleteTranslation(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteTranslation(req.user!, String(req.params.id), req.params.locale as 'vi' | 'en' | 'zh' | 'ko') }); }
+export async function replaceMedia(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.replaceProductMedia(req.user!, String(req.params.id), req.body.media) }); }
+export async function replaceTags(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.replaceProductTags(req.user!, String(req.params.id), req.body.tagIds) }); }
+export async function createCombo(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createCombo(req.user!, req.body) }); }
+export async function changeCombo(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.changeCombo(req.user!, String(req.params.id), req.body) }); }
+export async function deleteCombo(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteCombo(req.user!, String(req.params.id)) }); }
+export async function createVoucher(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createVoucher(req.user!, req.body) }); }
+export async function changeVoucher(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.changeVoucher(req.user!, String(req.params.id), req.body) }); }
+export async function deleteVoucher(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteVoucher(req.user!, String(req.params.id)) }); }
+export async function createBanner(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.saveBanner(req.user!, req.body) }); }
+export async function changeBanner(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.saveBanner(req.user!, req.body, String(req.params.id)) }); }
+export async function deleteBanner(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteBanner(req.user!, String(req.params.id)) }); }
+export async function createTag(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.saveTag(req.user!, req.body) }); }
+export async function changeTag(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.saveTag(req.user!, req.body, String(req.params.id)) }); }
+export async function deleteTag(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteTag(req.user!, String(req.params.id)) }); }
+export async function createCategory(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.createCategory(req.user!, req.body) }); }
+export async function changeCategory(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.changeCategory(req.user!, String(req.params.id), req.body) }); }
+export async function savePolicy(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.savePolicy(req.user!, String(req.params.slug), req.body) }); }
+export async function deletePolicy(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deletePolicy(req.user!, String(req.params.id)) }); }
+export async function saveSettings(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.saveSettings(req.user!, req.body) }); }
+export async function moderateReview(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.moderateReview(req.user!, String(req.params.id), req.body.isVisible) }); }
+export async function deleteReview(req: Request, res: Response) { res.status(200).json({ success: true, data: await service.deleteReview(req.user!, String(req.params.id)) }); }
+export async function adjustInventory(req: Request, res: Response) { res.status(200).json({ success: true, data: await inventory.adjustInventory(req.user!, req.body.variantId, req.body.delta, req.body.reason) }); }
+export const listCatalog = (resource: service.CatalogResource) => async (req: Request, res: Response) => { const q = catalogPagination.parse(req.query); res.json({ success: true, ...await service.listCatalogResource(resource, q.page, q.limit) }); };
+export const getCatalog = (resource: service.CatalogResource) => async (req: Request, res: Response) => { res.json({ success: true, data: await service.getCatalogResource(resource, String(req.params.id)) }); };
+export async function deleteCategory(_req: Request, res: Response) { res.json({ success: true, data: await service.deleteCategory() }); }
+export async function settings(_req: Request, res: Response) { res.json({ success: true, data: await service.getSettings() }); }
+export async function auditLogs(req: Request, res: Response) { const q = catalogPagination.parse(req.query); res.json({ success: true, ...await service.listAuditLogs(q.page, q.limit) }); }
+export async function importExcel(req: Request, res: Response) { const { dryRun } = req.query as unknown as { dryRun: boolean }; const format = req.is('text/csv') ? 'csv' : 'xlsx'; res.json({ success: true, data: await inventory.importInventory(req.user!, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), format, dryRun) }); }
+export async function exportExcel(req: Request, res: Response) { const { format } = exportQuerySchema.parse(req.query); const buffer = await inventory.exportInventory(format); res.set('Content-Type', format === 'csv' ? 'text/csv; charset=utf-8' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); res.set('Content-Disposition', `attachment; filename="whispering-inventory.${format}"`); res.send(buffer); }
+

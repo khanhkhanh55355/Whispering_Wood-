@@ -1,0 +1,699 @@
+import { clamp, createRng, mixHex, rgba } from "./palette";
+import { bakeAllSceneSprites } from "./stamps";
+import type {
+  BgTree,
+  BranchNode,
+  DepthLayerName,
+  FarArchetype,
+  FarBranchNode,
+  ForestAssets,
+  ForestPalette,
+  ForestState,
+  MainTree,
+  TreeSpecies
+} from "./types";
+
+export function getFloorY(x: number, width: number, height: number, layer: DepthLayerName): number {
+  const nx = x / Math.max(1, width);
+  if (layer === "far") {
+    return height - 24 - Math.sin(nx * Math.PI * 2.2 + 0.5) * 9 - Math.cos(nx * Math.PI * 4.1) * 4;
+  }
+  if (layer === "mid") {
+    return height - 13 - Math.sin(nx * Math.PI * 2.6 + 1.4) * 6 - Math.cos(nx * Math.PI * 3.5) * 3;
+  }
+  return height - 4 - Math.sin(nx * Math.PI * 2.0 + 2.3) * 3.5;
+}
+
+function buildTree(params: {
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  thickness: number;
+  maxDepth: number;
+  layer: "mid" | "near";
+  species: TreeSpecies;
+  rng: () => number;
+}): MainTree {
+  const { x, y, angle, length, thickness, maxDepth, layer, species, rng } = params;
+  const isOak = species === "oak";
+  const isWillow = species === "willow";
+  const isBirch = species === "birch";
+  const isWindswept = species === "windswept";
+  const isTwin = species === "twin";
+  const windBias = (rng() < 0.5 ? -1 : 1) * (isWindswept ? 0.34 : 0.08);
+  const dominantSide = rng() < 0.5 ? -1 : 1;
+
+  function createBranch(len: number, thick: number, relAngle: number, depth: number): BranchNode {
+    const isTrunk = depth === 0;
+    const isTwig = depth >= maxDepth - 1;
+    const gnarl = isOak ? 0.38 : isWindswept ? 0.3 : isWillow ? 0.26 : 0.2;
+    const branch: BranchNode = {
+      relAngle,
+      length: len,
+      thickness: thick,
+      depth,
+      curve: (rng() - 0.5) * (isTrunk ? 0.2 : gnarl) + (isWindswept ? windBias * 0.25 : 0),
+      phase: rng() * Math.PI * 2,
+      stiffness: isTrunk ? 185 : isTwig ? 54 : 95,
+      damping: isTrunk ? 22 : isTwig ? 10 : 14,
+      spring: { x: 0, v: 0 },
+      worldTipX: x,
+      worldTipY: y,
+      barkStreaks: [],
+      mossPatches: [],
+      bareSpurs: [],
+      padBlobs: [],
+      vines: [],
+      leaves: [],
+      children: []
+    };
+
+    if (depth <= 1) {
+      const streakCount = isTrunk ? 4 : 2;
+      for (let s = 0; s < streakCount; s++) {
+        branch.barkStreaks.push({
+          t0: 0.08 + rng() * 0.45,
+          t1: 0.48 + rng() * 0.44,
+          offset: (rng() - 0.5) * 0.5
+        });
+      }
+      if (rng() < 0.72) {
+        branch.mossPatches.push({
+          t: 0.18 + rng() * 0.62,
+          side: rng() < 0.5 ? -1 : 1,
+          len: 0.15 + rng() * 0.18
+        });
+      }
+    }
+
+    if (isTrunk && !isTwin) {
+      const spurCount = Math.floor(1 + rng() * 2.2);
+      for (let sp = 0; sp < spurCount; sp++) {
+        const side = sp % 2 === 0 ? -1 : 1;
+        branch.bareSpurs.push({
+          t: 0.48 + sp * 0.17 + rng() * 0.08,
+          angle: side * (0.76 + rng() * 0.36),
+          len: len * (0.28 + rng() * 0.16),
+          forkT: 0.44 + rng() * 0.24,
+          forkAngle: side * (0.34 + rng() * 0.24),
+          hasOrnament: rng() < 0.85,
+          hangFrac: 0.78 + rng() * 0.16,
+          cordLen: (layer === "near" ? 20 : 14) + rng() * 10,
+          ornScale: layer === "near" ? 1.0 : 0.78,
+          lightVariant: rng() < 0.5 ? "dreamcatcher" : "crystal-chime",
+          leafStamp: Math.floor(rng() * 6),
+          phase: rng() * Math.PI * 2,
+          spring: { x: 0, v: 0 }
+        });
+      }
+    }
+
+    if ((isWillow || (isOak && layer === "near")) && depth === 2 && rng() < 0.48) {
+      branch.vines.push({
+        t: 0.42 + rng() * 0.48,
+        len: (isWillow ? 34 : 20) + rng() * 26,
+        phase: rng() * Math.PI * 2,
+        spring: { x: 0, v: 0 }
+      });
+    }
+
+    if (depth >= 1) {
+      if (depth >= 2) {
+        const sprigPositions = isTwig ? [0.32, 0.68, 0.98] : [0.45, 0.85];
+        for (const st of sprigPositions) {
+          if (rng() < 0.15) continue;
+          branch.padBlobs.push({
+            t: clamp(st + (rng() - 0.5) * 0.1, 0.2, 1.0),
+            dx: (rng() - 0.5) * 10,
+            dy: (rng() - 0.5) * 8,
+            size: (layer === "near" ? 42 : 32) * (0.82 + rng() * 0.36),
+            rot: (rng() - 0.5) * 1.4,
+            flipX: rng() < 0.5 ? 1 : -1,
+            stampIdx: Math.floor(rng() * 6)
+          });
+        }
+      }
+
+      const tStart = depth === 1 ? 0.52 : 0.12;
+      const leafCount = depth === 1 ? 4 : isTwig ? (isOak ? 10 : 8) : 6;
+      for (let i = 0; i < leafCount; i++) {
+        const frac = (i + 0.25 + rng() * 0.45) / leafCount;
+        const t = tStart + frac * (0.98 - tStart);
+        const side = i % 2 === 0 ? 1 : -1;
+        branch.leaves.push({
+          t,
+          ox: (rng() - 0.5) * 6,
+          oy: (rng() - 0.5) * 6,
+          angle: side * (0.45 + rng() * 0.72) + (rng() - 0.5) * 0.22,
+          size: (layer === "near" ? 17.5 : 14) * (0.8 + rng() * 0.42),
+          stampIdx: rng() < 0.86 ? Math.floor(rng() * 5) : 5,
+          shade: rng(),
+          phase: rng() * Math.PI * 2,
+          spring: { x: 0, v: 0 }
+        });
+      }
+
+      if (isTwig) {
+        for (let k = -1; k <= 1; k++) {
+          branch.leaves.push({
+            t: 0.99,
+            ox: (rng() - 0.5) * 3,
+            oy: (rng() - 0.5) * 3,
+            angle: k * 0.52 + (rng() - 0.5) * 0.16,
+            size: (layer === "near" ? 16.5 : 13.5) * (0.85 + rng() * 0.3),
+            stampIdx: rng() < 0.88 ? Math.floor(rng() * 5) : 5,
+            shade: rng(),
+            phase: rng() * Math.PI * 2,
+            spring: { x: 0, v: 0 }
+          });
+        }
+      }
+    }
+
+    if (depth < maxDepth) {
+      let childCount = 2;
+      if (depth === 0) {
+        childCount = isTwin ? 2 : isBirch ? 3 : rng() < 0.45 ? 2 : 3;
+      } else if (depth === 1) {
+        childCount = rng() < 0.4 ? 2 : 3;
+      } else {
+        childCount = rng() < 0.25 ? 3 : 2;
+      }
+
+      const baseSpread =
+        depth === 0
+          ? isTwin
+            ? 0.64
+            : isOak
+              ? 1.02
+              : isBirch
+                ? 0.68
+                : 0.86
+          : depth === 1
+            ? isOak
+              ? 0.96
+              : 0.84
+            : 0.78;
+
+      for (let c = 0; c < childCount; c++) {
+        const frac = childCount === 1 ? 0.5 : c / (childCount - 1);
+        let childRel = (frac - 0.5) * baseSpread + (rng() - 0.5) * 0.34;
+        if (isWindswept) childRel += windBias * 0.48;
+        if (isWillow && depth >= 2) childRel += childRel >= 0 ? 0.18 : -0.18;
+
+        const childIsLeader = isBirch && depth === 0 && c === 1;
+        if (childIsLeader) childRel *= 0.25;
+
+        let lenScale = 0.62 + rng() * 0.24;
+        if (childIsLeader) lenScale = 0.86;
+        if (isTwin && depth === 0 && c === 0) lenScale *= 0.82;
+        if (Math.sign(childRel) === dominantSide && rng() < 0.65) lenScale *= 1.16;
+        if (isWindswept && Math.sign(childRel) === Math.sign(windBias)) lenScale *= 1.24;
+
+        if (depth >= 2 && childCount === 3 && rng() < 0.22) continue;
+
+        const thickScale = depth === 0 ? 0.52 + rng() * 0.12 : 0.56 + rng() * 0.1;
+        branch.children.push(createBranch(len * lenScale, Math.max(1.1, thick * thickScale), childRel, depth + 1));
+      }
+    }
+    return branch;
+  }
+
+  const trunkLen = isTwin ? length * 0.62 : isBirch ? length * 1.18 : length;
+  const roots = [
+    { dx: -thickness * (1.1 + rng() * 0.35), dy: 4, spread: thickness * 0.42 },
+    { dx: thickness * (1.05 + rng() * 0.35), dy: 4, spread: thickness * 0.4 },
+    { dx: (rng() - 0.5) * thickness * 0.65, dy: 5, spread: thickness * 0.34 }
+  ];
+
+  return {
+    x,
+    y,
+    baseAngle: angle + (isWindswept ? windBias * 0.35 : 0),
+    layer,
+    species,
+    maxDepth,
+    roots,
+    root: createBranch(trunkLen, thickness, 0, 0)
+  };
+}
+
+function buildFarBranchTree(params: {
+  x: number;
+  y: number;
+  angle: number;
+  length: number;
+  thickness: number;
+  archetype: FarArchetype;
+  rng: () => number;
+}): BgTree {
+  const { x, y, angle, length, thickness, archetype, rng } = params;
+  const isTwin = archetype === "twin";
+  const isWindswept = archetype === "windswept";
+  const isTall = archetype === "birch";
+  const windBias = (rng() < 0.5 ? -1 : 1) * (isWindswept ? 0.3 : 0.06);
+
+  function branchNode(len: number, thick: number, relAngle: number, depth: number): FarBranchNode {
+    const node: FarBranchNode = {
+      relAngle,
+      length: len,
+      thickness: thick,
+      depth,
+      curve: (rng() - 0.5) * (depth === 0 ? 0.18 : 0.28) + (isWindswept ? windBias * 0.2 : 0),
+      blobs: [],
+      children: []
+    };
+    if (depth >= 2) {
+      const count = 2 + Math.floor(rng() * 2);
+      for (let i = 0; i < count; i++) {
+        node.blobs.push({
+          t: 0.46 + 0.54 * (i / Math.max(1, count - 1)),
+          dx: (rng() - 0.5) * len * 0.38,
+          dy: (rng() - 0.5) * len * 0.28,
+          rx: len * (0.44 + rng() * 0.24),
+          ry: len * (0.26 + rng() * 0.14),
+          rot: (rng() - 0.5) * 0.9,
+          flipX: rng() < 0.5 ? 1 : -1,
+          stampIdx: Math.floor(rng() * 3)
+        });
+      }
+    }
+    if (depth < 2) {
+      const childCount: number = depth === 0 ? (isTwin ? 2 : rng() < 0.45 ? 2 : 3) : rng() < 0.35 ? 3 : 2;
+      const spread = depth === 0 ? (isTall ? 0.68 : 0.9) : 0.84;
+      for (let c = 0; c < childCount; c++) {
+        const frac = childCount === 1 ? 0.5 : c / (childCount - 1);
+        let rel = (frac - 0.5) * spread + (rng() - 0.5) * 0.3;
+        if (isWindswept) rel += windBias * 0.45;
+        let lScale = 0.64 + rng() * 0.22;
+        if (isTall && depth === 0 && c === 1) {
+          rel *= 0.25;
+          lScale = 0.86;
+        }
+        node.children.push(branchNode(len * lScale, Math.max(1.2, thick * 0.55), rel, depth + 1));
+      }
+    }
+    return node;
+  }
+
+  return {
+    x,
+    y,
+    baseAngle: angle + (isWindswept ? windBias * 0.3 : 0),
+    phase: rng() * Math.PI * 2,
+    alpha: 0.34 + rng() * 0.16,
+    spring: { x: 0, v: 0 },
+    root: branchNode(isTwin ? length * 0.65 : isTall ? length * 1.15 : length, thickness, 0, 0)
+  };
+}
+
+/** Pre-renders the 3 rolling woodland ground strips once per resize/theme switch. */
+export function updateStaticGradients(
+  ctx: CanvasRenderingContext2D,
+  state: ForestState,
+  assets: ForestAssets,
+  palette: ForestPalette
+): void {
+  const { width, height, dpr, isDarkTheme } = state;
+  const g = ctx.createLinearGradient(0, height - 110, 0, height);
+  g.addColorStop(0, rgba(palette.bgCanvas, 0));
+  g.addColorStop(1, rgba(palette.meadowGround, 0.9));
+  assets.cachedHorizonGrad = g;
+
+  const veilCol = isDarkTheme ? mixHex(palette.bgElevated, palette.textSecondary, 0.45) : palette.bgSurface;
+  const vg = ctx.createLinearGradient(0, height * 0.74, 0, height);
+  vg.addColorStop(0, rgba(veilCol, 0));
+  vg.addColorStop(0.55, rgba(veilCol, isDarkTheme ? 0.06 : 0.24));
+  vg.addColorStop(1, rgba(veilCol, isDarkTheme ? 0.11 : 0.34));
+  assets.cachedVeilGrad = vg;
+
+  assets.cachedGroundLayers = {};
+  if (width > 0 && height > 0) {
+    const stripTop = height - 64;
+    const stripH = 78;
+    const steps = 28;
+    const gScale = dpr || 1;
+    for (const layer of ["far", "mid", "near"] as const) {
+      const topCol =
+        layer === "far"
+          ? mixHex(palette.bgCanvas, palette.meadowGround, 0.5)
+          : layer === "mid"
+            ? mixHex(palette.bgCanvas, palette.meadowGround, 0.76)
+            : palette.meadowGround;
+      const botCol = mixHex(topCol, palette.meadowGround, 0.7);
+      const topY = (layer === "far" ? height - 42 : layer === "mid" ? height - 26 : height - 12) - stripTop;
+      const gc = document.createElement("canvas");
+      gc.width = Math.round(width * gScale);
+      gc.height = Math.round(stripH * gScale);
+      const gctx = gc.getContext("2d");
+      if (!gctx) continue;
+      gctx.setTransform(gScale, 0, 0, gScale, 0, 0);
+      const grad = gctx.createLinearGradient(0, topY, 0, height + 6 - stripTop);
+      grad.addColorStop(0, topCol);
+      grad.addColorStop(1, botCol);
+      gctx.fillStyle = grad;
+      gctx.beginPath();
+      gctx.moveTo(-10, stripH);
+      for (let i = 0; i <= steps; i++) {
+        const gx = (i / steps) * (width + 20) - 10;
+        gctx.lineTo(gx, getFloorY(gx, width, height, layer) - stripTop);
+      }
+      gctx.lineTo(width + 10, stripH);
+      gctx.closePath();
+      gctx.fill();
+      assets.cachedGroundLayers[layer] = { canvas: gc, stripTop, stripH };
+    }
+  }
+}
+
+export function drawGroundLayer(
+  ctx: CanvasRenderingContext2D,
+  state: ForestState,
+  assets: ForestAssets,
+  palette: ForestPalette,
+  layer: DepthLayerName
+): void {
+  const gl = assets.cachedGroundLayers[layer];
+  if (gl) {
+    ctx.drawImage(gl.canvas, 0, gl.stripTop, state.width, gl.stripH);
+    return;
+  }
+  const { width, height } = state;
+  const topCol =
+    layer === "far"
+      ? mixHex(palette.bgCanvas, palette.meadowGround, 0.5)
+      : layer === "mid"
+        ? mixHex(palette.bgCanvas, palette.meadowGround, 0.76)
+        : palette.meadowGround;
+  const botCol = mixHex(topCol, palette.meadowGround, 0.7);
+  const steps = 28;
+  const topY = layer === "far" ? height - 42 : layer === "mid" ? height - 26 : height - 12;
+  const g = ctx.createLinearGradient(0, topY, 0, height + 6);
+  g.addColorStop(0, topCol);
+  g.addColorStop(1, botCol);
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-10, height + 14);
+  for (let i = 0; i <= steps; i++) {
+    const gx = (i / steps) * (width + 20) - 10;
+    ctx.lineTo(gx, getFloorY(gx, width, height, layer));
+  }
+  ctx.lineTo(width + 10, height + 14);
+  ctx.closePath();
+  ctx.fill();
+}
+
+export function buildScene(state: ForestState, assets: ForestAssets, palette: ForestPalette): void {
+  const { width, height } = state;
+  const rng = createRng(state.forestSeed);
+  state.bgTrees = [];
+  state.mainTrees = [];
+  state.ferns = [];
+  state.grassBlades = [];
+  state.flowers = [];
+  state.deerList = [];
+  state.butterflies = [];
+  state.mushrooms = [];
+  state.mistBands = [];
+  state.fireflies = [];
+  state.stars = [];
+  state.owlState.branch = null;
+
+  const isMobile = width < 700;
+
+  const starCount = isMobile ? 24 : 46;
+  for (let i = 0; i < starCount; i++) {
+    state.stars.push({
+      x: rng() * width,
+      y: rng() * height * 0.56,
+      r: 0.7 + rng() * 1.4,
+      phase: rng() * Math.PI * 2,
+      alpha: 0.18 + rng() * 0.35
+    });
+  }
+
+  const farCount = isMobile ? 7 : 13;
+  const farArchetypes: FarArchetype[] = ["oak", "birch", "twin", "windswept"];
+  for (let i = 0; i < farCount; i++) {
+    const xFrac = clamp((i + 0.1 + rng() * 0.8) / farCount, 0.02, 0.98);
+    const fx = xFrac * width;
+    const centerProximity = Math.max(0, 1 - Math.abs(xFrac - 0.5) / 0.24);
+    const trunkLen = height * (0.2 + rng() * 0.14 - centerProximity * 0.06);
+    state.bgTrees.push(
+      buildFarBranchTree({
+        x: fx,
+        y: getFloorY(fx, width, height, "far") + 10,
+        angle: -Math.PI / 2 + (rng() - 0.5) * 0.12,
+        length: trunkLen,
+        thickness: 7 + rng() * 7,
+        archetype: farArchetypes[Math.floor(rng() * farArchetypes.length)],
+        rng
+      })
+    );
+  }
+
+  const speciesPool: TreeSpecies[] = ["oak", "birch", "willow", "windswept", "twin"];
+  const midTotal = isMobile ? 5 : 10;
+  for (let i = 0; i < midTotal; i++) {
+    let xFrac = (i + 0.12 + rng() * 0.76) / midTotal;
+    if (Math.abs(xFrac - 0.5) < 0.09) {
+      xFrac += xFrac < 0.5 ? -0.12 : 0.12;
+    }
+    xFrac = clamp(xFrac, 0.05, 0.95);
+    const mx = xFrac * width;
+    const edgeBoost = Math.abs(xFrac - 0.5) * 2;
+    const species = speciesPool[Math.floor(rng() * speciesPool.length)];
+    const leanCenter = xFrac < 0.5 ? 0.06 : -0.06;
+    state.mainTrees.push(
+      buildTree({
+        x: mx,
+        y: getFloorY(mx, width, height, "mid") + 10,
+        angle: -Math.PI / 2 + leanCenter + (rng() - 0.5) * 0.16,
+        length: height * (0.16 + edgeBoost * 0.09 + rng() * 0.08),
+        thickness: 7.5 + edgeBoost * 5.5 + rng() * 4.5,
+        maxDepth: rng() < 0.58 ? 4 : 3,
+        layer: "mid",
+        species,
+        rng
+      })
+    );
+  }
+
+  const nearSpecs: Array<{ x: number; lean: number; len: number; thick: number; species: TreeSpecies }> = isMobile
+    ? [
+        { x: width * (0.01 + rng() * 0.05), lean: 0.18 + rng() * 0.1, len: height * (0.29 + rng() * 0.05), thick: 17, species: speciesPool[Math.floor(rng() * 3)] },
+        { x: width * (0.94 + rng() * 0.05), lean: -0.18 - rng() * 0.1, len: height * (0.3 + rng() * 0.05), thick: 18, species: speciesPool[Math.floor(rng() * speciesPool.length)] }
+      ]
+    : [
+        { x: width * (0.01 + rng() * 0.04), lean: 0.2 + rng() * 0.09, len: height * (0.32 + rng() * 0.06), thick: 24, species: rng() < 0.5 ? "oak" : "twin" },
+        { x: width * (0.1 + rng() * 0.05), lean: 0.05 + rng() * 0.08, len: height * (0.24 + rng() * 0.06), thick: 15, species: rng() < 0.5 ? "birch" : "windswept" },
+        { x: width * (0.85 + rng() * 0.05), lean: -0.05 - rng() * 0.08, len: height * (0.25 + rng() * 0.06), thick: 16, species: rng() < 0.5 ? "windswept" : "birch" },
+        { x: width * (0.95 + rng() * 0.04), lean: -0.2 - rng() * 0.09, len: height * (0.33 + rng() * 0.06), thick: 25, species: rng() < 0.5 ? "willow" : "oak" }
+      ];
+
+  for (const ns of nearSpecs) {
+    state.mainTrees.push(
+      buildTree({
+        x: ns.x,
+        y: height + 10,
+        angle: -Math.PI / 2 + ns.lean,
+        length: ns.len,
+        thickness: ns.thick,
+        maxDepth: 4,
+        layer: "near",
+        species: ns.species,
+        rng
+      })
+    );
+  }
+  state.mainTrees.sort((a, b) => a.y - b.y);
+
+  const nearTrees = state.mainTrees.filter((t) => t.layer === "near" && t.root.children.length > 0);
+  const perchTree = nearTrees[0] || state.mainTrees[0];
+  if (perchTree && perchTree.root.children.length > 0) {
+    const idx = Math.min(perchTree.root.children.length - 1, perchTree.x < width * 0.5 ? perchTree.root.children.length - 1 : 0);
+    state.owlState.branch = perchTree.root.children[idx];
+    state.owlState.lookDir = perchTree.x < width * 0.5 ? 1 : -1;
+  }
+
+  const mushCount = isMobile ? 5 : 9;
+  for (let i = 0; i < mushCount; i++) {
+    let xFrac = rng();
+    if (Math.abs(xFrac - 0.5) < 0.16 && rng() < 0.72) {
+      xFrac = xFrac < 0.5 ? 0.04 + rng() * 0.28 : 0.68 + rng() * 0.28;
+    }
+    const mx = xFrac * width;
+    const layer: 1 | 2 = rng() < 0.45 ? 1 : 2;
+    const count = 2 + Math.floor(rng() * 3);
+    const caps = [];
+    for (let c = 0; c < count; c++) {
+      caps.push({
+        dx: (c - (count - 1) * 0.5) * 7 + (rng() - 0.5) * 3,
+        h: 9 + rng() * 11,
+        w: 4.5 + rng() * 4.5,
+        tilt: (rng() - 0.5) * 0.28,
+        tone: (rng() < 0.55 ? "teal" : "lavender") as "teal" | "lavender"
+      });
+    }
+    state.mushrooms.push({
+      x: mx,
+      y: getFloorY(mx, width, height, layer === 1 ? "mid" : "near") + 3,
+      layer,
+      caps,
+      phase: rng() * Math.PI * 2,
+      spring: { x: 0, v: 0 }
+    });
+  }
+
+  const mistCount = isMobile ? 4 : 6;
+  for (let i = 0; i < mistCount; i++) {
+    state.mistBands.push({
+      x: (i / mistCount) * width + rng() * 60,
+      yFrac: 0.77 + rng() * 0.18,
+      w: (isMobile ? 220 : 340) + rng() * 190,
+      h: 44 + rng() * 34,
+      speed: (7 + rng() * 10) * (rng() < 0.5 ? 1 : -1),
+      layer: i % 2 === 0 ? 1 : 2,
+      spriteIdx: i % 3,
+      alpha: 0.62 + rng() * 0.28,
+      phase: rng() * Math.PI * 2
+    });
+  }
+
+  const fernCount = isMobile ? 10 : 22;
+  for (let i = 0; i < fernCount; i++) {
+    let xFrac = rng();
+    if (Math.abs(xFrac - 0.5) < 0.15 && rng() < 0.6) {
+      xFrac = xFrac < 0.5 ? rng() * 0.34 : 0.66 + rng() * 0.34;
+    }
+    const fx = xFrac * width;
+    const layer: 1 | 2 = rng() < 0.5 ? 1 : 2;
+    state.ferns.push({
+      x: fx,
+      y: getFloorY(fx, width, height, layer === 1 ? "mid" : "near") + 3,
+      fronds: 3 + Math.floor(rng() * 3),
+      size: (isMobile ? 24 : 32) + rng() * 22,
+      phase: rng() * Math.PI * 2,
+      layer,
+      stampIdx: Math.floor(rng() * 4),
+      spring: { x: 0, v: 0 }
+    });
+  }
+
+  const grassCount = isMobile ? 130 : 210;
+  for (let i = 0; i < grassCount; i++) {
+    const x = (i / (grassCount - 1)) * width + (rng() - 0.5) * 14;
+    const edgeFactor = Math.abs(x / width - 0.5) * 2;
+    const baseH = (isMobile ? 30 : 36) + edgeFactor * (isMobile ? 38 : 58) + rng() * 36;
+    const layerRoll = rng();
+    const layer: 0 | 1 | 2 = layerRoll < 0.34 ? 0 : layerRoll < 0.7 ? 1 : 2;
+    const floorKind: DepthLayerName = layer === 0 ? "far" : layer === 1 ? "mid" : "near";
+    state.grassBlades.push({
+      x,
+      y: getFloorY(x, width, height, floorKind) + 5,
+      h: baseH * (layer === 0 ? 0.86 : layer === 1 ? 1.0 : 1.08),
+      w: 2.2 + rng() * 2.5,
+      restBend: (rng() - 0.5) * 0.4,
+      phase: rng() * Math.PI * 2,
+      layer,
+      spring: { x: 0, v: 0 }
+    });
+  }
+
+  const flowerCount = isMobile ? 18 : 36;
+  const kinds = ["star", "bell", "mooncup"] as const;
+  const accentTypes = ["lavender", "rose", "gold", "celestial"] as const;
+  for (let i = 0; i < flowerCount; i++) {
+    let xFrac = rng();
+    if (Math.abs(xFrac - 0.5) < 0.15 && rng() < 0.4) {
+      xFrac = xFrac < 0.5 ? rng() * 0.32 : 0.68 + rng() * 0.32;
+    }
+    const x = xFrac * width;
+    const edgeFactor = Math.abs(xFrac - 0.5) * 2;
+    const stemH = (isMobile ? 38 : 48) + edgeFactor * 48 + rng() * 38;
+    const layer: 1 | 2 = rng() < 0.45 ? 1 : 2;
+    state.flowers.push({
+      x,
+      y: getFloorY(x, width, height, layer === 1 ? "mid" : "near") + 4,
+      stemH,
+      restCurve: (rng() - 0.5) * 0.32,
+      petalCount: 5 + Math.floor(rng() * 2),
+      bloomSize: 5.5 + rng() * 4.5,
+      kind: kinds[Math.floor(rng() * kinds.length)],
+      accent: accentTypes[Math.floor(rng() * accentTypes.length)],
+      phase: rng() * Math.PI * 2,
+      layer,
+      hasSideLeaf: rng() > 0.3,
+      spring: { x: 0, v: 0 }
+    });
+  }
+
+  const deerSpecs: Array<{ x: number; dir: 1 | -1; scale: number; antlers: boolean; speed: number; stateTimer: number }> = isMobile
+    ? [
+        { x: width * (0.16 + rng() * 0.12), dir: 1, scale: 0.74, antlers: true, speed: 22, stateTimer: 2.2 },
+        { x: width * (0.48 + rng() * 0.1), dir: -1, scale: 0.64, antlers: false, speed: 24, stateTimer: 2.9 },
+        { x: width * (0.76 + rng() * 0.1), dir: -1, scale: 0.55, antlers: false, speed: 26, stateTimer: 3.6 }
+      ]
+    : [
+        { x: width * (0.15 + rng() * 0.1), dir: 1, scale: 0.88, antlers: true, speed: 24, stateTimer: 2.8 },
+        { x: width * (0.34 + rng() * 0.1), dir: 1, scale: 0.56, antlers: false, speed: 27, stateTimer: 4.1 },
+        { x: width * (0.62 + rng() * 0.1), dir: -1, scale: 0.76, antlers: false, speed: 22, stateTimer: 1.6 },
+        { x: width * (0.81 + rng() * 0.08), dir: -1, scale: 0.68, antlers: true, speed: 25, stateTimer: 3.4 }
+      ];
+
+  for (const ds of deerSpecs) {
+    state.deerList.push({
+      x: ds.x,
+      y: getFloorY(ds.x, width, height, "near") + 1,
+      vx: 0,
+      dir: ds.dir,
+      scale: ds.scale,
+      hasAntlers: ds.antlers,
+      walkSpeed: ds.speed,
+      fleeSpeed: ds.speed * 8.2,
+      state: "walk",
+      stateTimer: ds.stateTimer,
+      gaitPhase: rng() * Math.PI * 2,
+      headDip: { x: 0, v: 0 },
+      tailLift: { x: 0, v: 0 },
+      alpha: 1,
+      hideTimer: 0
+    });
+  }
+
+  const fireflyCount = isMobile ? 18 : 34;
+  for (let i = 0; i < fireflyCount; i++) {
+    state.fireflies.push({
+      x: rng() * width,
+      y: height * (0.2 + rng() * 0.72),
+      vx: (rng() - 0.5) * 26,
+      vy: (rng() - 0.5) * 18,
+      r: 1.8 + rng() * 2.1,
+      phase: rng() * Math.PI * 2,
+      speed: 0.9 + rng() * 1.1,
+      tone: rng() < 0.72 ? "gold" : "teal",
+      trail: []
+    });
+  }
+
+  const butterflyCount = isMobile ? 7 : 12;
+  const bfColors = ["lavender", "celestial", "gold", "rose", "teal"] as const;
+  for (let i = 0; i < butterflyCount; i++) {
+    state.butterflies.push({
+      x: rng() * width,
+      y: height * (0.45 + rng() * 0.45),
+      vx: (rng() - 0.5) * 34,
+      vy: (rng() - 0.5) * 18,
+      size: (isMobile ? 6.5 : 7.5) + rng() * 4.5,
+      wingPhase: rng() * Math.PI * 2,
+      flapSpeed: 10 + rng() * 6,
+      tone: bfColors[Math.floor(rng() * bfColors.length)],
+      wanderPhase: rng() * Math.PI * 2,
+      targetIdx: Math.floor(rng() * Math.max(1, state.flowers.length)),
+      restTimer: 0
+    });
+  }
+
+  bakeAllSceneSprites(state, assets, palette);
+}

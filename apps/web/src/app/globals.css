@@ -1,0 +1,31 @@
+@import "tailwindcss";
+@import "../styles/moonlit-sanctuary.css";
+
+html,
+body {
+  overflow-x: clip;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-style: normal;
+}
+
+.font-mono-meta {
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.hairline-border {
+  border-color: var(--border-subtle);
+}
