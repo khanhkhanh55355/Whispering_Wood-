@@ -1,7 +1,2 @@
-﻿export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/admin/dang-nhap</h1>
-    </main>
-  );
-}
+﻿import { ErpLogin } from '@/features/staff/ErpLogin';
+export default function Page() { return <ErpLogin />; }

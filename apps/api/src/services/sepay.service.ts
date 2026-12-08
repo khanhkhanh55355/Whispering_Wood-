@@ -10,6 +10,31 @@ import { lockOrder, publicOrder, releasePendingBenefits } from './orders.service
 import { releaseInventory } from './inventory.service';
 import { adjustPointsForRefund } from './loyalty.service';
 
+export async function paymentJournal(page: number, limit: number) {
+  const [data, total] = await prisma.$transaction([
+    prisma.paymentTransaction.findMany({ include: { order: { select: { orderCode: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
+    prisma.paymentTransaction.count(),
+  ]);
+  return { data, meta: { page, limit, total } };
+}
+export async function refundJournal(page: number, limit: number) {
+  const [data, total] = await prisma.$transaction([
+    prisma.refundRecord.findMany({ include: { order: { select: { orderCode: true } } }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (page - 1) * limit, take: limit }),
+    prisma.refundRecord.count(),
+  ]);
+  return { data, meta: { page, limit, total } };
+}
+export async function orderFinance(id: string) {
+  return prisma.$transaction(async tx => {
+    const order = await tx.order.findUnique({ where: { id }, select: { id: true } });
+    if (!order) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    const paid = await tx.paymentTransaction.aggregate({ where: { orderId: id }, _sum: { amount: true } });
+    const refunded = await tx.refundRecord.aggregate({ where: { orderId: id }, _sum: { amount: true } });
+    const returned = await tx.pointTransaction.aggregate({ where: { orderId: id, type: 'REDEEM_ORDER', points: { gt: 0 } }, _sum: { points: true } });
+    const actualPaid = paid._sum.amount ?? 0; const totalRefunded = refunded._sum.amount ?? 0;
+    return { actualPaid, totalRefunded, refundableAmount: Math.max(0, actualPaid - totalRefunded), returnedPoints: returned._sum.points ?? 0 };
+  }, { isolationLevel: 'RepeatableRead' });
+}
 async function paymentLock(tx: Prisma.TransactionClient, sepayTxId: string) { await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sepay:${sepayTxId}`}, 0))::text`; }
 export async function handleSepay(payload: SepayPayload) {
   const payment = normalizeSepay(payload);

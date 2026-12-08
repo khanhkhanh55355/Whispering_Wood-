@@ -52,3 +52,6 @@ export interface UnmatchedPayment {
 export interface ManualMatchRequest { unmatchedPaymentId: string; orderCode: string; reason: string }
 export interface RefundRequest { amount: Vnd; refundReferenceId: string; reason: string }
 export interface RefundRecord { id: string; orderId: string; amount: Vnd; refundReferenceId: string; reason: string; pointsRevoked: number; createdById: string; createdAt: ISODate }
+export interface PaymentJournalEntry { id: string; orderId: string; sepayTxId: string; amount: Vnd; content: string; rawPayload: unknown; paidAt: ISODate; createdAt: ISODate; order: { orderCode: string } }
+export interface RefundJournalEntry extends RefundRecord { order: { orderCode: string } }
+export interface OrderFinance { actualPaid: Vnd; totalRefunded: Vnd; refundableAmount: Vnd; returnedPoints: number }

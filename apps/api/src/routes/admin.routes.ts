@@ -17,6 +17,9 @@ adminRouter.get('/orders', validate(paginationSchema, 'query'), asyncHandler(con
 adminRouter.get('/orders/:id', validate(idParams, 'params'), asyncHandler(controller.readOrder));
 adminRouter.post('/media/sign', mediaSignRateLimit, validate(mediaSignSchema), asyncHandler(controller.signMedia));
 adminRouter.get('/sepay/unmatched', validate(paginationSchema, 'query'), asyncHandler(controller.unmatchedPayments));
+adminRouter.get('/sepay/transactions', validate(paginationSchema, 'query'), asyncHandler(controller.paymentJournal));
+adminRouter.get('/refunds', validate(paginationSchema, 'query'), asyncHandler(controller.refundJournal));
+adminRouter.get('/orders/:id/finance', validate(idParams, 'params'), asyncHandler(controller.orderFinance));
 adminRouter.post('/sepay/unmatched', validate(manualMatchSchema), asyncHandler(controller.matchPayment));
 adminRouter.post('/orders/:id/refund', validate(idParams, 'params'), validate(refundSchema), asyncHandler(controller.refundOrder));
 adminRouter.post('/orders/:id/cancel', validate(idParams, 'params'), validate(schema.reasonSchema), asyncHandler(controller.cancelOrder));

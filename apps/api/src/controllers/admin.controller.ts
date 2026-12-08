@@ -16,6 +16,9 @@ export async function signMedia(req: Request, res: Response) {
   res.json({ success: true, data: signMediaUpload(`whispering/products${req.body.productId ? `/${req.body.productId}` : ''}`, req.body.mimeType, req.body.sizeBytes) });
 }
 export async function unmatchedPayments(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.listUnmatched(q.page, q.limit) }); }
+export async function paymentJournal(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.paymentJournal(q.page, q.limit) }); }
+export async function refundJournal(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.refundJournal(q.page, q.limit) }); }
+export async function orderFinance(req: Request, res: Response) { res.json({ success: true, data: await payments.orderFinance(String(req.params.id)) }); }
 export async function matchPayment(req: Request, res: Response) { res.json({ success: true, data: await payments.matchUnmatched(req.user!, req.body.unmatchedPaymentId, req.body.orderCode, req.body.reason) }); }
 export async function refundOrder(req: Request, res: Response) { res.json({ success: true, data: await payments.refundOrder(req.user!, String(req.params.id), req.body.amount, req.body.refundReferenceId, req.body.reason) }); }
 export async function cancelOrder(req: Request, res: Response) { res.json({ success: true, data: await payments.cancelByAdmin(req.user!, String(req.params.id), req.body.reason) }); }
