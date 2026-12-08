@@ -7,8 +7,10 @@ import { useAttachments } from '@/features/support/useAttachments';
 import { formatDate } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import Link from 'next/link';
 export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string | null }) {
   const { t, locale } = useLocale(); const { user } = useAccount(); const [open, setOpen] = useState(false); const [context, setContext] = useState<string>(); const [body, setBody] = useState('');
+  const [productPreview, setProductPreview] = useState<{ title: string; slug: string } | null>(null);
   const chat = useLiveChat(open, context); const attachments = useAttachments(); const panel = useRef<HTMLElement>(null); const trigger = useRef<HTMLButtonElement>(null); const id = useId();
   const remaining = Math.max(0, 5 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
   useEffect(() => { attachments.clear(); setBody('');
@@ -16,13 +18,13 @@ export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, context]);
   useEffect(() => {
-    const show = (event: Event) => { const detail = (event as CustomEvent<{ productId?: string }>).detail; setContext(detail?.productId); setOpen(true); };
+    const show = (event: Event) => { const detail = (event as CustomEvent<{ productId?: string; productTitle?: string; productSlug?: string }>).detail; setContext(detail?.productId); setProductPreview(detail?.productTitle && detail?.productSlug ? { title: detail.productTitle, slug: detail.productSlug } : null); setOpen(true); };
     window.addEventListener('ww:open-chat', show); return () => window.removeEventListener('ww:open-chat', show);
   }, []);
   useEffect(() => { if (open) panel.current?.focus(); }, [open]);
   const close = () => { setOpen(false); trigger.current?.focus(); };
   return <div className="ww-chat">{open ? <section ref={panel} tabIndex={-1} role="region" aria-label={t('support')} id={id} className="ww-chat-panel" onKeyDown={event => { if (event.key === 'Escape') close(); }}>
-    <div className="ww-chat-header"><div className="flex items-center justify-between gap-2"><h2 className="text-2xl">{t('support')}</h2><Button onClick={close} variant="secondary" aria-label={t('close')}><X size={18} /></Button></div><p className="ww-muted text-sm">{t('chatIntro')}</p>{context && <p>{t('productContext')}</p>}{messengerUrl && <a className="ww-button mt-2" data-variant="secondary" href={messengerUrl} target="_blank" rel="noreferrer">{t('messenger')}</a>}</div>
+    <div className="ww-chat-header"><div className="flex items-center justify-between gap-2"><h2 className="text-2xl">{t('support')}</h2><Button onClick={close} variant="secondary" aria-label={t('close')}><X size={18} /></Button></div><p className="ww-muted text-sm">{t('chatIntro')}</p>{context && <div className="ww-message"><p>{t('productContext')}</p>{productPreview && <Link href={`/san-pham/${encodeURIComponent(productPreview.slug)}`}>{productPreview.title} ↗</Link>}</div>}{messengerUrl && <a className="ww-button mt-2" data-variant="secondary" href={messengerUrl} target="_blank" rel="noreferrer">{t('messenger')}</a>}</div>
     <div className="ww-chat-messages" role="log" aria-live="polite" aria-relevant="additions text">
       {chat.hasOlder && <Button variant="secondary" onClick={() => { void chat.older(); }} disabled={chat.busy}>{t('older')}</Button>}
       {!chat.messages.length && <p className="ww-muted">{t('emptyChat')}</p>}

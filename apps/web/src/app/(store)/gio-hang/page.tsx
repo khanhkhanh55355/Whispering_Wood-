@@ -1,7 +1,3 @@
-﻿export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/(store)/gio-hang</h1>
-    </main>
-  );
-}
+import { Suspense } from 'react';
+import { CartPage } from '@/features/cart/CartPage';
+export default function Page() { return <Suspense><CartPage /></Suspense>; }

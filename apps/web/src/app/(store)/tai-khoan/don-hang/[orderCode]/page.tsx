@@ -1,7 +1,3 @@
-export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/(store)/tai-khoan/don-hang/[orderCode]</h1>
-    </main>
-  );
-}
+import { Suspense } from 'react';
+import { OrderPage } from '@/features/account/AccountPages';
+export default async function Page({ params }: { params: Promise<{ orderCode: string }> }) { const { orderCode } = await params; return <Suspense><OrderPage code={orderCode} /></Suspense>; }

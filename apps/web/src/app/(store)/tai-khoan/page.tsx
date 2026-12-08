@@ -1,7 +1,3 @@
-﻿export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/(store)/tai-khoan</h1>
-    </main>
-  );
-}
+import { Suspense } from 'react';
+import { ProfilePage } from '@/features/account/AccountPages';
+export default function Page() { return <Suspense><ProfilePage /></Suspense>; }

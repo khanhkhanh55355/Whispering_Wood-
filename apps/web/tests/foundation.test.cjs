@@ -13,7 +13,7 @@ function load(file) {
   const localRequire = name => {
     if (!name.startsWith('.') && !name.startsWith('@/')) return require(name);
     let target = name.startsWith('@/') ? path.resolve(__dirname, '../src', name.slice(2)) : path.resolve(path.dirname(full), name);
-    if (!path.extname(target)) target += '.ts';
+    if (!fs.existsSync(target)) target += fs.existsSync(`${target}.ts`) ? '.ts' : '.tsx';
     if (target.endsWith('.json')) return JSON.parse(fs.readFileSync(target, 'utf8'));
     return load(path.relative(path.resolve(__dirname, '..'), target));
   };
@@ -85,4 +85,15 @@ test('password byte limit and return URL reject unsafe inputs', () => {
   const { validPassword, safeNext } = load('src/features/account/useAuthForm.ts');
   assert.equal(validPassword('Password123'), true); assert.equal(validPassword('password123'), false); assert.equal(validPassword('Aa1' + '界'.repeat(24)), false);
   assert.equal(safeNext('//evil.test'), '/tai-khoan'); assert.equal(safeNext('/\\evil.test'), '/tai-khoan'); assert.equal(safeNext('/thanh-toan?ok=1'), '/thanh-toan?ok=1');
+});
+
+test('basket merging preserves variant/combo identity, price snapshot and quantity limits', () => {
+  const { mergeBasket } = load('src/features/cart/useCart.ts');
+  const first = { variantId: 'same-id', quantity: 2, previousUnitPrice: 800000 };
+  const result = mergeBasket([first, { comboId: 'same-id', quantity: 1 }], { variantId: 'same-id', quantity: 3 });
+  assert.deepEqual(result, [{ ...first, quantity: 5 }, { comboId: 'same-id', quantity: 1 }]);
+  assert.equal(first.quantity, 2);
+  assert.throws(() => mergeBasket([{ variantId: 'a', quantity: 1000 }], { variantId: 'a', quantity: 1 }), { code: 'VALIDATION_ERROR' });
+  assert.throws(() => mergeBasket([], { variantId: 'a', quantity: 1.5 }), { code: 'VALIDATION_ERROR' });
+  assert.throws(() => mergeBasket(Array.from({ length: 100 }, (_, i) => ({ variantId: String(i), quantity: 1 })), { comboId: 'new', quantity: 1 }), { code: 'VALIDATION_ERROR' });
 });

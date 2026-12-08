@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "../styles/noctra-woods.css";
+@import "../styles/storefront.css";
 
 html,
 body {

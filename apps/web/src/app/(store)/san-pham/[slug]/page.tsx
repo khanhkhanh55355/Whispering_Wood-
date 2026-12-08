@@ -1,7 +1,3 @@
-export default function Page() {
-  return (
-    <main className="mx-auto max-w-5xl px-5 py-12">
-      <h1 className="text-2xl font-bold">/(store)/san-pham/[slug]</h1>
-    </main>
-  );
-}
+import { Suspense } from 'react';
+import { ProductPage } from '@/features/catalog/CatalogPages';
+export default async function Page({ params }: { params: Promise<{ slug: string }> }) { const { slug } = await params; return <Suspense><ProductPage slug={slug} /></Suspense>; }
