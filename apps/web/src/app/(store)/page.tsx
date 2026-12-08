@@ -42,12 +42,12 @@ const FEATURED_DECKS = [
 ];
 
 /**
- * Trang chủ Storefront tối giản (NOCTRA × GAZU × SYNDICATE × NEONOVA) trên hệ màu Moonlit Sanctuary.
+ * Trang chủ Storefront tối giản (NOCTRA × GAZU × SYNDICATE × NEONOVA) trên hệ màu Noctra Woods.
  */
 export default function HomePage() {
   return (
     <main>
-      {/* 1. EDITORIAL HERO (NOCTRA Indented Statement + GAZU Scale + Moonlit Riffle Frame) */}
+      {/* 1. EDITORIAL HERO (NOCTRA Indented Statement + GAZU Scale + Noctra Riffle Frame) */}
       <section className="mx-auto max-w-7xl px-4 pt-10 pb-12 lg:px-8 lg:pt-14">
         <div
           className="border p-6 backdrop-blur-sm lg:p-10"
@@ -108,7 +108,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Deep Navy Deck Frame (Invariably #1B314D - #2D4A6B in both Dark & Light mode) */}
+            {/* Deep Obsidian Deck Frame (Invariably #11181F - #1B2630 in both Dark & Light mode) */}
             <div
               className="border p-6"
               style={{
@@ -116,16 +116,16 @@ export default function HomePage() {
                 borderColor: 'var(--border-subtle)',
               }}
             >
-              <div className="flex items-center justify-between font-mono-meta text-[11px] uppercase tracking-wider" style={{ color: '#BDCEE0' }}>
+              <div className="flex items-center justify-between font-mono-meta text-[11px] uppercase tracking-wider" style={{ color: '#B5B1A6' }}>
                 <span>ARCANA ARCHIVE · 4 LÁ MẪU</span>
-                <span style={{ color: '#EBD58D' }}>RIFFLE STAGE</span>
+                <span style={{ color: '#D6BC83' }}>RIFFLE STAGE</span>
               </div>
               <div className="mt-6 grid grid-cols-4 items-end gap-2.5 pt-4">
                 {[
-                  { roman: '0', name: 'FOOL', sym: '✦', lifted: false, border: '#3B5A7D', symColor: '#6CCBC4' },
-                  { roman: 'XVII', name: 'STAR', sym: '☾', lifted: true, border: '#EBD58D', symColor: '#EBD58D' },
-                  { roman: 'XVIII', name: 'MOON', sym: '✧', lifted: false, border: '#C8A6E3', symColor: '#C8A6E3' },
-                  { roman: 'XXI', name: 'WORLD', sym: '◈', lifted: false, border: '#6CCBC4', symColor: '#6CCBC4' },
+                  { roman: '0', name: 'FOOL', sym: '✦', lifted: false, border: '#2C3640', symColor: '#88B2C9' },
+                  { roman: 'XVII', name: 'STAR', sym: '☾', lifted: true, border: '#D6BC83', symColor: '#D6BC83' },
+                  { roman: 'XVIII', name: 'MOON', sym: '✧', lifted: false, border: '#C98DA4', symColor: '#C98DA4' },
+                  { roman: 'XXI', name: 'WORLD', sym: '◈', lifted: false, border: '#88B2C9', symColor: '#88B2C9' },
                 ].map((card) => (
                   <div
                     key={card.name}
@@ -133,14 +133,14 @@ export default function HomePage() {
                       card.lifted ? 'h-40 -translate-y-3' : 'h-34'
                     }`}
                     style={{
-                      backgroundColor: card.lifted ? '#2D4A6B' : '#182B44',
+                      backgroundColor: card.lifted ? '#1B2630' : '#0F1419',
                       borderColor: card.border,
                       color: card.symColor,
                       borderRadius: '6px',
                     }}
                   >
                     <span className="font-mono-meta text-[10px]">{card.roman}</span>
-                    <span className="font-mono-meta text-[10px] tracking-widest" style={{ color: '#EDF2F7' }}>
+                    <span className="font-mono-meta text-[10px] tracking-widest" style={{ color: '#EAE4D7' }}>
                       {card.name}
                     </span>
                     <span className="text-sm">{card.sym}</span>
@@ -209,17 +209,17 @@ export default function HomePage() {
                   className="mt-6 flex h-36 w-24 flex-col items-center justify-between border p-3 transition-transform group-hover:-translate-y-1"
                   style={{
                     borderColor: cat.accent,
-                    backgroundColor: '#182B44',
+                    backgroundColor: '#0F1419',
                     borderRadius: '6px',
                   }}
                 >
                   <span className="font-mono-meta text-[9px]" style={{ color: cat.accent }}>
                     {cat.index}
                   </span>
-                  <span className="text-xl" style={{ color: '#EDF2F7' }}>
+                  <span className="text-xl" style={{ color: '#EAE4D7' }}>
                     ✦
                   </span>
-                  <span className="font-mono-meta text-[8px] tracking-widest" style={{ color: '#BDCEE0' }}>
+                  <span className="font-mono-meta text-[8px] tracking-widest" style={{ color: '#B5B1A6' }}>
                     {cat.name}
                   </span>
                 </div>
@@ -339,22 +339,22 @@ export default function HomePage() {
                   style={{
                     borderColor: `var(${deck.statusVar})`,
                     color: `var(${deck.statusVar})`,
-                    backgroundColor: '#182B44',
+                    backgroundColor: '#0F1419',
                   }}
                 >
                   {deck.status}
                 </span>
                 <div
                   className="flex h-36 w-24 flex-col items-center justify-between border p-3"
-                  style={{ borderColor: '#EBD58D', backgroundColor: '#182B44', borderRadius: '6px' }}
+                  style={{ borderColor: '#D6BC83', backgroundColor: '#0F1419', borderRadius: '6px' }}
                 >
-                  <span className="font-mono-meta text-[10px]" style={{ color: '#EBD58D' }}>
+                  <span className="font-mono-meta text-[10px]" style={{ color: '#D6BC83' }}>
                     {deck.index}
                   </span>
-                  <span className="text-lg" style={{ color: '#8AC6EB' }}>
+                  <span className="text-lg" style={{ color: '#88B2C9' }}>
                     ✦
                   </span>
-                  <span className="font-mono-meta text-[9px] tracking-widest" style={{ color: '#BDCEE0' }}>
+                  <span className="font-mono-meta text-[9px] tracking-widest" style={{ color: '#B5B1A6' }}>
                     TAROT
                   </span>
                 </div>

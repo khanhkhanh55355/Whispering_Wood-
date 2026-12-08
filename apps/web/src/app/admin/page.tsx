@@ -43,7 +43,7 @@ const ORDER_ROWS = [
 ];
 
 /**
- * Trang tổng quan Admin ERP áp dụng bố cục Hairline Matrix (NOCTRA × Moonlit Sanctuary).
+ * Trang tổng quan Admin ERP áp dụng bố cục Hairline Matrix (NOCTRA WOODS).
  */
 export default function AdminDashboardPage() {
   return (

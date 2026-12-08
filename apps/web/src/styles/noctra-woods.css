@@ -1,0 +1,137 @@
+/* ==========================================================================
+   WHISPERING WOODS — "NOCTRA WOODS" DESIGN TOKENS (LOCKED OFFICIAL)
+   Synced from design/noctra-woods.css
+   Source of truth: docs/DESIGN_SYSTEM.md & docs/NOCTRA_WOODS_UI_ARCHITECTURE.md
+   RULES:
+   - Never use pure black (#000000) or pure white (#FFFFFF).
+   - Never use lavender or teal tokens (use gold, rose, celestial, error only).
+   - Never hardcode hex values outside these CSS variables.
+   - Default theme on Storefront is Dark Mode ("Rừng Đêm Ánh Trăng Tối Giản").
+   - Ratio target: 65% calm backgrounds / 25% text & hairline borders / 10% accents.
+   - Deck image frames & 4 category arches stay deep obsidian (#11181F - #1B2630) in BOTH modes.
+   ========================================================================== */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* 1. DARK MODE — Rừng Đêm Ánh Trăng Tối Giản */
+  --bg-canvas: #0F1419;          /* Deep Obsidian-Pine */
+  --bg-surface: #161C22;         /* Forest Slate Surface */
+  --bg-elevated: #1E262E;        /* Elevated Stone-Pine */
+  --bg-hover: #26303A;           /* Subtle Hover */
+  --bg-active: #26303A;
+
+  /* Khung hiển thị ảnh bộ bài Tarot & 4 Cổng vòm Danh mục (giữ tối ở cả 2 mode) */
+  --card-media-bg: #11181F;
+  --card-media-bg-end: #1B2630;
+
+  /* 25% Hairline Borders & Typography */
+  --border-subtle: #2C3640;      /* Hairline 1px nhẹ */
+  --card-shadow: 0 12px 32px rgba(15, 20, 25, 0.55);
+
+  --text-primary: #EAE4D7;       /* Warm Moonlight Parchment */
+  --text-secondary: #B5B1A6;     /* Warm Silver-Mist */
+  --text-muted: #827F77;         /* Stone Taupe */
+
+  /* 10% Accents (Tiết chế, độ bão hòa thấp — không lavender/teal) */
+  --cta-bg: #EAE4D7;
+  --cta-hover: #F3EFE6;
+  --cta-text: #0F1419;
+
+  --accent-gold: #D6BC83;        /* Antique Moonlight Gold — Giá VNĐ / Active / Order */
+  --accent-rose: #C98DA4;        /* Muted Dusty Rose — Sale / Wishlist / Low Stock */
+  --accent-celestial: #88B2C9;   /* Muted Frost-Blue — Link / Focus / In Stock / Success */
+  --accent-error: #D1838E;       /* Terracotta-Rose — Lỗi / SEPay chưa khớp / Quá ETA */
+
+  /* Translucent Glass & Pill Helpers */
+  --surface-glass: rgba(16, 22, 28, 0.62);
+  --pill-gold-bg: rgba(214, 188, 131, 0.13);
+  --pill-rose-bg: rgba(201, 141, 164, 0.14);
+  --pill-celestial-bg: rgba(136, 178, 201, 0.14);
+  --pill-error-bg: rgba(209, 131, 142, 0.15);
+
+  /* ForestBackground Atmospheric Tokens (Dark) */
+  --forest-far: #1B2A36;
+  --forest-mid-bark: #423731;
+  --forest-near-bark: #322924;
+  --forest-bark-shadow: #191513;
+  --forest-bark-rim: #7A695A;
+  --forest-moss: #2C574E;
+  --forest-leaf-far: #1C353F;
+  --forest-leaf-emerald: #204B46;
+  --forest-leaf-moss: #2A5C4F;
+  --forest-leaf-sage: #397365;
+  --forest-leaf-olive: #4A684E;
+  --forest-leaf-rim: #88B2C9;
+  --meadow-ground: #121D26;
+  --grass-back: #1B3A42;
+  --grass-mid: #265254;
+  --grass-front: #336963;
+  --deer-body: #705543;
+  --deer-belly: #B59E86;
+  --deer-rim: #C7C2B6;
+  --deer-antler: #D6BC83;
+  --moon-halo: rgba(214, 188, 131, 0.20);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* 2. LIGHT MODE — Sương Mai Rừng Thưa (Warm Parchment kiểu GAZU × NOCTRA) */
+  --bg-canvas: #ECE8DF;          /* Warm Parchment Stone */
+  --bg-surface: #F5F2EB;         /* Soft Alabaster Paper */
+  --bg-elevated: #E2DDD2;        /* Warm Sand Elevated */
+  --bg-hover: #E2DDD2;
+  --bg-active: #D8D2C5;
+
+  /* Khung ảnh bộ bài & 4 cổng vòm VẪN giữ nền tối trầm ở Light Mode */
+  --card-media-bg: #11181F;
+  --card-media-bg-end: #1B2630;
+
+  --border-subtle: #CFC9BC;
+  --card-shadow: 0 10px 26px rgba(20, 25, 31, 0.10);
+
+  --text-primary: #14191F;       /* Deep Charcoal-Pine Ink */
+  --text-secondary: #464A4F;
+  --text-muted: #75726B;
+
+  --cta-bg: #14191F;             /* Charcoal Editorial CTA */
+  --cta-hover: #242C35;
+  --cta-text: #F5F2EB;
+
+  --accent-gold: #8A6A28;
+  --accent-rose: #8F4A66;
+  --accent-celestial: #2B5E7B;
+  --accent-error: #A64454;
+
+  /* Translucent Glass & Pill Helpers */
+  --surface-glass: rgba(245, 242, 235, 0.72);
+  --pill-gold-bg: rgba(138, 106, 40, 0.10);
+  --pill-rose-bg: rgba(143, 74, 102, 0.11);
+  --pill-celestial-bg: rgba(43, 94, 123, 0.11);
+  --pill-error-bg: rgba(166, 68, 84, 0.11);
+
+  /* ForestBackground Atmospheric Tokens (Light) */
+  --forest-far: #D2D9D6;
+  --forest-mid-bark: #705D4F;
+  --forest-near-bark: #5D4B3D;
+  --forest-bark-shadow: #423429;
+  --forest-bark-rim: #988371;
+  --forest-moss: #547A6A;
+  --forest-leaf-far: #C3D2CC;
+  --forest-leaf-emerald: #3E6858;
+  --forest-leaf-moss: #507B66;
+  --forest-leaf-sage: #67917A;
+  --forest-leaf-olive: #7D8B5E;
+  --forest-leaf-rim: #E2DDD2;
+  --meadow-ground: #D9DFD8;
+  --grass-back: #A4BCB1;
+  --grass-mid: #749B8C;
+  --grass-front: #4A7A6B;
+  --deer-body: #6E5340;
+  --deer-belly: #BDA892;
+  --deer-rim: #ECE8DF;
+  --deer-antler: #543F30;
+  --moon-halo: rgba(138, 106, 40, 0.10);
+}

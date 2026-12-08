@@ -16,7 +16,7 @@ export interface ForestBackgroundProps {
 }
 
 /**
- * Nền rừng cây tương tác chuẩn hệ màu Moonlit Sanctuary.
+ * Nền rừng cây tương tác chuẩn hệ màu Noctra Woods.
  * Canvas dùng pointer-events: none để không cản trở thao tác nút bấm phía trên.
  */
 export function ForestBackground({

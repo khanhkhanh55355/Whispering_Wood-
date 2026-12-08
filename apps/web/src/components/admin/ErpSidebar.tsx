@@ -34,7 +34,7 @@ const ADMIN_NAV: NavGroup[] = [
 ];
 
 /**
- * Khung điều hướng ERP tối giản theo phong cách Hairline Matrix (NOCTRA × Moonlit Sanctuary).
+ * Khung điều hướng ERP tối giản theo phong cách Hairline Matrix (NOCTRA WOODS).
  * Tách rạch ròi nhóm quyền STAFF và ADMIN; tự ẩn chrome trên trang `/admin/dang-nhap`.
  */
 export function ErpSidebar({ children }: { children: React.ReactNode }) {

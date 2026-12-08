@@ -1,55 +1,55 @@
 /* ==========================================================================
    WHISPERING WOODS — FOREST BACKGROUND ATMOSPHERIC TOKENS & LAYOUT
-   Extends Moonlit Sanctuary tokens without pure black or pure white.
+   Extends Noctra Woods tokens without pure black, pure white, lavender or teal.
    ========================================================================== */
 
 :root,
 [data-theme="dark"] {
-  --forest-far: #1B3348;
-  --forest-mid-bark: #463A35;
-  --forest-near-bark: #3A2E29;
-  --forest-bark-shadow: #211B19;
-  --forest-bark-rim: #786557;
-  --forest-moss: #2D5C54;
-  --forest-leaf-far: #1E3E4A;
-  --forest-leaf-emerald: #1D4744;
-  --forest-leaf-moss: #295E50;
-  --forest-leaf-sage: #387568;
-  --forest-leaf-olive: #4E6B52;
-  --forest-leaf-rim: #6CCBC4;
-  --meadow-ground: #142736;
-  --grass-back: #1E414A;
-  --grass-mid: #285759;
-  --grass-front: #36706A;
-  --deer-body: #6E523F;
-  --deer-belly: #B89D82;
-  --deer-rim: #A8BCD1;
-  --deer-antler: #D6C6B2;
-  --moon-halo: rgba(138, 198, 235, 0.14);
+  --forest-far: #1B2A36;
+  --forest-mid-bark: #423731;
+  --forest-near-bark: #322924;
+  --forest-bark-shadow: #191513;
+  --forest-bark-rim: #7A695A;
+  --forest-moss: #2C574E;
+  --forest-leaf-far: #1C353F;
+  --forest-leaf-emerald: #204B46;
+  --forest-leaf-moss: #2A5C4F;
+  --forest-leaf-sage: #397365;
+  --forest-leaf-olive: #4A684E;
+  --forest-leaf-rim: #88B2C9;
+  --meadow-ground: #121D26;
+  --grass-back: #1B3A42;
+  --grass-mid: #265254;
+  --grass-front: #336963;
+  --deer-body: #705543;
+  --deer-belly: #B59E86;
+  --deer-rim: #C7C2B6;
+  --deer-antler: #D6BC83;
+  --moon-halo: rgba(214, 188, 131, 0.20);
 }
 
 [data-theme="light"] {
-  --forest-far: #CFE0EC;
-  --forest-mid-bark: #7C6351;
-  --forest-near-bark: #69503E;
-  --forest-bark-shadow: #4A372B;
-  --forest-bark-rim: #A1856F;
-  --forest-moss: #5B8B78;
-  --forest-leaf-far: #C4DBDD;
-  --forest-leaf-emerald: #447563;
-  --forest-leaf-moss: #588C74;
-  --forest-leaf-sage: #72A58A;
-  --forest-leaf-olive: #8B9B68;
-  --forest-leaf-rim: #DCE6F2;
-  --meadow-ground: #DDE8EA;
-  --grass-back: #A7C7BE;
-  --grass-mid: #78A89A;
-  --grass-front: #4C8777;
-  --deer-body: #7B5A42;
-  --deer-belly: #C9B29A;
-  --deer-rim: #E8EEF5;
-  --deer-antler: #5C4332;
-  --moon-halo: rgba(37, 105, 158, 0.10);
+  --forest-far: #D2D9D6;
+  --forest-mid-bark: #705D4F;
+  --forest-near-bark: #5D4B3D;
+  --forest-bark-shadow: #423429;
+  --forest-bark-rim: #988371;
+  --forest-moss: #547A6A;
+  --forest-leaf-far: #C3D2CC;
+  --forest-leaf-emerald: #3E6858;
+  --forest-leaf-moss: #507B66;
+  --forest-leaf-sage: #67917A;
+  --forest-leaf-olive: #7D8B5E;
+  --forest-leaf-rim: #E2DDD2;
+  --meadow-ground: #D9DFD8;
+  --grass-back: #A4BCB1;
+  --grass-mid: #749B8C;
+  --grass-front: #4A7A6B;
+  --deer-body: #6E5340;
+  --deer-belly: #BDA892;
+  --deer-rim: #ECE8DF;
+  --deer-antler: #543F30;
+  --moon-halo: rgba(138, 106, 40, 0.10);
 }
 
 .ww-forest-stage {

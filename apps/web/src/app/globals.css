@@ -1,25 +1,26 @@
 @import "tailwindcss";
-@import "../styles/moonlit-sanctuary.css";
+@import "../styles/noctra-woods.css";
 
 html,
 body {
   overflow-x: clip;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
-  font-family: var(--font-sans), system-ui, sans-serif;
+  font-family: var(--font-philosopher), system-ui, sans-serif;
 }
 
 h1,
 h2,
 h3,
 .font-display {
-  font-family: var(--font-display), serif;
+  font-family: var(--font-philosopher), system-ui, sans-serif;
   font-style: normal;
 }
 
 .font-mono-meta {
-  font-family: var(--font-mono), monospace;
+  font-family: var(--font-philosopher), system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
 }
 
 .tabular-nums {
@@ -30,7 +31,7 @@ h3,
   border-color: var(--border-subtle);
 }
 
-/* Hallmark: Moonlit Sanctuary, editorial masthead and wordmark footer. */
+/* Hallmark: Noctra Woods, editorial masthead and wordmark footer. */
 * { box-sizing: border-box; }
 body { margin: 0; line-height: 1.6; }
 h1, h2, h3 { overflow-wrap: anywhere; min-width: 0; }
@@ -45,7 +46,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-button[data-variant="secondary"]:hover { background: var(--bg-hover); }
 .ww-button:disabled { cursor: not-allowed; opacity: .55; }
 .ww-button[data-state="error"], .ww-input[data-state="error"] { border-color: var(--accent-error); }
-.ww-button[data-state="success"], .ww-input[data-state="success"] { border-color: var(--accent-teal); }
+.ww-button[data-state="success"], .ww-input[data-state="success"] { border-color: var(--accent-celestial); }
 .ww-button[data-state="loading"], .ww-input[data-state="loading"] { cursor: wait; }
 .ww-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ww-spin .8s linear infinite; }
 @keyframes ww-spin { to { transform: rotate(360deg); } }
@@ -59,7 +60,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-locale { width: auto; max-width: 140px; }
 .ww-muted { color: var(--text-secondary); }
 .ww-error { color: var(--accent-error); overflow-wrap: anywhere; }
-.ww-success { color: var(--accent-teal); }
+.ww-success { color: var(--accent-celestial); }
 .ww-modal { position: fixed; inset: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); border-radius: 2px; overflow-y: auto; }
 .ww-modal::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }
 .ww-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
@@ -75,7 +76,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-topline { background: var(--bg-surface); padding: 8px 16px; font-size: 12px; text-align: center; border-bottom: 1px solid var(--border-subtle); }
 .ww-header { position: relative; top: 0; z-index: 30; background: var(--surface-glass); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border-subtle); }
 .ww-header-inner { max-width: 1440px; margin: auto; padding: 16px; display: grid; gap: 16px; align-items: center; }
-.ww-brand { font-family: var(--font-display), serif; font-weight: 600; font-size: clamp(22px, 3vw, 32px); text-align: center; white-space: nowrap; }
+.ww-brand { font-family: var(--font-philosopher), system-ui, sans-serif; font-weight: 700; font-size: clamp(22px, 3vw, 32px); text-align: center; white-space: nowrap; }
 .ww-utilities { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; min-width: 0; }
 .ww-search { display: flex; min-width: 0; }
 .ww-nav { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px 20px; border-top: 1px solid var(--border-subtle); padding: 0 16px; }
@@ -83,7 +84,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-nav a:hover, .ww-footer a:hover { color: var(--accent-celestial); }
 .ww-footer { margin-top: auto; padding: 40px 20px 100px; background: var(--surface-glass); border-top: 1px solid var(--border-subtle); }
 .ww-footer-inner { max-width: 1280px; margin: auto; display: grid; gap: 24px; }
-.ww-footer-wordmark { font-family: var(--font-display), serif; font-size: clamp(24px, 7vw, 100px); line-height: 1.1; padding-top: 32px; text-align: center; }
+.ww-footer-wordmark { font-family: var(--font-philosopher), system-ui, sans-serif; font-size: clamp(24px, 7vw, 100px); line-height: 1.1; padding-top: 32px; text-align: center; }
 .ww-skip { position: fixed; left: 12px; top: -100px; z-index: 100; background: var(--bg-surface); padding: 12px; }
 .ww-skip:focus { top: 12px; }
 .ww-chat { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; width: min(400px, calc(100vw - 32px)); }

@@ -15,7 +15,7 @@ import { bakeAllSceneSprites, buildForestAssets, createEmptyAssets } from "./sta
 import type { ForestAssets, ForestEngineHandle, ForestMountOptions, ForestPalette, ForestState } from "./types";
 import { drawButterflies, drawDriftingLeaves, drawFireflies, updateAndDrawDeer } from "./wildlife";
 
-/** Mounts the interactive Moonlit Sanctuary forest canvas loop onto a stage container. */
+/** Mounts the interactive Noctra Woods forest canvas loop onto a stage container. */
 export function mountForestBackground(
   canvas: HTMLCanvasElement,
   stage: HTMLElement,
