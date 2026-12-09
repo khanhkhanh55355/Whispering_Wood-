@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useRouter } from "next/navigation";
 import { useAccount } from "@/features/account/AppProviders";
 import { useAuthForm, validPassword } from "@/features/account/useAuthForm";
@@ -8,19 +9,19 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ErpState } from "@/components/admin/ErpUi";
 export function ErpLogin() {
+  const { t: copy } = useLocale();
   const { user, acceptSession } = useAccount();
   const router = useRouter();
   const form = useAuthForm();
   const change = user?.role !== "MEMBER" && user?.mustChangePassword;
   return (
     <section className="erp-panel erp-form">
-      <p className="erp-role">WHISPERING WOODS · NỘI BỘ</p>
+      <p className="erp-role">{copy("erp319")}</p>
       <h1 className="text-3xl">
-        {change ? "Đổi mật khẩu đầu tiên" : "Đăng nhập ERP"}
+        {change ? copy("erp320") : copy("erp321")}
       </h1>
       <p className="ww-muted">
-        Dành cho Admin & Staff. Các thao tác được phân quyền và ghi nhật ký.
-      </p>
+        {copy("erp322")}</p>
       <form
         className="erp-form"
         onSubmit={(event) => {
@@ -31,7 +32,7 @@ export function ErpLogin() {
             if (change && !validPassword(password))
               throw new AppError(
                 "VALIDATION_ERROR",
-                "Mật khẩu cần 8 ký tự, chữ hoa, chữ thường, số và tối đa 72 byte.",
+                copy("erp323"),
               );
             const result = change
               ? await authApi.changePassword({
@@ -46,7 +47,7 @@ export function ErpLogin() {
               await authApi.logout();
               throw new AppError(
                 "AUTH_FORBIDDEN",
-                "Tài khoản Member không có quyền đăng nhập nội bộ.",
+                copy("erp324"),
                 403,
               );
             }
@@ -57,7 +58,7 @@ export function ErpLogin() {
       >
         {change ? (
           <Input
-            label="Mật khẩu hiện tại"
+            label={copy("erp325")}
             name="currentPassword"
             type="password"
             autoComplete="current-password"
@@ -65,7 +66,7 @@ export function ErpLogin() {
           />
         ) : (
           <Input
-            label="Email nội bộ"
+            label={copy("erp326")}
             name="email"
             type="email"
             autoComplete="username"
@@ -73,7 +74,7 @@ export function ErpLogin() {
           />
         )}
         <Input
-          label={change ? "Mật khẩu mới" : "Mật khẩu"}
+          label={change ? copy("erp327") : copy("erp328")}
           name="password"
           type="password"
           autoComplete={change ? "new-password" : "current-password"}
@@ -81,7 +82,7 @@ export function ErpLogin() {
         />
         <ErpState error={form.error} />
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          {change ? "Lưu mật khẩu mới" : "Đăng nhập vận hành ↗"}
+          {change ? copy("erp329") : copy("erp330")}
         </Button>
       </form>
     </section>

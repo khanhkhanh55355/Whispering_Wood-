@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
@@ -15,6 +16,7 @@ import type {
 } from "@/types/catalog.types";
 import { AccountsEditor } from "./AccountsEditor";
 export function PromotionsPage() {
+  const { t: copy, locale } = useLocale();
   const [page, setPage] = useState(1);
   const list = useAdminResource(
     () => adminApi.list("vouchers", { page }),
@@ -24,15 +26,11 @@ export function PromotionsPage() {
   const [selected, setSelected] = useState<Voucher | "new" | null>(null);
   return (
     <>
-      <ErpHeading title="Khuyến mãi, Sinh nhật & Loyalty">
-        <Button onClick={() => setSelected("new")}>Tạo Voucher</Button>
+      <ErpHeading title={copy("erp231")}>
+        <Button onClick={() => setSelected("new")}>{copy("erp232")}</Button>
       </ErpHeading>
       <p className="erp-panel">
-        Voucher / sinh nhật tối đa 5% subtotal, cộng điểm tối đa 5% cùng
-        subtotal; tổng tối đa 10% và còn chịu ngân sách Admin. Chỉ áp dụng hàng
-        nguyên giá. minOrderValue chỉ tính hàng nguyên giá trong phạm vi, không
-        tính hàng sale.
-      </p>
+        {copy("erp233")}</p>
       <ErpState {...list} />
       {list.data && (
         <>
@@ -40,12 +38,12 @@ export function PromotionsPage() {
             <table className="erp-table">
               <thead>
                 <tr>
-                  <th>Voucher</th>
-                  <th>Mức giảm</th>
-                  <th>Ngưỡng nguyên giá</th>
-                  <th>Sử dụng</th>
-                  <th>Thời gian</th>
-                  <th>Thao tác</th>
+                  <th>{copy("erp234")}</th>
+                  <th>{copy("erp235")}</th>
+                  <th>{copy("erp236")}</th>
+                  <th>{copy("erp237")}</th>
+                  <th>{copy("erp1")}</th>
+                  <th>{copy("erp75")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -54,36 +52,35 @@ export function PromotionsPage() {
                     <td>
                       {v.code}
                       <br />
-                      {v.isActive ? "Đang bật" : "Đã tắt"}
+                      {v.isActive ? copy("erp238") : copy("erp239")}
                     </td>
                     <td>
                       {v.discountValue}
                       {v.discountType === "PERCENT" ? "%" : "đ"}
                       <br />
-                      Trần: {v.maxDiscount ?? "—"}
+                      {copy("erp240")}{" "}{v.maxDiscount ?? "—"}
                     </td>
-                    <td>{v.minOrderValue.toLocaleString("vi-VN")}đ</td>
+                    <td>{v.minOrderValue.toLocaleString(locale)}đ</td>
                     <td>
-                      {v.usedCount}/{v.usageLimit ?? "Không giới hạn"}
+                      {v.usedCount}/{v.usageLimit ?? copy("erp241")}
                     </td>
                     <td>
-                      {new Date(v.startAt).toLocaleString("vi-VN")} →{" "}
-                      {new Date(v.endAt).toLocaleString("vi-VN")}
+                      {new Date(v.startAt).toLocaleString(locale)} →{" "}
+                      {new Date(v.endAt).toLocaleString(locale)}
                     </td>
                     <td>
                       <Button
                         variant="secondary"
                         onClick={() => setSelected(v)}
                       >
-                        Sửa Voucher
-                      </Button>
+                        {copy("erp242")}</Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!list.data.data.length && (
-              <p className="erp-panel">Chưa có Voucher.</p>
+              <p className="erp-panel">{copy("erp243")}</p>
             )}
           </div>
           <Pager
@@ -124,6 +121,7 @@ function VoucherForm({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy, label } = useLocale();
   const v = voucher === "new" ? undefined : voucher;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
@@ -138,7 +136,7 @@ function VoucherForm({
   return (
     <Modal
       open
-      title={v ? "Sửa Voucher" : "Voucher mới"}
+      title={v ? copy("erp242") : copy("erp244")}
       onClose={() => {
         if (!form.busy) close();
       }}
@@ -173,10 +171,10 @@ function VoucherForm({
         }}
       >
         <ErpState error={form.error} />
-        <Input label="Mã Voucher" name="code" defaultValue={v?.code} required />
+        <Input label={copy("erp245")} name="code" defaultValue={v?.code} required />
         <DiscountFields offer={v} />
         <Input
-          label="Ngưỡng hàng nguyên giá (VNĐ)"
+          label={copy("erp246")}
           name="min"
           type="number"
           min={0}
@@ -185,24 +183,23 @@ function VoucherForm({
           required
         />
         <label>
-          Phạm vi
-          <select
+          {copy("erp247")}<select
             className="ww-input"
             name="scope"
             defaultValue={v?.scope ?? "ALL"}
           >
             {["ALL", "CATEGORY", "PRODUCT"].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{label(x)}</option>
             ))}
           </select>
         </label>
         <Input
-          label="ID danh mục / sản phẩm trong phạm vi (ngăn cách dấu phẩy; ALL để trống)"
+          label={copy("erp248")}
           name="targets"
           defaultValue={v?.scopeTargetIds?.join(",") ?? ""}
         />
         <Input
-          label="Tổng lượt dùng (trống = không giới hạn)"
+          label={copy("erp249")}
           name="usage"
           type="number"
           min={1}
@@ -210,7 +207,7 @@ function VoucherForm({
           defaultValue={v?.usageLimit ?? ""}
         />
         <Input
-          label="Lượt mỗi Member"
+          label={copy("erp250")}
           name="perUser"
           type="number"
           min={1}
@@ -219,14 +216,14 @@ function VoucherForm({
           required
         />
         <Input
-          label="Bắt đầu"
+          label={copy("erp251")}
           name="start"
           type="datetime-local"
           defaultValue={local(v?.startAt)}
           required
         />
         <Input
-          label="Kết thúc"
+          label={copy("erp252")}
           name="end"
           type="datetime-local"
           defaultValue={local(v?.endAt)}
@@ -239,17 +236,14 @@ function VoucherForm({
               name="active"
               defaultChecked={v?.isActive ?? false}
             />{" "}
-            Bật Voucher
-          </span>
+            {copy("erp253")}</span>
         </label>
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          Lưu Voucher
-        </Button>
+          {copy("erp254")}</Button>
         {v && (
           <>
             <Button variant="secondary" onClick={() => setRemove(true)}>
-              Xóa Voucher…
-            </Button>
+              {copy("erp255")}</Button>
             {remove && (
               <Button
                 disabled={form.busy}
@@ -260,8 +254,7 @@ function VoucherForm({
                   });
                 }}
               >
-                Xác nhận xóa
-              </Button>
+                {copy("erp202")}</Button>
             )}
           </>
         )}
@@ -278,21 +271,21 @@ function DiscountFields({
     maxDiscount?: number | null;
   };
 }) {
+  const { t: copy } = useLocale();
   return (
     <>
       <label>
-        Loại giảm
-        <select
+        {copy("erp256")}<select
           className="ww-input"
           name="type"
           defaultValue={offer?.discountType ?? "PERCENT"}
         >
-          <option value="PERCENT">Phần trăm</option>
-          <option value="FIXED">VNĐ cố định</option>
+          <option value="PERCENT">{copy("erp257")}</option>
+          <option value="FIXED">{copy("erp258")}</option>
         </select>
       </label>
       <Input
-        label="Giá trị giảm (thực áp dụng tối đa 5% subtotal)"
+        label={copy("erp259")}
         name="value"
         type="number"
         min={1}
@@ -301,7 +294,7 @@ function DiscountFields({
         required
       />
       <Input
-        label="Trần VNĐ (bắt buộc với phần trăm)"
+        label={copy("erp260")}
         name="max"
         type="number"
         min={1}
@@ -318,10 +311,11 @@ function OfferSettings({
   settings: StoreSetting;
   saved: () => void;
 }) {
+  const { t: copy } = useLocale();
   const form = useAuthForm();
   return (
     <section className="erp-form">
-      <h2 className="text-2xl">Ngân sách & Ưu đãi sinh nhật</h2>
+      <h2 className="text-2xl">{copy("erp261")}</h2>
       <ErpState error={form.error} />
       <form
         className="erp-panel erp-form"
@@ -338,7 +332,7 @@ function OfferSettings({
         }}
       >
         <Input
-          label="Trần tổng Admin (0–99%, để trống = tắt ưu đãi bổ sung)"
+          label={copy("erp262")}
           name="cap"
           type="number"
           min={0}
@@ -347,15 +341,14 @@ function OfferSettings({
           defaultValue={settings.maxOrderDiscountPercent ?? ""}
         />
         <Button type="submit" disabled={form.busy}>
-          Lưu trần tổng
-        </Button>
+          {copy("erp263")}</Button>
       </form>
       <div className="erp-grid">
         {(["birthdayUserOffer", "birthdayShopOffer"] as const).map(
           (key, index) => (
             <BirthdayForm
               key={key}
-              name={index ? "Sinh nhật Shop" : "Sinh nhật Member"}
+              name={index ? copy("erp264") : copy("erp265")}
               offer={settings[key]}
               saved={async (offer) => {
                 await adminApi.updateSettings({ [key]: offer });
@@ -377,6 +370,7 @@ function BirthdayForm({
   offer: BirthdayOffer | null;
   saved: (offer: BirthdayOffer | null) => Promise<void>;
 }) {
+  const { t: copy } = useLocale();
   const form = useAuthForm();
   const [enabled, setEnabled] = useState(!!offer);
   return (
@@ -409,14 +403,13 @@ function BirthdayForm({
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
           />{" "}
-          Bật ưu đãi
-        </span>
+          {copy("erp266")}</span>
       </label>
       {enabled && (
         <>
           <DiscountFields offer={offer ?? undefined} />
           <Input
-            label="Ngưỡng nguyên giá"
+            label={copy("erp236")}
             name="min"
             type="number"
             min={0}
@@ -425,7 +418,7 @@ function BirthdayForm({
             required
           />
           <Input
-            label="Số ngày trước"
+            label={copy("erp267")}
             name="before"
             type="number"
             min={0}
@@ -435,7 +428,7 @@ function BirthdayForm({
             required
           />
           <Input
-            label="Số ngày sau"
+            label={copy("erp268")}
             name="after"
             type="number"
             min={0}
@@ -449,7 +442,7 @@ function BirthdayForm({
       <ErpState error={form.error} />
       {form.success && <p role="status">{form.success}</p>}
       <Button type="submit" state={form.busy ? "loading" : "default"}>
-        Lưu {name}
+        {copy("erp269")}{" "}{name}
       </Button>
     </form>
   );

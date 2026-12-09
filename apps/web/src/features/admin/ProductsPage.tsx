@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { useAccount } from "@/features/account/AppProviders";
 import { useResource, useAuthForm } from "@/features/staff/useErp";
@@ -21,6 +22,7 @@ import type { Locale } from "@/types/common.types";
 import type { AdminMediaSignRequest } from "@/types/support.types";
 import { ComboEditor } from "./ComboEditor";
 export function ProductsPage() {
+  const { t: copy, locale, label } = useLocale();
   const { user } = useAccount();
   const admin = user?.role === "ADMIN";
   const [page, setPage] = useState(1);
@@ -44,14 +46,13 @@ export function ProductsPage() {
   return (
     <>
       <ErpHeading
-        title={admin ? "Sản phẩm, Combo & Kho" : "Tồn kho & ETA · chỉ xem"}
+        title={admin ? copy("erp154") : copy("erp155")}
       >
         {admin && (
           <>
-            <Button onClick={() => setSelected("new")}>Thêm sản phẩm</Button>
+            <Button onClick={() => setSelected("new")}>{copy("erp156")}</Button>
             <Button variant="secondary" onClick={() => setExcel(true)}>
-              Import Excel
-            </Button>
+              {copy("erp157")}</Button>
             {(["xlsx", "csv"] as const).map((format) => (
               <Button
                 key={format}
@@ -66,7 +67,7 @@ export function ProductsPage() {
                   });
                 }}
               >
-                Xuất {format.toUpperCase()}
+                {copy("erp158")}{" "}{format.toUpperCase()}
               </Button>
             ))}
           </>
@@ -82,10 +83,10 @@ export function ProductsPage() {
                 <table className="erp-table">
                   <thead>
                     <tr>
-                      <th>Sản phẩm</th>
-                      <th>Trạng thái</th>
-                      <th>Biến thể / Tồn / Giá / ETA</th>
-                      <th>Thao tác</th>
+                      <th>{copy("erp159")}</th>
+                      <th>{copy("erp74")}</th>
+                      <th>{copy("erp160")}</th>
+                      <th>{copy("erp75")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -96,13 +97,13 @@ export function ProductsPage() {
                           <br />
                           {p.titleEn}
                         </td>
-                        <td>{p.isPublished ? "Đang bán" : "Bản nháp"}</td>
+                        <td>{p.isPublished ? copy("erp161") : copy("erp162")}</td>
                         <td>
                           {p.variants.map((v) => (
                             <p key={v.id}>
                               {v.sku} · {v.stockQuantity} ·{" "}
-                              {v.price.toLocaleString("vi-VN")}đ ·{" "}
-                              {v.etaText ?? "Có sẵn"}
+                              {v.price.toLocaleString(locale)}{copy("erp163")}{" "}{" "}
+                              {v.etaText ?? copy("erp164")}
                             </p>
                           ))}
                         </td>
@@ -111,15 +112,14 @@ export function ProductsPage() {
                             variant="secondary"
                             onClick={() => setSelected(p.id)}
                           >
-                            Chỉnh sửa ↗
-                          </Button>
+                            {copy("erp165")}</Button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {!products.data.data.length && (
-                  <p className="erp-panel">Chưa có sản phẩm.</p>
+                  <p className="erp-panel">{copy("erp166")}</p>
                 )}
               </div>
               <Pager
@@ -134,8 +134,7 @@ export function ProductsPage() {
       ) : (
         <>
           <label>
-            Tìm SKU / sản phẩm
-            <input
+            {copy("erp167")}<input
               className="ww-input"
               value={q}
               onChange={(e) => {
@@ -151,11 +150,11 @@ export function ProductsPage() {
                 <table className="erp-table">
                   <thead>
                     <tr>
-                      <th>SKU</th>
-                      <th>Sản phẩm / Phiên bản</th>
-                      <th>Tồn</th>
-                      <th>Trạng thái</th>
-                      <th>ETA</th>
+                      <th>{copy("erp54")}</th>
+                      <th>{copy("erp168")}</th>
+                      <th>{copy("erp169")}</th>
+                      <th>{copy("erp74")}</th>
+                      <th>{copy("erp170")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -166,14 +165,14 @@ export function ProductsPage() {
                           {v.product.titleVi} / {v.nameVi}
                         </td>
                         <td>{v.stockQuantity}</td>
-                        <td>{v.stockMode}</td>
+                        <td>{label(v.stockMode)}</td>
                         <td>{v.etaText ?? "—"}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {!inventory.data.data.length && (
-                  <p className="erp-panel">Không có SKU phù hợp.</p>
+                  <p className="erp-panel">{copy("erp171")}</p>
                 )}
               </div>
               <Pager
@@ -207,6 +206,7 @@ function ProductEditor({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy, label, locale: uiLocale } = useLocale();
   const detail = useAdminResource(
     () => adminApi.detail("products", id),
     `product:${id}`,
@@ -230,7 +230,7 @@ function ProductEditor({
     void form.run(async () => {
       await action();
       await refresh();
-      form.setSuccess("Đã lưu.");
+      form.setSuccess(copy("erp172"));
     });
   };
   const newProduct = id === "new" && !current;
@@ -239,8 +239,8 @@ function ProductEditor({
       open
       title={
         newProduct
-          ? "Thêm sản phẩm · bản nháp"
-          : (current?.titleVi ?? "Sản phẩm")
+          ? copy("erp173")
+          : (current?.titleVi ?? copy("erp159"))
       }
       onClose={() => {
         if (!form.busy) close();
@@ -283,22 +283,21 @@ function ProductEditor({
                     : await adminApi.createProduct(body);
                   setProduct(result.data);
                   saved();
-                  form.setSuccess("Đã lưu sản phẩm.");
+                  form.setSuccess(copy("erp174"));
                 });
               }}
             >
               <label>
-                Danh mục
-                <select
+                {copy("erp175")}<select
                   className="ww-input"
                   name="categoryId"
                   defaultValue={current?.categoryId}
                   required
                 >
-                  <option value="">Chọn danh mục</option>
+                  <option value="">{copy("erp176")}</option>
                   {categories.data?.data.map((c) => (
                     <option key={c.id} value={c.id}>
-                      {c.code}
+                      {label(c.code)}
                     </option>
                   ))}
                 </select>
@@ -319,13 +318,13 @@ function ProductEditor({
                   name={name}
                   label={
                     [
-                      "Tên Việt",
-                      "Tên Anh",
-                      "Slug",
-                      "Nhà xuất bản",
-                      "Tác giả",
-                      "Họa sĩ",
-                      "Guidebook URL",
+                      copy("erp119"),
+                      copy("erp120"),
+                      copy("urlName"),
+                      copy("erp177"),
+                      copy("erp178"),
+                      copy("erp179"),
+                      copy("guidebookLink"),
                     ][i]
                   }
                   defaultValue={current?.[name] ?? ""}
@@ -333,38 +332,35 @@ function ProductEditor({
                 />
               ))}
               <label>
-                Xuất xứ
-                <select
+                {copy("erp180")}<select
                   className="ww-input"
                   name="originCountry"
                   defaultValue={current?.originCountry ?? "OTHER"}
                 >
                   {["CN", "VN", "US", "EU", "JP", "KR", "OTHER"].map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>{label(x)}</option>
                   ))}
                 </select>
               </label>
               <label>
-                Hệ bài
-                <select
+                {copy("erp181")}<select
                   className="ww-input"
                   name="tarotSystem"
                   defaultValue={current?.tarotSystem ?? "OTHER"}
                 >
                   {["RWS", "THOTH", "MARSEILLE", "OTHER"].map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>{label(x)}</option>
                   ))}
                 </select>
               </label>
               <label>
-                Trình độ
-                <select
+                {copy("erp182")}<select
                   className="ww-input"
                   name="skillLevel"
                   defaultValue={current?.skillLevel ?? "BEGINNER"}
                 >
                   {["BEGINNER", "INTERMEDIATE", "COLLECTOR"].map((x) => (
-                    <option key={x}>{x}</option>
+                    <option key={x} value={x}>{label(x)}</option>
                   ))}
                 </select>
               </label>
@@ -375,8 +371,7 @@ function ProductEditor({
                     name="isOwnBrand"
                     defaultChecked={current?.isOwnBrand}
                   />{" "}
-                  Thương hiệu riêng
-                </span>
+                  {copy("erp183")}</span>
               </label>
               <label>
                 <span>
@@ -385,30 +380,27 @@ function ProductEditor({
                     name="isPublished"
                     defaultChecked={current?.isPublished}
                   />{" "}
-                  Mở bán (cần 3–100 media và biến thể hoạt động)
-                </span>
+                  {copy("erp184")}</span>
               </label>
               <Button type="submit" state={form.busy ? "loading" : "default"}>
-                Lưu sản phẩm
-              </Button>
+                {copy("erp185")}</Button>
             </form>
             {current && (
               <>
-                <h3 className="text-xl">Biến thể & tồn kho</h3>
+                <h3 className="text-xl">{copy("erp186")}</h3>
                 {current.variants.map((v) => (
                   <div className="erp-actions" key={v.id}>
                     <span>
                       {v.sku} · {v.stockQuantity} ·{" "}
-                      {v.price.toLocaleString("vi-VN")}đ
+                      {v.price.toLocaleString(uiLocale)}đ
                     </span>
                     <Button variant="secondary" onClick={() => setVariant(v)}>
-                      Sửa {v.nameVi}
+                      {copy("erp187")}{" "}{v.nameVi}
                     </Button>
                   </div>
                 ))}
                 <Button variant="secondary" onClick={() => setVariant("new")}>
-                  Thêm biến thể
-                </Button>
+                  {copy("erp188")}</Button>
                 {variant && (
                   <VariantForm
                     key={typeof variant === "string" ? "new" : variant.id}
@@ -420,16 +412,15 @@ function ProductEditor({
                     }}
                   />
                 )}
-                <h3 className="text-xl">Bản dịch</h3>
+                <h3 className="text-xl">{copy("erp189")}</h3>
                 <label>
-                  Ngôn ngữ
-                  <select
+                  {copy("erp190")}<select
                     className="ww-input"
                     value={locale}
                     onChange={(e) => setLocale(e.target.value as Locale)}
                   >
                     {["vi", "en", "zh", "ko"].map((x) => (
-                      <option key={x}>{x}</option>
+                      <option key={x} value={x}>{label(x)}</option>
                     ))}
                   </select>
                 </label>
@@ -449,7 +440,7 @@ function ProductEditor({
                   }}
                 >
                   <Input
-                    label="Tên bản dịch"
+                    label={copy("erp191")}
                     name="title"
                     defaultValue={
                       current.translations.find((t) => t.locale === locale)
@@ -458,7 +449,7 @@ function ProductEditor({
                     required
                   />
                   <Input
-                    label="Tóm tắt"
+                    label={copy("erp192")}
                     name="summary"
                     defaultValue={
                       current.translations.find((t) => t.locale === locale)
@@ -466,8 +457,7 @@ function ProductEditor({
                     }
                   />
                   <label>
-                    Nội dung Markdown
-                    <textarea
+                    {copy("erp193")}<textarea
                       className="ww-input"
                       name="story"
                       defaultValue={
@@ -477,7 +467,7 @@ function ProductEditor({
                     />
                   </label>
                   <Button type="submit" disabled={form.busy}>
-                    Lưu bản dịch {locale}
+                    {copy("erp194")}{" "}{locale}
                   </Button>
                   <Button
                     variant="secondary"
@@ -486,17 +476,14 @@ function ProductEditor({
                       run(() => adminApi.deleteTranslation(current.id, locale))
                     }
                   >
-                    Xóa bản dịch {locale}
+                    {copy("erp195")}{" "}{locale}
                   </Button>
                 </form>
-                <h3 className="text-xl">Media · Cloudinary</h3>
+                <h3 className="text-xl">{copy("erp196")}</h3>
                 <p>
-                  {current.media.length}/100 tệp. Upload trực tiếp theo chữ ký;
-                  cần tối thiểu 3 tệp trước mở bán.
-                </p>
+                  {current.media.length}{copy("erp197")}</p>
                 <label>
-                  Ảnh / Video
-                  <input
+                  {copy("erp198")}<input
                     type="file"
                     className="ww-input"
                     accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
@@ -551,7 +538,7 @@ function ProductEditor({
                 {current.media.map((m) => (
                   <div className="erp-actions" key={m.id}>
                     <a href={m.url} target="_blank" rel="noreferrer">
-                      {m.role} · {m.mediaType} ↗
+                      {label(m.role)} · {label(m.mediaType)} ↗
                     </a>
                     <Button
                       variant="secondary"
@@ -583,19 +570,15 @@ function ProductEditor({
                         )
                       }
                     >
-                      Gỡ tệp
-                    </Button>
+                      {copy("erp200")}</Button>
                   </div>
                 ))}
                 <Button variant="secondary" onClick={() => setDeleting(true)}>
-                  Xóa sản phẩm…
-                </Button>
+                  {copy("erp201")}</Button>
                 {deleting && (
                   <div role="alert" className="erp-panel">
                     <p>
-                      Xác nhận xóa {current.titleVi}? Sản phẩm đã phát sinh giao
-                      dịch có thể được Backend từ chối.
-                    </p>
+                      {copy("erp202")}{" "}{current.titleVi}{copy("erp203")}</p>
                     <Button
                       disabled={form.busy}
                       onClick={() => {
@@ -606,14 +589,12 @@ function ProductEditor({
                         });
                       }}
                     >
-                      Xác nhận xóa
-                    </Button>
+                      {copy("erp202")}</Button>
                     <Button
                       variant="secondary"
                       onClick={() => setDeleting(false)}
                     >
-                      Giữ lại
-                    </Button>
+                      {copy("erp204")}</Button>
                   </div>
                 )}
               </>
@@ -633,12 +614,13 @@ function VariantForm({
   variant: C.ProductVariant | "new";
   saved: () => void;
 }) {
+  const { t: copy, label } = useLocale();
   const v = variant === "new" ? undefined : variant;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
   return (
     <div className="erp-panel erp-form">
-      <h3>{v ? "Sửa biến thể" : "Biến thể mới"}</h3>
+      <h3>{v ? copy("erp205") : copy("erp206")}</h3>
       <ErpState error={form.error} />
       <form
         className="erp-form"
@@ -705,17 +687,17 @@ function VariantForm({
             name={name}
             label={
               [
-                "SKU",
-                "Slug biến thể",
-                "Tên Việt",
-                "Tên Anh",
-                "ETA",
-                "Kích thước (mm)",
-                "Định lượng GSM",
-                "Bề mặt",
-                "Mạ cạnh",
-                "Hộp",
-                "Ngôn ngữ sách",
+                copy("erp54"),
+                copy("erp207"),
+                copy("erp119"),
+                copy("erp120"),
+                copy("erp170"),
+                copy("erp208"),
+                copy("erp209"),
+                copy("erp210"),
+                copy("erp211"),
+                copy("erp212"),
+                copy("erp213"),
               ][i]
             }
             defaultValue={v?.[name] ?? ""}
@@ -723,7 +705,7 @@ function VariantForm({
           />
         ))}
         <Input
-          label="Giá VNĐ"
+          label={copy("erp214")}
           name="price"
           type="number"
           min={1}
@@ -732,7 +714,7 @@ function VariantForm({
           required
         />
         <Input
-          label="Giá sale (để trống để tắt)"
+          label={copy("erp215")}
           name="salePrice"
           type="number"
           min={1}
@@ -742,7 +724,7 @@ function VariantForm({
         {(["saleStartAt", "saleEndAt"] as const).map((name, i) => (
           <Input
             key={name}
-            label={i ? "Kết thúc sale" : "Bắt đầu sale"}
+            label={i ? copy("erp216") : copy("erp217")}
             name={name}
             type="datetime-local"
             defaultValue={
@@ -758,13 +740,13 @@ function VariantForm({
           />
         ))}
         <Input
-          label="Ngày ETA"
+          label={copy("erp218")}
           name="etaDate"
           type="date"
           defaultValue={v?.etaDate?.slice(0, 10) ?? ""}
         />
         <Input
-          label="Ngưỡng tồn thấp"
+          label={copy("erp219")}
           name="lowStockThreshold"
           type="number"
           min={0}
@@ -773,7 +755,7 @@ function VariantForm({
           required
         />
         <Input
-          label="Số lá"
+          label={copy("erp220")}
           name="cardCount"
           type="number"
           min={1}
@@ -781,14 +763,13 @@ function VariantForm({
           defaultValue={v?.cardCount ?? ""}
         />
         <label>
-          Sách hướng dẫn
-          <select
+          {copy("erp221")}<select
             className="ww-input"
             name="guidebookType"
             defaultValue={v?.guidebookType ?? "NONE"}
           >
             {["PRINTED", "QR_PDF", "NONE"].map((x) => (
-              <option key={x}>{x}</option>
+              <option key={x} value={x}>{label(x)}</option>
             ))}
           </select>
         </label>
@@ -801,14 +782,14 @@ function VariantForm({
                   type="checkbox"
                   defaultChecked={v?.[name] ?? name === "isActive"}
                 />{" "}
-                {["Cho Order", "Pre-order", "Hoạt động", "Giới hạn"][i]}
+                {[copy("allowIncoming"), copy("PRE_ORDER"), copy("erp89"), copy("erp222")][i]}
               </span>
             </label>
           ),
         )}
         {!v && (
           <Input
-            label="Tồn ban đầu"
+            label={copy("erp223")}
             name="stockQuantity"
             type="number"
             min={0}
@@ -818,8 +799,7 @@ function VariantForm({
           />
         )}
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          Lưu biến thể
-        </Button>
+          {copy("erp224")}</Button>
       </form>
       {v && (
         <>
@@ -839,23 +819,20 @@ function VariantForm({
             }}
           >
             <p>
-              Tồn hiện tại: {v.stockQuantity}. Mọi điều chỉnh ghi InventoryLog.
-            </p>
+              {copy("erp225")}{" "}{v.stockQuantity}{copy("erp226")}</p>
             <Input
-              label="Tăng / giảm tồn (số nguyên có dấu)"
+              label={copy("erp227")}
               name="delta"
               type="number"
               step={1}
               required
             />
-            <Input label="Lý do điều chỉnh" name="reason" required />
+            <Input label={copy("erp228")} name="reason" required />
             <Button type="submit" disabled={form.busy}>
-              Điều chỉnh tồn
-            </Button>
+              {copy("erp229")}</Button>
           </form>
           <Button variant="secondary" onClick={() => setRemove(true)}>
-            Xóa biến thể…
-          </Button>
+            {copy("erp230")}</Button>
           {remove && (
             <Button
               disabled={form.busy}
@@ -866,7 +843,7 @@ function VariantForm({
                 });
               }}
             >
-              Xác nhận xóa {v.sku}
+              {copy("erp202")}{" "}{v.sku}
             </Button>
           )}
         </>

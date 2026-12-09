@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
@@ -15,6 +16,7 @@ function csvCell(value: unknown) {
   );
 }
 export function FinancialJournal() {
+  const { t: copy, locale } = useLocale();
   const [kind, setKind] = useState<"payments" | "refunds">("payments");
   const [page, setPage] = useState(1);
   const payments = useAdminResource(
@@ -31,7 +33,7 @@ export function FinancialJournal() {
   return (
     <section className="erp-form">
       <div className="erp-heading">
-        <h2 className="text-2xl">Nhật ký SEPay & Hoàn tiền</h2>
+        <h2 className="text-2xl">{copy("erp134")}</h2>
         <div className="erp-actions">
           <Button
             variant="secondary"
@@ -40,8 +42,7 @@ export function FinancialJournal() {
               setPage(1);
             }}
           >
-            Webhook đã khớp
-          </Button>
+            {copy("erp135")}</Button>
           <Button
             variant="secondary"
             onClick={() => {
@@ -49,22 +50,21 @@ export function FinancialJournal() {
               setPage(1);
             }}
           >
-            Giao dịch hoàn tiền
-          </Button>
+            {copy("erp136")}</Button>
           <Button
             state={form.busy ? "loading" : "default"}
             onClick={() => {
               void form.run(async () => {
                 const rows: unknown[][] = [
                   kind === "payments"
-                    ? ["Mã đơn", "SEPay ID", "VNĐ", "Nội dung", "Thời gian"]
+                    ? [copy("erp70"), copy("erp147"), copy("erp137"), copy("erp138"), copy("erp1")]
                     : [
-                        "Mã đơn",
-                        "Mã hoàn",
-                        "VNĐ",
-                        "Lý do",
-                        "Điểm thu hồi",
-                        "Thời gian",
+                        copy("erp70"),
+                        copy("erp139"),
+                        copy("erp137"),
+                        copy("erp140"),
+                        copy("erp141"),
+                        copy("erp1"),
                       ],
                 ];
                 for (let p = 1; ; p++) {
@@ -114,7 +114,7 @@ export function FinancialJournal() {
               });
             }}
           >
-            Xuất toàn bộ {kind === "payments" ? "thu tiền" : "hoàn tiền"} CSV
+            {copy("erp143")}{" "}{kind === "payments" ? copy("erp144") : copy("erp145")} CSV
           </Button>
         </div>
       </div>
@@ -128,11 +128,11 @@ export function FinancialJournal() {
                 <table className="erp-table">
                   <thead>
                     <tr>
-                      <th>Mã đơn</th>
-                      <th>SEPay ID</th>
-                      <th>VNĐ</th>
-                      <th>Thời gian</th>
-                      <th>Webhook</th>
+                      <th>{copy("erp70")}</th>
+                      <th>{copy("erp147")}</th>
+                      <th>{copy("erp137")}</th>
+                      <th>{copy("erp1")}</th>
+                      <th>{copy("erp148")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -140,27 +140,22 @@ export function FinancialJournal() {
                       <tr key={p.id}>
                         <td>{p.order.orderCode}</td>
                         <td>{p.sepayTxId}</td>
-                        <td>{p.amount.toLocaleString("vi-VN")}đ</td>
+                        <td>{p.amount.toLocaleString(locale)}đ</td>
                         <td>
-                          {new Date(p.paidAt).toLocaleString("vi-VN", {
+                          {new Date(p.paidAt).toLocaleString(locale, {
                             timeZone: "Asia/Ho_Chi_Minh",
                           })}
                         </td>
                         <td>
                           {p.content}
-                          <details>
-                            <summary>Payload</summary>
-                            <pre className="erp-details">
-                              {JSON.stringify(p.rawPayload, null, 2)}
-                            </pre>
-                          </details>
+
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {!payments.data.data.length && (
-                  <p className="erp-panel">Chưa có giao dịch.</p>
+                  <p className="erp-panel">{copy("erp150")}</p>
                 )}
               </div>
               <Pager
@@ -180,12 +175,12 @@ export function FinancialJournal() {
                 <table className="erp-table">
                   <thead>
                     <tr>
-                      <th>Mã đơn</th>
-                      <th>Mã ngân hàng</th>
-                      <th>VNĐ hoàn</th>
-                      <th>Điểm thu hồi</th>
-                      <th>Lý do</th>
-                      <th>Thời gian</th>
+                      <th>{copy("erp70")}</th>
+                      <th>{copy("erp151")}</th>
+                      <th>{copy("erp152")}</th>
+                      <th>{copy("erp141")}</th>
+                      <th>{copy("erp140")}</th>
+                      <th>{copy("erp1")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -193,11 +188,11 @@ export function FinancialJournal() {
                       <tr key={r.id}>
                         <td>{r.order.orderCode}</td>
                         <td>{r.refundReferenceId}</td>
-                        <td>{r.amount.toLocaleString("vi-VN")}đ</td>
+                        <td>{r.amount.toLocaleString(locale)}đ</td>
                         <td>{r.pointsRevoked}</td>
                         <td>{r.reason}</td>
                         <td>
-                          {new Date(r.createdAt).toLocaleString("vi-VN", {
+                          {new Date(r.createdAt).toLocaleString(locale, {
                             timeZone: "Asia/Ho_Chi_Minh",
                           })}
                         </td>
@@ -206,7 +201,7 @@ export function FinancialJournal() {
                   </tbody>
                 </table>
                 {!refunds.data.data.length && (
-                  <p className="erp-panel">Chưa có giao dịch hoàn tiền.</p>
+                  <p className="erp-panel">{copy("erp153")}</p>
                 )}
               </div>
               <Pager

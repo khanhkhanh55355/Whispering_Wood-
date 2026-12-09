@@ -41,21 +41,21 @@ button, input, select, textarea { font: inherit; }
 button, a, select { touch-action: manipulation; }
 a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 :focus-visible { outline: 2px solid var(--accent-celestial); outline-offset: 3px; }
-.ww-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid var(--cta-bg); border-radius: 2px; background: var(--cta-bg); color: var(--cta-text); font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; transition: background 160ms, transform 160ms; text-decoration: none; }
+.ww-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; min-width: 44px; max-width: 100%; padding: 10px 16px; border: 1px solid var(--border-subtle); border-radius: 0; background: var(--cta-bg); color: var(--cta-text); font-weight: 600; font-size: 14px; white-space: nowrap; cursor: pointer; transition: background 160ms, transform 160ms; text-decoration: none; }
 .ww-button:hover { background: var(--cta-hover); }
 .ww-button:active { transform: translateY(1px); }
 .ww-button[data-variant="secondary"] { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-subtle); }
 .ww-button[data-variant="secondary"]:hover { background: var(--bg-hover); }
 .ww-button:disabled { cursor: not-allowed; opacity: .55; }
-.ww-button[data-state="error"], .ww-input[data-state="error"] { border-color: var(--accent-error); }
-.ww-button[data-state="success"], .ww-input[data-state="success"] { border-color: var(--accent-celestial); }
+.ww-button[data-state="error"], .ww-input[data-state="error"] { box-shadow: inset 3px 0 var(--accent-error); }
+.ww-button[data-state="success"], .ww-input[data-state="success"] { box-shadow: inset 3px 0 var(--accent-celestial); }
 .ww-button[data-state="loading"], .ww-input[data-state="loading"] { cursor: wait; }
 .ww-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ww-spin .8s linear infinite; }
 @keyframes ww-spin { to { transform: rotate(360deg); } }
 .ww-field { display: grid; gap: 6px; min-width: 0; }
 .ww-field label { font-size: 14px; font-weight: 500; }
-.ww-input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 2px; background: var(--bg-surface); color: var(--text-primary); transition: border-color 160ms, background 160ms; }
-.ww-input:hover { border-color: var(--accent-celestial); }
+.ww-input { width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-subtle); border-radius: 0; background: var(--bg-surface); color: var(--text-primary); transition: border-color 160ms, background 160ms; }
+.ww-input:hover { border-color: var(--accent-gold); }
 .ww-input:active { background: var(--bg-active); }
 .ww-input:disabled { cursor: not-allowed; opacity: .55; }
 .ww-input::placeholder { color: var(--text-muted); }
@@ -63,13 +63,13 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-muted { color: var(--text-secondary); }
 .ww-error { color: var(--accent-error); overflow-wrap: anywhere; }
 .ww-success { color: var(--accent-celestial); }
-.ww-modal { position: fixed; inset: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); border-radius: 2px; overflow-y: auto; }
+.ww-modal { position: fixed; inset: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); border-radius: 0; overflow-y: auto; }
 .ww-modal::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }
 .ww-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
 .ww-modal-heading h2 { font-size: 28px; line-height: 1.1; }
 .ww-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 .ww-stack { display: grid; gap: 20px; }
-.ww-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+.ww-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 0; font-size: 12px; }
 .ww-auth { width: min(100% - 32px, 1080px); margin: 64px auto; display: grid; gap: 40px; align-items: start; }
 .ww-auth h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin-bottom: 24px; }
 .ww-auth-panel { padding: 28px; background: var(--surface-glass); border: 1px solid var(--border-subtle); min-width: 0; }
@@ -94,7 +94,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-chat-header, .ww-chat-composer { padding: 16px; border-bottom: 1px solid var(--border-subtle); }
 .ww-chat-messages { overflow-y: auto; min-height: 100px; padding: 16px; overscroll-behavior: contain; }
 .ww-message { margin: 12px 0; padding: 10px; background: var(--bg-elevated); overflow-wrap: anywhere; white-space: pre-wrap; }
-.ww-message[data-sender="CUSTOMER"] { border-left: 2px solid var(--accent-gold); }
+.ww-message[data-sender="CUSTOMER"] { border: 1px solid var(--border-subtle); }
 .ww-message time { display: block; color: var(--text-secondary); font-size: 12px; }
 .ww-message a { display: flex; min-height: 44px; align-items: center; color: var(--accent-celestial); }
 .ww-status-page { width: min(640px, calc(100% - 32px)); margin: 12vh auto; padding: 32px 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); }
@@ -102,3 +102,24 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 @media (min-width: 768px) { .ww-header { position: sticky; } .ww-auth { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ww-footer-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 @media (min-width: 1280px) { .ww-header-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.5fr); } .ww-utilities { justify-content: flex-end; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+
+/* Shared geometry and pointer feedback, including native controls and icon buttons. */
+button, input, select, textarea, [role="button"], .ww-button, .ww-badge, .ww-modal { border-radius: 0; }
+button, select, textarea, input:not([type="checkbox"]):not([type="radio"]), [role="button"], .ww-badge { border: 1px solid var(--border-subtle); }
+button:hover, .ww-button:hover, [role="button"]:hover, input:not([type="checkbox"]):not([type="radio"]):hover, select:hover, textarea:hover { border-color: var(--accent-gold); }
+[aria-invalid="true"] { box-shadow: inset 3px 0 var(--accent-error); }
+.ww-auth > :is(div, section), .ww-auth-panel, .ww-footer, .ww-modal { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.ww-auth > :is(div, section) { padding: 28px; background: var(--surface-glass); border: 1px solid var(--border-subtle); }
+.ww-modal { background: var(--surface-glass); }
+.ww-input::placeholder { color: var(--text-secondary); }
+
+.ww-message { border: 1px solid var(--border-subtle); }
+summary { cursor: pointer; min-height: 44px; padding: 8px; border: 1px solid var(--border-subtle); }
+summary:hover { border-color: var(--accent-gold); }
+
+input::file-selector-button { font: inherit; border-radius: 0; border: 1px solid var(--border-subtle); padding: 6px 10px; background: var(--bg-elevated); color: var(--text-primary); cursor: pointer; }
+input::file-selector-button:hover { border-color: var(--accent-gold); }
+
+/* The closed chat launcher's empty space must not intercept shop controls. */
+.ww-chat { pointer-events: none; }
+.ww-chat-panel, .ww-chat button { pointer-events: auto; }

@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { AppError } from "@/lib/api/client";
@@ -25,23 +26,22 @@ export function ErpState({
   error?: Error | null;
   retry?: () => void;
 }) {
+  const { t: copy, errorText } = useLocale();
   if (loading)
     return (
       <p role="status" className="erp-panel">
-        Đang tải dữ liệu…
-      </p>
+        {copy("erp37")}</p>
     );
   if (!error) return null;
   return (
     <div role="alert" className="erp-panel ww-error">
-      <p>{error.message}</p>
+      <p>{errorText(error)}</p>
       {error instanceof AppError && error.status === 403 && (
-        <p>Vui lòng dùng đúng tài khoản được phân quyền.</p>
+        <p>{copy("erp38")}</p>
       )}
       {retry && (
         <Button variant="secondary" onClick={retry}>
-          Thử lại
-        </Button>
+          {copy("erp39")}</Button>
       )}
     </div>
   );
@@ -57,6 +57,7 @@ export function Pager({
   limit?: number;
   onPage: (page: number) => void;
 }) {
+  const { t: copy } = useLocale();
   return (
     <div className="erp-actions">
       <Button
@@ -64,18 +65,15 @@ export function Pager({
         disabled={page <= 1}
         onClick={() => onPage(page - 1)}
       >
-        Trước
-      </Button>
+        {copy("erp40")}</Button>
       <span>
-        Trang {page} · {total} bản ghi
-      </span>
+        {copy("erp41")}{" "}{page} · {total} {copy("erp42")}</span>
       <Button
         variant="secondary"
         disabled={page * limit >= total}
         onClick={() => onPage(page + 1)}
       >
-        Sau
-      </Button>
+        {copy("erp43")}</Button>
     </div>
   );
 }

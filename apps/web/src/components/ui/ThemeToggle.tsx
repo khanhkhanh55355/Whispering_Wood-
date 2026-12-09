@@ -40,12 +40,6 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
       aria-pressed={theme === 'light'}
       className={`ww-button ${className}`}
       data-variant="secondary"
-      style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
-        color: 'var(--text-secondary)',
-        borderRadius: '2px',
-      }}
     >
       {theme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
       {!compact && <span>{t(theme === 'dark' ? 'light' : 'dark')}</span>}

@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { FinancialJournal } from "./FinancialJournal";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import type { UnmatchedPayment } from "@/types/orders.types";
 export function ReconciliationPage() {
+  const { t: copy, locale } = useLocale();
   const [page, setPage] = useState(1);
   const list = useAdminResource(
     () => adminApi.unmatched({ page }),
@@ -26,20 +28,20 @@ export function ReconciliationPage() {
   const form = useAuthForm();
   return (
     <>
-      <ErpHeading title="Đối soát SEPay & Báo cáo">
+      <ErpHeading title={copy("erp270")}>
         <Button
           disabled={!report.data}
           onClick={() => {
             const d = report.data!.data;
             const rows = [
-              ["Chỉ số", "Giá trị"],
-              ["Doanh thu thuần", d.netRevenue],
-              ["Tiền ngân hàng ròng", d.netBankCash],
-              ["Tổng đơn", d.totalOrders],
-              ["Số đơn hoàn tiền", d.refundedOrders],
-              ["Số đơn hủy", d.cancelledOrders],
-              ["Tỷ lệ hoàn", d.refundRate],
-              ["Tỷ lệ hủy", d.cancellationRate],
+              [copy("erp271"), copy("erp272")],
+              [copy("erp273"), d.netRevenue],
+              [copy("erp274"), d.netBankCash],
+              [copy("erp275"), d.totalOrders],
+              [copy("erp276"), d.refundedOrders],
+              [copy("erp277"), d.cancelledOrders],
+              [copy("erp278"), d.refundRate],
+              [copy("erp279"), d.cancellationRate],
             ];
             saveFile(
               new Blob(["\uFEFF" + rows.map((r) => r.join(",")).join("\r\n")], {
@@ -49,37 +51,36 @@ export function ReconciliationPage() {
             );
           }}
         >
-          Xuất báo cáo toàn kỳ CSV
-        </Button>
+          {copy("erp280")}</Button>
       </ErpHeading>
       <ErpState {...report} />
       {report.data && (
         <div className="erp-grid">
           <section className="erp-panel">
-            <h2>Doanh thu thuần</h2>
+            <h2>{copy("erp273")}</h2>
             <p className="erp-money text-3xl">
-              {report.data.data.netRevenue.toLocaleString("vi-VN")}đ
+              {report.data.data.netRevenue.toLocaleString(locale)}đ
             </p>
-            <p>Tiền hàng thực còn nhận, không gồm tiền chuyển thừa.</p>
+            <p>{copy("erp281")}</p>
           </section>
           <section className="erp-panel">
-            <h2>Hoàn tiền / Hủy</h2>
+            <h2>{copy("erp282")}</h2>
             <p>
-              {report.data.data.refundedOrders} đơn hoàn ·{" "}
+              {report.data.data.refundedOrders} {copy("erp283")}{" "}{" "}
               {(report.data.data.refundRate * 100).toFixed(2)}%
             </p>
             <p>
-              {report.data.data.cancelledOrders} đơn hủy ·{" "}
+              {report.data.data.cancelledOrders} {copy("erp285")}{" "}{" "}
               {(report.data.data.cancellationRate * 100).toFixed(2)}%
             </p>
             <p>
-              Tiền ngân hàng ròng:{" "}
-              {report.data.data.netBankCash.toLocaleString("vi-VN")}đ
+              {copy("erp286")}{" "}{" "}
+              {report.data.data.netBankCash.toLocaleString(locale)}đ
             </p>
           </section>
         </div>
       )}
-      <h2 className="text-2xl">UNMATCHED_PAYMENT · SEPay chưa khớp</h2>
+      <h2 className="text-2xl">{copy("erp287")}</h2>
       <ErpState {...list} />
       {list.data && (
         <>
@@ -87,11 +88,11 @@ export function ReconciliationPage() {
             <table className="erp-table">
               <thead>
                 <tr>
-                  <th>Giao dịch</th>
-                  <th>Số tiền</th>
-                  <th>Nội dung</th>
-                  <th>Thời gian</th>
-                  <th>Thao tác</th>
+                  <th>{copy("erp288")}</th>
+                  <th>{copy("erp289")}</th>
+                  <th>{copy("erp138")}</th>
+                  <th>{copy("erp1")}</th>
+                  <th>{copy("erp75")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -99,31 +100,25 @@ export function ReconciliationPage() {
                   <tr key={p.id}>
                     <td>{p.sepayTxId}</td>
                     <td className="erp-money">
-                      {p.amount.toLocaleString("vi-VN")}đ
+                      {p.amount.toLocaleString(locale)}đ
                     </td>
                     <td>{p.content}</td>
                     <td>
-                      {new Date(p.receivedAt).toLocaleString("vi-VN", {
+                      {new Date(p.receivedAt).toLocaleString(locale, {
                         timeZone: "Asia/Ho_Chi_Minh",
                       })}
                     </td>
                     <td>
                       <Button onClick={() => setSelected(p)}>
-                        Gán tay vào đơn ↗
-                      </Button>
-                      <details>
-                        <summary>Payload Webhook</summary>
-                        <pre className="erp-details">
-                          {JSON.stringify(p.rawPayload, null, 2)}
-                        </pre>
-                      </details>
+                        {copy("erp290")}</Button>
+
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!list.data.data.length && (
-              <p className="erp-panel">Không có giao dịch chưa khớp.</p>
+              <p className="erp-panel">{copy("erp292")}</p>
             )}
           </div>
           <Pager
@@ -136,7 +131,7 @@ export function ReconciliationPage() {
       {selected && (
         <Modal
           open
-          title={`Gán giao dịch ${selected.sepayTxId}`}
+          title={`${copy("erp290")} ${selected.sepayTxId}`}
           onClose={() => {
             if (!form.busy) setSelected(null);
           }}
@@ -159,23 +154,20 @@ export function ReconciliationPage() {
             }}
           >
             <p>
-              {selected.amount.toLocaleString("vi-VN")}đ · {selected.content}
+              {selected.amount.toLocaleString(locale)}{copy("erp163")}{" "}{selected.content}
             </p>
-            <Input label="Mã đơn cần gán" name="code" required />
-            <Input label="Lý do đối soát · AuditLog" name="reason" required />
+            <Input label={copy("erp293")} name="code" required />
+            <Input label={copy("erp294")} name="reason" required />
             <ErpState error={form.error} />
             <Button type="submit" state={form.busy ? "loading" : "default"}>
-              Xác nhận gán vào đơn
-            </Button>
+              {copy("erp295")}</Button>
           </form>
         </Modal>
       )}
       <section className="erp-panel">
-        <h2>Nhật ký Webhook & đối soát</h2>
+        <h2>{copy("erp296")}</h2>
         <p>
-          Payload của giao dịch chưa khớp nằm ở bảng trên; lịch sử can thiệp thủ
-          công nằm trong Audit Log bên dưới.
-        </p>
+          {copy("erp297")}</p>
       </section>
       <FinancialJournal />
       <AuditLogTable />

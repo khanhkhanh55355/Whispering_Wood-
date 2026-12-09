@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Link from 'next/link';
 export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string | null }) {
-  const { t, locale } = useLocale(); const { user } = useAccount(); const [open, setOpen] = useState(false); const [context, setContext] = useState<string>(); const [body, setBody] = useState('');
+  const { t, locale, errorText } = useLocale(); const { user } = useAccount(); const [open, setOpen] = useState(false); const [context, setContext] = useState<string>(); const [body, setBody] = useState('');
   const [productPreview, setProductPreview] = useState<{ title: string; slug: string } | null>(null);
   const chat = useLiveChat(open, context); const attachments = useAttachments(); const panel = useRef<HTMLElement>(null); const trigger = useRef<HTMLButtonElement>(null); const id = useId();
   const remaining = Math.max(0, 5 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
@@ -31,7 +31,7 @@ export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string
       {chat.messages.map(message => <article key={message.id} className="ww-message" data-sender={message.senderType}><p>{message.body}</p>{message.attachments?.map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer">{t('attachment')} {index + 1}</a>)}<time className="tabular-nums" dateTime={message.createdAt}>{formatDate(message.createdAt, locale, true)}</time></article>)}
     </div>
     <div className="ww-chat-composer ww-stack">
-      {chat.error && <div role="alert" className="ww-error"><p>{chat.error.message}</p><Button variant="secondary" disabled={chat.busy} onClick={() => { void chat.connect(); }}>{t('retry')}</Button></div>}
+      {chat.error && <div role="alert" className="ww-error"><p>{errorText(chat.error)}</p><Button variant="secondary" disabled={chat.busy} onClick={() => { void chat.connect(); }}>{t('retry')}</Button></div>}
       {chat.session?.status === 'CLOSED' ? <><p>{t('closedChat')}</p><Button onClick={() => { attachments.clear(); void chat.connect(true); }}>{t('newChat')}</Button></> : <form className="ww-stack" onSubmit={async event => { event.preventDefault(); if (await chat.send(body, attachments.files.map(file => file.url))) { setBody(''); attachments.clear(); } }}>
         <label>{t('message')}<textarea className="ww-input" value={body} onChange={event => setBody(event.target.value)} required maxLength={5000} rows={2} disabled={!chat.session} /></label>
         <Input label={t('attachment')} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple disabled={!chat.session || chat.busy || attachments.uploading || remaining === 0} hint={`${t('attachmentHint')} (${remaining}/5)`} onChange={event => { const input = event.currentTarget; void attachments.upload(input.files, { conversationId: chat.session?.conversationId }, chat.session?.guestSessionToken, remaining).catch(chat.fail).finally(() => { input.value = ''; }); }} />

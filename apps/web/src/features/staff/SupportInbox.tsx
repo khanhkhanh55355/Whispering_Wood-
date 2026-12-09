@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/features/account/AppProviders";
 import { useResource, useAuthForm } from "./useErp";
@@ -17,6 +18,7 @@ import type {
   MediaSignRequest,
 } from "@/types/support.types";
 export function SupportInbox() {
+  const { t: copy, label } = useLocale();
   const { user } = useAccount();
   const [page, setPage] = useState(1);
   const [type, setType] = useState<SupportType>();
@@ -36,21 +38,18 @@ export function SupportInbox() {
   if (user?.role === "ADMIN")
     return (
       <>
-        <ErpHeading title="CSKH & Audit Log" />
+        <ErpHeading title={copy("erp10")} />
         <p className="erp-panel">
-          Live Chat, Ticket và sửa hộ Member thuộc tài khoản STAFF riêng. Admin
-          xem nhật ký thao tác tại đây.
-        </p>
+          {copy("erp368")}</p>
         <AuditLogTable />
       </>
     );
   return (
     <>
-      <ErpHeading title="CSKH 2 lớp · Live Chat & Ticket" />
+      <ErpHeading title={copy("erp369")} />
       <div className="erp-actions">
         <label>
-          Loại
-          <select
+          {copy("erp370")}<select
             className="ww-input"
             value={type ?? ""}
             onChange={(e) => {
@@ -58,14 +57,13 @@ export function SupportInbox() {
               setPage(1);
             }}
           >
-            <option value="">Tất cả</option>
-            <option>LIVE_CHAT</option>
-            <option>ORDER_TICKET</option>
+            <option value="">{copy("erp332")}</option>
+            <option value="LIVE_CHAT">{copy("erp371")}</option>
+            <option value="ORDER_TICKET">{copy("erp372")}</option>
           </select>
         </label>
         <label>
-          Trạng thái
-          <select
+          {copy("erp74")}<select
             className="ww-input"
             value={status ?? ""}
             onChange={(e) => {
@@ -73,15 +71,14 @@ export function SupportInbox() {
               setPage(1);
             }}
           >
-            <option value="">Tất cả</option>
+            <option value="">{copy("erp332")}</option>
             {["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{label(s)}</option>
             ))}
           </select>
         </label>
         <Button variant="secondary" onClick={list.retry}>
-          Làm mới
-        </Button>
+          {copy("erp334")}</Button>
       </div>
       <ErpState {...list} />
       <div className="erp-grid">
@@ -94,7 +91,7 @@ export function SupportInbox() {
               aria-pressed={selected?.id === c.id}
             >
               <strong>
-                {c.ticketCode ?? "Live Chat"} · {c.status}
+                {c.ticketCode ?? copy("erp371")} · {label(c.status)}
               </strong>
               <p>
                 {c.displayName} · {c.subject ?? c.contextProduct?.titleVi}
@@ -104,14 +101,14 @@ export function SupportInbox() {
                 <p>
                   {c.order?.orderCode} ·{" "}
                   {c.isTicketWindowOpen
-                    ? "Trong 48h"
-                    : "Ngoài cửa sổ tạo Ticket 48h"}
+                    ? copy("openTicketWindow")
+                    : copy("erp373")}
                 </p>
               )}
             </button>
           ))}
           {list.data && !list.data.data.length && (
-            <p className="erp-panel">Chưa có hội thoại phù hợp.</p>
+            <p className="erp-panel">{copy("erp374")}</p>
           )}
           {list.data && (
             <Pager
@@ -129,8 +126,7 @@ export function SupportInbox() {
           />
         ) : (
           <p className="erp-panel">
-            Chọn hội thoại để trả lời hoặc sửa hộ Member.
-          </p>
+            {copy("erp375")}</p>
         )}
       </div>
     </>
@@ -154,6 +150,7 @@ function Conversation({
   conversation: StaffConversation;
   saved: () => void;
 }) {
+  const { t: copy, label, locale } = useLocale();
   const [status, setStatus] = useState(c.status);
   const [attachments, setAttachments] = useState<string[]>([]);
   const [body, setBody] = useState("");
@@ -174,27 +171,27 @@ function Conversation({
   return (
     <section className="erp-panel erp-form">
       <h2>
-        {c.ticketCode ?? "Live Chat"} · {c.displayName}
+        {c.ticketCode ?? copy("erp371")} · {c.displayName}
       </h2>
       <p>
         {c.type === "ORDER_TICKET"
-          ? "Ticket đã tạo có thể tiếp tục trao đổi sau 48h cho đến khi đóng. Giới hạn tổng 5 tệp toàn Ticket."
-          : "Live Chat: tối đa 5 tệp mỗi tin nhắn."}
+          ? copy("erp376")
+          : copy("erp377")}
       </p>
       <ErpState {...messages} />
-      <div className="erp-messages" aria-label="Lịch sử hội thoại">
+      <div className="erp-messages" aria-label={copy("erp378")}>
         {messages.data?.map((m) => (
           <article key={m.id}>
             <small>
-              {m.senderType} ·{" "}
-              {new Date(m.createdAt).toLocaleString("vi-VN", {
+              {label(m.senderType)} ·{" "}
+              {new Date(m.createdAt).toLocaleString(locale, {
                 timeZone: "Asia/Ho_Chi_Minh",
               })}
             </small>
             <p>{m.body}</p>
             {m.attachments?.map((url, i) => (
               <a key={url} href={url} target="_blank" rel="noreferrer">
-                Tệp {i + 1} ↗{" "}
+                {copy("erp379")}{" "}{i + 1} ↗{" "}
               </a>
             ))}
           </article>
@@ -215,8 +212,7 @@ function Conversation({
         }}
       >
         <label>
-          Trả lời
-          <textarea
+          {copy("erp380")}<textarea
             className="ww-input"
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -226,8 +222,7 @@ function Conversation({
           />
         </label>
         <label>
-          Đính kèm · còn {remaining} tệp
-          <input
+          {copy("erp381")}{" "}{remaining} {copy("erp382")}<input
             type="file"
             className="ww-input"
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
@@ -244,7 +239,7 @@ function Conversation({
                 if (remaining <= 0)
                   throw new AppError(
                     "ATTACHMENT_LIMIT_REACHED",
-                    "Đã đủ 5 tệp.",
+                    copy("erp383"),
                   );
                 const signature = (
                   await supportApi.sign({
@@ -264,15 +259,14 @@ function Conversation({
         {attachments.map((url, i) => (
           <div className="erp-actions" key={url}>
             <a href={url} target="_blank" rel="noreferrer">
-              Tệp chờ gửi {i + 1} ↗
+              {copy("erp384")}{" "}{i + 1} ↗
             </a>
             <Button
               variant="secondary"
               disabled={form.busy}
               onClick={() => setAttachments((a) => a.filter((x) => x !== url))}
             >
-              Bỏ tệp
-            </Button>
+              {copy("erp385")}</Button>
           </div>
         ))}
         <Button
@@ -280,8 +274,7 @@ function Conversation({
           state={form.busy ? "loading" : "default"}
           disabled={status === "CLOSED" || !messages.data}
         >
-          Gửi trả lời
-        </Button>
+          {copy("erp386")}</Button>
       </form>
       <form
         className="erp-actions"
@@ -297,27 +290,25 @@ function Conversation({
         }}
       >
         <label>
-          Trạng thái
-          <select className="ww-input" name="status" defaultValue={status}>
+          {copy("erp74")}<select className="ww-input" name="status" defaultValue={status}>
             {["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"].map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{label(s)}</option>
             ))}
           </select>
         </label>
         <Button type="submit" disabled={form.busy}>
-          Lưu trạng thái
-        </Button>
+          {copy("erp387")}</Button>
       </form>
       {c.customer && (
         <Button variant="secondary" onClick={() => setEdit(!edit)}>
-          Sửa hộ Member
-        </Button>
+          {copy("erp388")}</Button>
       )}
       {edit && c.customer && <CustomerAssist id={c.customer.id} />}
     </section>
   );
 }
 function CustomerAssist({ id }: { id: string }) {
+  const { t: copy } = useLocale();
   const customer = useResource(() => staffApi.customer(id), `customer:${id}`);
   const form = useAuthForm();
   const [address, setAddress] = useState("");
@@ -362,43 +353,42 @@ function CustomerAssist({ id }: { id: string }) {
                     : {}),
               });
               customer.retry();
-              form.setSuccess("Đã lưu sửa hộ và AuditLog.");
+              form.setSuccess(copy("erp389"));
             });
           }}
         >
-          <h3>Sửa hộ hồ sơ · {customer.data.data.email}</h3>
+          <h3>{copy("erp390")}{" "}{customer.data.data.email}</h3>
           <Input
-            label="Họ tên"
+            label={copy("erp96")}
             name="fullName"
             defaultValue={customer.data.data.fullName}
             required
           />
           <Input
-            label="SĐT"
+            label={copy("erp97")}
             name="phone"
             defaultValue={customer.data.data.phone ?? ""}
             pattern="0[35789][0-9]{8}"
           />
           <Input
-            label="Ngày sinh"
+            label={copy("erp391")}
             name="birthday"
             type="date"
             defaultValue={customer.data.data.birthday?.slice(0, 10) ?? ""}
           />
           <label>
-            Sổ địa chỉ ({customer.data.data.addresses.length}/3)
-            <select
+            {copy("erp392")}{" "}{customer.data.data.addresses.length}{copy("erp393")}<select
               className="ww-input"
               value={address}
               onChange={(e) => setAddress(e.target.value)}
             >
-              <option value="">Không sửa địa chỉ</option>
+              <option value="">{copy("erp394")}</option>
               {customer.data.data.addresses.map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.street}
                 </option>
               ))}
-              <option value="new">Thêm địa chỉ mới</option>
+              <option value="new">{copy("erp395")}</option>
             </select>
           </label>
           {address && (
@@ -420,12 +410,12 @@ function CustomerAssist({ id }: { id: string }) {
                   }
                   label={
                     [
-                      "Tên người nhận",
-                      "SĐT nhận hàng",
-                      "Tỉnh / Thành",
-                      "Quận / Huyện",
-                      "Phường / Xã",
-                      "Đường / Số nhà",
+                      copy("erp348"),
+                      copy("erp396"),
+                      copy("erp349"),
+                      copy("erp350"),
+                      copy("erp351"),
+                      copy("erp397"),
                     ][i]
                   }
                   defaultValue={
@@ -439,9 +429,8 @@ function CustomerAssist({ id }: { id: string }) {
               {address === "new" &&
                 customer.data.data.addresses.length >= 3 && (
                   <label>
-                    Chọn địa chỉ cũ để thay thế
-                    <select className="ww-input" name="replace" required>
-                      <option value="">Chọn 1 địa chỉ</option>
+                    {copy("erp398")}<select className="ww-input" name="replace" required>
+                      <option value="">{copy("erp399")}</option>
                       {customer.data.data.addresses.map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.street}
@@ -453,7 +442,7 @@ function CustomerAssist({ id }: { id: string }) {
             </div>
           )}
           <Input
-            label="Lý do · AuditLog"
+            label={copy("erp400")}
             name="reason"
             required
             maxLength={1000}
@@ -461,8 +450,7 @@ function CustomerAssist({ id }: { id: string }) {
           <ErpState error={form.error} />
           {form.success && <p role="status">{form.success}</p>}
           <Button type="submit" state={form.busy ? "loading" : "default"}>
-            Lưu sửa hộ
-          </Button>
+            {copy("erp401")}</Button>
         </form>
       )}
     </div>

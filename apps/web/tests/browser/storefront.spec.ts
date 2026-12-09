@@ -1,3 +1,4 @@
+import { assertPolish } from './polish.assertions';
 import { test, expect, type Page } from '@playwright/test';
 const variantId = '11111111-1111-4111-8111-111111111111';
 const productId = '22222222-2222-4222-8222-222222222222';
@@ -61,7 +62,7 @@ test('guest cart quantity is revalidated by backend and free shipping uses backe
 });
 test('member imports guest selection without dropping existing cloud items', async ({ page }) => {
   const { calls } = await apiMock(page, { member: true }); await guestCart(page, 2); await page.goto('/gio-hang');
-  await page.getByRole('button', { name: 'Dùng giỏ Guest (1)', exact: true }).click();
+  await page.getByRole('button', { name: 'Thêm giỏ trên thiết bị (1)', exact: true }).click();
   await expect(page.getByRole('spinbutton')).toHaveValue('3');
   expect(calls.find(c => c.path === '/cart' && c.method === 'POST')?.body.items).toEqual([{ variantId, quantity: 3 }]);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ww-cart')!).items)).toEqual([]);
@@ -75,7 +76,7 @@ test('failed validation still allows removing unavailable items', async ({ page 
 });
 test('checkout renders exact backend benefits and creates one order, then polls with scoped token', async ({ page }) => {
   const mock = await apiMock(page); await guestCart(page); await page.goto('/thanh-toan');
-  await page.getByLabel('Mã voucher', { exact: true }).fill('MOON'); await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  await page.getByLabel('Mã giảm giá', { exact: true }).fill('MOON'); await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(page.locator('dd').filter({ hasText: '760.655' })).toBeVisible(); await fillCheckout(page); await page.getByRole('button', { name: 'Tạo đơn & nhận VietQR', exact: true }).click();
   await expect(page.getByRole('heading', { name: initialOrder.orderCode })).toBeVisible(); expect(mock.calls.filter(c => c.path === '/orders')).toHaveLength(1);
   const body = mock.calls.find(c => c.path === '/orders')!.body; expect(body).toMatchObject({ acceptedPolicy: true, voucherCode: 'MOON', items: [{ variantId, quantity: 1 }] }); expect(body).not.toHaveProperty('finalAmount');
@@ -95,19 +96,19 @@ test('fourth address requires replacement and sends selected ownership ID', asyn
 });
 test('completed member order shows backend points ledger and accepts a verified review', async ({ page }) => {
   const { calls } = await apiMock(page, { member: true, completed: true }); await page.goto('/tai-khoan/don-hang/WW26120801');
-  await expect(page.getByText(/REDEEM_ORDER.*500/)).toBeVisible(); await page.getByRole('textbox', { name: 'Nội dung đánh giá' }).fill('Bộ bài đẹp và đóng gói kỹ.'); await page.getByRole('button', { name: 'Gửi đánh giá', exact: true }).click(); await expect(page.getByText('Đã gửi đánh giá.', { exact: true })).toBeVisible();
+  await expect(page.getByText(/Dùng điểm mua hàng.*500/)).toBeVisible(); await page.getByRole('textbox', { name: 'Nội dung đánh giá' }).fill('Bộ bài đẹp và đóng gói kỹ.'); await page.getByRole('button', { name: 'Gửi đánh giá', exact: true }).click(); await expect(page.getByText('Đã gửi đánh giá.', { exact: true })).toBeVisible();
   expect(calls.find(c => c.path === `/products/${productId}/reviews`)?.body).toMatchObject({ rating: 5, comment: 'Bộ bài đẹp và đóng gói kỹ.' });
 });
 test('combo ORDER hides buy-separately suggestion and policy follows locale', async ({ page }) => {
-  const { calls } = await apiMock(page); await page.goto('/combo/moon-combo'); await expect(page.getByText(/Combo chờ đủ các món/)).toBeVisible(); await expect(page.getByText(/Các món có sẵn/)).toHaveCount(0);
+  const { calls } = await apiMock(page); await page.goto('/combo/moon-combo'); await expect(page.getByText(/Combo được giao chung/)).toBeVisible(); await expect(page.getByText(/Các món có sẵn/)).toHaveCount(0);
   await page.goto('/chinh-sach/return-policy'); await page.locator('header select').selectOption('ko'); await expect.poll(() => calls.filter(c => c.path === '/policies/return-policy').at(-1)?.query.get('locale')).toBe('ko');
 });
 test('all storefront screens fit 320–1280px, all locales and both themes', async ({ page }) => {
-  test.setTimeout(480000);
+  test.setTimeout(900000);
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); await apiMock(page, { member: true, completed: true });
   for (const route of ['/', '/san-pham', '/san-pham/moon-tarot', '/combo', '/combo/moon-combo', '/gio-hang', '/thanh-toan', '/tra-cuu-don', '/tai-khoan', '/tai-khoan/dia-chi', '/tai-khoan/don-hang', '/tai-khoan/don-hang/WW26120801', '/tai-khoan/diem-thuong', '/tai-khoan/ho-tro', '/chinh-sach/return-policy']) {
     console.log(`Responsive: ${route}`);
-    await page.goto(route); await expect(page.locator('main h1')).toBeVisible();
+    await page.goto(route); await expect(page.locator('main h1')).toBeVisible({ timeout: 15000 });
     for (const width of [320, 375, 414, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const locale of ['vi', 'en', 'zh', 'ko']) {
@@ -116,19 +117,27 @@ test('all storefront screens fit 320–1280px, all locales and both themes', asy
           if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
           expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} ${width} ${locale} ${theme}`).toBe(width);
           const overflow = await page.locator('main').evaluate(root => [...root.querySelectorAll('.ww-button, .ww-text-link')].filter(el => { const rect = el.getBoundingClientRect(); return rect.width && (rect.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1); }).map(el => el.textContent)); expect(overflow, `${route} ${width} ${locale} ${theme}`).toEqual([]);
+          await assertPolish(page);
           for (const frame of await page.locator('.ww-media-frame, .ww-deck-media').all()) expect(await frame.evaluate(el => getComputedStyle(el).getPropertyValue('--card-media-bg').trim().toLowerCase())).toBe('#11181f');
         }
       }
     }
   }
-  for (const [name, route] of [['home', '/'], ['pdp', '/san-pham/moon-tarot'], ['checkout', '/thanh-toan'], ['account', '/tai-khoan']]) {
+  expect(errors).toEqual([]);
+});
+
+test('storefront hover captures in both themes and three viewports', async ({ page }) => {
+  test.setTimeout(900000);
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); await apiMock(page, { member: true, completed: true });
+  for (const [name, route] of [['home', '/'], ['catalog', '/san-pham'], ['pdp', '/san-pham/moon-tarot'], ['combos', '/combo'], ['cart', '/gio-hang'], ['checkout', '/thanh-toan'], ['lookup', '/tra-cuu-don'], ['account', '/tai-khoan']]) {
     await page.goto(route); await page.locator('header select').selectOption('vi');
-    for (const width of [320, 1280]) {
+    for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const theme of ['dark', 'light']) {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
-        await expect(page.locator('main h1')).toBeVisible();
-        await page.screenshot({ path: `.next/test-results/3b-${name}-${width}-${theme}.png`, fullPage: true });
+        await expect(page.locator('main h1')).toBeVisible({ timeout: 15000 });
+        await assertPolish(page, true);
+        await page.screenshot({ path: `.next/test-results/3d-${name}-${width}-${theme}.png`, fullPage: true });
       }
     }
   }

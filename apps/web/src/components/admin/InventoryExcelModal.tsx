@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -13,6 +14,7 @@ export function InventoryExcelModal({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy, label } = useLocale();
   const [file, setFile] = useState<File>();
   const [preview, setPreview] = useState<InventoryImportResult>();
   const [done, setDone] = useState(false);
@@ -20,15 +22,14 @@ export function InventoryExcelModal({
   return (
     <Modal
       open
-      title="Import kho · Excel Dry-run"
+      title={copy("erp44")}
       onClose={() => {
         if (!form.busy) close();
       }}
     >
       <div className="erp-form">
         <label>
-          Tệp .xlsx / .csv
-          <input
+          {copy("erp45")}<input
             className="ww-input"
             type="file"
             accept=".xlsx,.csv"
@@ -41,9 +42,7 @@ export function InventoryExcelModal({
           />
         </label>
         <p>
-          Xuất Excel hiện tại để dùng đúng cột. Commit ghi InventoryLog và
-          AuditLog; Backend kiểm tra lại toàn bộ dữ liệu trước khi ghi.
-        </p>
+          {copy("erp46")}</p>
         <ErpState error={form.error} />
         <Button
           disabled={!file || done}
@@ -56,28 +55,26 @@ export function InventoryExcelModal({
             });
           }}
         >
-          Kiểm tra Dry-run
-        </Button>
+          {copy("erp47")}</Button>
         {preview && (
           <div className="erp-panel erp-dry-run">
-            <h3>EXCEL DRY-RUN · {file?.name}</h3>
+            <h3>{copy("erp48")}{" "}{file?.name}</h3>
             <p>
-              {preview.changes.filter((c) => !c.isNew).length} SKU cập nhật ·{" "}
-              {preview.changes.filter((c) => c.isNew).length} SKU mới ·{" "}
-              {preview.errors.length} lỗi
-            </p>
+              {preview.changes.filter((c) => !c.isNew).length} {copy("erp49")}{" "}{" "}
+              {preview.changes.filter((c) => c.isNew).length} {copy("erp50")}{" "}{" "}
+              {preview.errors.length} {copy("erp51")}</p>
             {preview.errors.map((e, i) => (
               <p key={i} className="ww-error">
-                Dòng {e.row} · {e.field}: {e.issue}
+                {copy("erp52")}{" "}{e.row} · {label(e.field, 'erp138')}: {copy('checkSpreadsheetValue')}
               </p>
             ))}
             <div className="erp-table-wrap">
               <table className="erp-table">
                 <thead>
                   <tr>
-                    <th>SKU</th>
-                    <th>Tồn trước → sau</th>
-                    <th>Giá trước → sau</th>
+                    <th>{copy("erp54")}</th>
+                    <th>{copy("erp55")}</th>
+                    <th>{copy("erp56")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -85,10 +82,10 @@ export function InventoryExcelModal({
                     <tr key={c.row}>
                       <td>{c.sku}</td>
                       <td>
-                        {c.beforeStock ?? "Mới"} → {c.afterStock}
+                        {c.beforeStock ?? copy("erp57")} → {c.afterStock}
                       </td>
                       <td>
-                        {c.beforePrice ?? "Mới"} → {c.afterPrice}
+                        {c.beforePrice ?? copy("erp57")} → {c.afterPrice}
                       </td>
                     </tr>
                   ))}
@@ -105,14 +102,13 @@ export function InventoryExcelModal({
                   const result = await adminApi.importInventory(file!, false);
                   setDone(true);
                   form.setSuccess(
-                    `Đã commit ${result.data.imported} SKU · InventoryLog đã ghi.`,
+                    `${copy("saved")}: ${result.data.imported} ${copy("erp54")}`,
                   );
                   saved();
                 });
               }}
             >
-              Commit Excel ↗
-            </Button>
+              {copy("erp59")}</Button>
           </div>
         )}
         {form.success && <p role="status">{form.success}</p>}

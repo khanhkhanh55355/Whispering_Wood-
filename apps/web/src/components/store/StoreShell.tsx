@@ -25,7 +25,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <div className="ww-utilities"><LocaleSwitcher /><ThemeToggle compact />
         {loading ? <span className="ww-muted">{t('loading')}</span> : user ? <><Link className="ww-button" data-variant="secondary" href={user.role === 'MEMBER' ? '/tai-khoan' : '/admin'}>{t('account')}</Link><Button variant="secondary" onClick={() => { void logout(); }}>{t('logout')}</Button></> : <Link className="ww-button" data-variant="secondary" href="/dang-nhap">{t('login')}</Link>}
         <Link href="/gio-hang" className="ww-button tabular-nums"><ShoppingBag size={18} aria-hidden="true" />{t('cart')} ({count ?? '—'})</Link>
-      </div></div><nav className="ww-nav" aria-label={t('search')}>{categories.map(([slug, label]) => <Link key={slug} href={`/san-pham?category=${slug}`}>{label}</Link>)}<Link href="/combo">Combo</Link><Link href="/tra-cuu-don">{t('lookup')}</Link></nav>
+      </div></div><nav className="ww-nav" aria-label={t('search')}>{categories.map(([slug, label]) => <Link key={slug} href={`/san-pham?category=${slug}`}>{label}</Link>)}<Link href="/combo">{t('erp111')}</Link><Link href="/tra-cuu-don">{t('lookup')}</Link></nav>
     </header>
     {config?.isMaintenanceMode && <aside role="status" className="ww-topline">{config.maintenanceMessage || t('maintenance')} <Link className="ww-button" href="/maintenance">{t('maintenance')}</Link></aside>}
     <div id="store-content" className="flex-1">{children}</div>

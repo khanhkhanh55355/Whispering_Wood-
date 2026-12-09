@@ -1,3 +1,4 @@
+import { assertPolish } from './polish.assertions';
 ﻿import { test, expect, type Page } from "@playwright/test";
 const order = {
   id: "order-1",
@@ -225,13 +226,13 @@ test("guest redirects and Member cannot render ERP data", async ({ page }) => {
   await page.goto("/admin");
   await expect(page).toHaveURL(/admin\/dang-nhap/);
   await expect(
-    page.getByRole("heading", { name: "Đăng nhập ERP" }),
+    page.getByRole("heading", { name: "Đăng nhập quản lý shop" }),
   ).toBeVisible();
   await page.unrouteAll();
   const calls = await mock(page, "MEMBER");
   await page.goto("/admin/don-hang");
   await expect(
-    page.getByRole("heading", { name: "403 · Khu vực nội bộ" }),
+    page.getByRole("heading", { name: "Khu vực dành cho nhân viên" }),
   ).toBeVisible();
   expect(
     calls.some(
@@ -244,17 +245,17 @@ test("internal login rejects Member and forces first password change for Staff",
 }) => {
   await mock(page, "MEMBER");
   await page.goto("/admin/dang-nhap");
-  await page.getByLabel("Email nội bộ").fill("member@example.test");
+  await page.getByLabel("Email nhân viên").fill("member@example.test");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("Password123");
-  await page.getByRole("button", { name: "Đăng nhập vận hành" }).click();
+  await page.getByRole("button", { name: "Đăng nhập quản lý" }).click();
   await expect(
-    page.getByText("Tài khoản Member không có quyền đăng nhập nội bộ."),
+    page.getByText("Vui lòng dùng tài khoản nhân viên để đăng nhập tại đây."),
   ).toBeVisible();
   await page.unrouteAll();
   const calls = await mock(page, "STAFF", { mustChange: true });
   await page.goto("/admin");
   await expect(
-    page.getByRole("heading", { name: "Đổi mật khẩu đầu tiên" }),
+    page.getByRole("heading", { name: "Đặt mật khẩu riêng" }),
   ).toBeVisible();
   await page.getByLabel("Mật khẩu hiện tại").fill("Password123");
   await page.getByLabel("Mật khẩu mới").fill("NewPassword456");
@@ -271,11 +272,11 @@ test("Staff sees operational KPI only and read-only inventory; direct Admin URL 
   await expect(page.getByText("Doanh thu thuần · toàn kỳ")).toHaveCount(0);
   await page.goto("/admin/san-pham");
   await expect(page.getByText("MOON-01", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Import Excel" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Nhập kho từ Excel" })).toHaveCount(
     0,
   );
   await page.goto("/admin/cai-dat");
-  await expect(page.getByText("403 · Chỉ dành cho Admin")).toBeVisible();
+  await expect(page.getByText("Chỉ dành cho chủ shop")).toBeVisible();
   expect(calls.some((c) => c.path.startsWith("/admin/"))).toBe(false);
 });
 test("shipping assist requires reason and sends only whitelisted fields", async ({
@@ -284,14 +285,14 @@ test("shipping assist requires reason and sends only whitelisted fields", async 
   const calls = await mock(page, "STAFF");
   await page.goto("/admin/don-hang");
   await page.getByRole("button", { name: "Chi tiết & thao tác" }).click();
-  await page.getByRole("button", { name: "Sửa hộ < SHIPPING" }).click();
+  await page.getByRole("button", { name: "Sửa thông tin trước khi giao" }).click();
   await page.getByLabel("Địa chỉ", { exact: true }).fill("24 Đường Mới");
   await page.getByRole("button", { name: "Xác nhận lưu" }).click();
   expect(calls.filter((c) => c.path.endsWith("/shipping-info"))).toHaveLength(
     0,
   );
   await page
-    .getByLabel("Lý do · ghi AuditLog")
+    .getByLabel("Lý do thực hiện")
     .fill("Khách yêu cầu đổi địa chỉ");
   await page.getByRole("button", { name: "Xác nhận lưu" }).click();
   await expect
@@ -311,9 +312,9 @@ test("SPX preview encodes tracking and submit calls Staff tracking endpoint", as
   await page.getByRole("button", { name: "Chi tiết & thao tác" }).click();
   await page.getByLabel("Mã vận đơn SPX").fill("SPX A&B");
   await expect(
-    page.getByRole("link", { name: "Xem trước link tracking" }),
+    page.getByRole("link", { name: "Xem trang theo dõi đơn" }),
   ).toHaveAttribute("href", "https://spx.vn/track?trackingNumber=SPX%20A%26B");
-  await page.getByRole("button", { name: "Lưu SPX & gửi email" }).click();
+  await page.getByRole("button", { name: "Lưu mã vận đơn & gửi email" }).click();
   await expect
     .poll(
       () => calls.find((c) => c.path.endsWith("/tracking"))?.body.trackingCode,
@@ -338,7 +339,7 @@ test("Admin refunds full remaining bank amount with proportional points preview"
   await expect(page.getByLabel("Số tiền đã hoàn (VNĐ)")).toHaveValue("110000");
   await expect(page.getByText(/Dự kiến trả thêm 5000 điểm/)).toBeVisible();
   await page.getByLabel("Mã tham chiếu ngân hàng").fill("REF123");
-  await page.getByLabel("Lý do · ghi AuditLog").fill("Hoàn theo yêu cầu");
+  await page.getByLabel("Lý do thực hiện").fill("Hoàn theo yêu cầu");
   await page.getByRole("button", { name: "Xác nhận lưu" }).click();
   await expect
     .poll(() => calls.find((c) => c.path.endsWith("/refund"))?.body.amount)
@@ -350,25 +351,25 @@ test("Excel requires dry-run and invalidates preview when the selected file chan
 }) => {
   const calls = await mock(page, "ADMIN");
   await page.goto("/admin/san-pham");
-  await page.getByRole("button", { name: "Import Excel", exact: true }).click();
+  await page.getByRole("button", { name: "Nhập kho từ Excel", exact: true }).click();
   await page.getByLabel("Tệp .xlsx / .csv").setInputFiles({
     name: "inventory.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("sku,stockQuantity\nMOON-01,3"),
   });
-  await expect(page.getByRole("button", { name: "Commit Excel" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Lưu thay đổi kho" })).toHaveCount(
     0,
   );
-  await page.getByRole("button", { name: "Kiểm tra Dry-run" }).click();
+  await page.getByRole("button", { name: "Kiểm tra bảng nhập" }).click();
   await expect(
-    page.getByRole("button", { name: "Commit Excel" }),
+    page.getByRole("button", { name: "Lưu thay đổi kho" }),
   ).toBeEnabled();
   await page.getByLabel("Tệp .xlsx / .csv").setInputFiles({
     name: "other.csv",
     mimeType: "text/csv",
     buffer: Buffer.from("sku,stockQuantity\nMOON-01,-1"),
   });
-  await expect(page.getByRole("button", { name: "Commit Excel" })).toHaveCount(
+  await expect(page.getByRole("button", { name: "Lưu thay đổi kho" })).toHaveCount(
     0,
   );
   expect(calls.filter((c) => c.path.endsWith("/import-excel"))).toHaveLength(1);
@@ -378,12 +379,12 @@ test("manual payment matching requires order code and audit reason", async ({
 }) => {
   const calls = await mock(page, "ADMIN");
   await page.goto("/admin/doi-soat");
-  await page.getByRole("button", { name: "Gán tay vào đơn" }).click();
-  await page.getByLabel("Mã đơn cần gán").fill(order.orderCode);
+  await page.getByRole("button", { name: "Ghép với đơn hàng" }).click();
+  await page.getByLabel("Mã đơn cần ghép").fill(order.orderCode);
   await page
-    .getByLabel("Lý do đối soát · AuditLog")
+    .getByLabel("Lý do ghép thanh toán")
     .fill("Đối chiếu ngân hàng");
-  await page.getByRole("button", { name: "Xác nhận gán vào đơn" }).click();
+  await page.getByRole("button", { name: "Xác nhận ghép với đơn" }).click();
   await expect
     .poll(
       () =>
@@ -417,8 +418,10 @@ for (const width of [320, 768, 1280])
   test(`Admin ERP themes, routes and viewport ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await mock(page, "ADMIN");
+    test.setTimeout(240000);
     for (const path of [
       "/admin",
+      "/admin/don-hang",
       "/admin/san-pham",
       "/admin/khuyen-mai",
       "/admin/doi-soat",
@@ -433,15 +436,27 @@ for (const width of [320, 768, 1280])
         ),
       ).toBe(true);
       await expect(page.locator("canvas")).toHaveCount(0);
+      for (const locale of ['vi', 'en', 'zh', 'ko']) {
+        await page.locator('.erp-topbar .ww-locale').selectOption(locale);
+        for (const theme of ['dark', 'light']) {
+          if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.erp-topbar button[aria-pressed]').click();
+          await assertPolish(page, locale === 'vi');
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          if (locale === 'vi') await page.screenshot({ path: `.next/test-results/3d-erp-${path.split('/').at(-1) || 'home'}-${width}-${theme}.png`, fullPage: true });
+        }
+      }
+      await page.locator('.erp-topbar .ww-locale').selectOption('vi');
+      if (await page.locator('html').getAttribute('data-theme') !== 'dark') await page.locator('.erp-topbar button[aria-pressed]').click();
+
     }
     if (width === 320) {
       const navigation = page.getByRole("navigation", {
-        name: "Điều hướng ERP",
+        name: "Điều hướng quản lý",
       });
       await expect(navigation).toBeHidden();
-      await page.getByRole("button", { name: "Menu ERP", exact: true }).click();
+      await page.getByRole("button", { name: "Menu quản lý", exact: true }).click();
       await expect(navigation).toBeVisible();
-      await page.getByRole("button", { name: "Menu ERP", exact: true }).click();
+      await page.getByRole("button", { name: "Menu quản lý", exact: true }).click();
       await expect(navigation).toBeHidden();
     }
     await page.screenshot({
@@ -468,9 +483,9 @@ test("Admin creates a catalog draft through the typed product form", async ({
   await dialog
     .getByRole("combobox", { name: "Danh mục", exact: true })
     .selectOption("cat");
-  await dialog.getByLabel("Tên Việt", { exact: true }).fill("Bài Mặt Trăng");
-  await dialog.getByLabel("Tên Anh", { exact: true }).fill("Moon Tarot");
-  await dialog.getByLabel("Slug", { exact: true }).fill("moon-tarot");
+  await dialog.getByLabel("Tên tiếng Việt", { exact: true }).fill("Bài Mặt Trăng");
+  await dialog.getByLabel("Tên tiếng Anh", { exact: true }).fill("Moon Tarot");
+  await dialog.getByLabel("Tên đường dẫn", { exact: true }).fill("moon-tarot");
   await dialog
     .getByRole("button", { name: "Lưu sản phẩm", exact: true })
     .click();
@@ -494,14 +509,14 @@ test("Policy editor preserves Vietnamese draft while switching to English", asyn
   const calls = await mock(page, "ADMIN");
   await page.goto("/admin/cai-dat");
   await page.getByRole("button", { name: "Thêm trang chính sách" }).click();
-  await page.getByLabel("Slug chính sách").fill("doi-tra");
+  await page.getByLabel("Tên đường dẫn chính sách").fill("doi-tra");
   await page.getByLabel("Tiêu đề", { exact: true }).fill("Đổi trả");
-  await page.getByLabel("Nội dung Markdown").fill("Chủ shop nhập chính sách.");
+  await page.getByLabel("Nội dung (hỗ trợ định dạng Markdown)").fill("Chủ shop nhập chính sách.");
   await page
-    .getByRole("combobox", { name: "Ngôn ngữ", exact: true })
+    .locator("form").getByRole("combobox", { name: "Ngôn ngữ", exact: true })
     .selectOption("en");
   await page.getByLabel("Tiêu đề", { exact: true }).fill("Returns");
-  await page.getByLabel("Nội dung Markdown").fill("Shop policy.");
+  await page.getByLabel("Nội dung (hỗ trợ định dạng Markdown)").fill("Shop policy.");
   await page
     .getByRole("button", { name: "Lưu chính sách", exact: true })
     .click();
@@ -527,13 +542,13 @@ test("Admin saves reservation bounds and nullable promotion cap", async ({
 }) => {
   const calls = await mock(page, "ADMIN");
   await page.goto("/admin/cai-dat");
-  await page.getByLabel("Giữ chỗ tồn kho (5–20 phút)").fill("21");
-  await page.getByRole("button", { name: "Lưu cấu hình", exact: true }).click();
+  await page.getByLabel("Thời gian giữ chỗ (5–20 phút)").fill("21");
+  await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
   expect(
     calls.some((c) => c.method === "PUT" && c.path === "/admin/settings"),
   ).toBe(false);
-  await page.getByLabel("Giữ chỗ tồn kho (5–20 phút)").fill("15");
-  await page.getByRole("button", { name: "Lưu cấu hình", exact: true }).click();
+  await page.getByLabel("Thời gian giữ chỗ (5–20 phút)").fill("15");
+  await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
   await expect
     .poll(
       () =>
@@ -543,7 +558,7 @@ test("Admin saves reservation bounds and nullable promotion cap", async ({
     .toBe(15);
   await page.goto("/admin/khuyen-mai");
   await page
-    .getByRole("button", { name: "Lưu trần tổng", exact: true })
+    .getByRole("button", { name: "Lưu mức trần", exact: true })
     .click();
   await expect
     .poll(
@@ -553,4 +568,40 @@ test("Admin saves reservation bounds and nullable promotion cap", async ({
           .at(-1)?.body.maxOrderDiscountPercent,
     )
     .toBe(null);
+});
+
+
+test('catalog dialog close control follows each selected language', async ({ page }) => {
+  await mock(page, 'ADMIN');
+  await page.goto('/admin/san-pham');
+  for (const [locale, add, close] of [['vi', 'Thêm sản phẩm', 'Đóng'], ['en', 'Add product', 'Close'], ['zh', '添加商品', '关闭'], ['ko', '상품 추가', '닫기']]) {
+    await page.locator('.erp-topbar .ww-locale').selectOption(locale);
+    await page.getByRole('button', { name: add, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: close, exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+  }
+});
+
+test('Staff inventory and support thread remain readable in all viewport and theme combinations', async ({ page }) => {
+  test.setTimeout(180000);
+  await mock(page, 'STAFF');
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/admin/don-hang', '/admin/san-pham', '/admin/ho-tro']) {
+      await page.goto(path);
+      await expect(page.locator('#erp-main h1')).toBeVisible();
+      if (path.endsWith('ho-tro')) await page.getByRole('button', { name: /TK-01/ }).click();
+      for (const locale of ['vi', 'en', 'zh', 'ko']) {
+        await page.locator('.erp-topbar .ww-locale').selectOption(locale);
+        for (const theme of ['dark', 'light']) {
+          if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.erp-topbar button[aria-pressed]').click();
+          await assertPolish(page, locale === 'vi');
+          expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+          if (locale === 'vi') await page.screenshot({ path: `.next/test-results/3d-staff-${path.split('/').at(-1)}-${width}-${theme}.png`, fullPage: true });
+        }
+      }
+    }
+  }
 });

@@ -89,7 +89,7 @@ test('verify/reset links scrub tokens and call only their intended mutations', a
 test('registration validates password before calling the API and forgot-password stays enumeration-safe', async ({ page }) => {
   const calls = await mockApi(page); await page.goto('/dang-ky');
   await page.getByLabel('Họ và tên').fill('Test Member'); await page.getByLabel('Email', { exact: true }).fill('member@example.test'); await page.getByLabel('Mật khẩu', { exact: true }).fill('weak'); await page.getByRole('button', { name: 'Đăng ký', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Mật khẩu chưa đủ mạnh' })).toBeVisible(); expect(calls.some(call => call.path === '/auth/register')).toBe(false);
+  await expect(page.getByRole('alert').filter({ hasText: 'Hãy dùng ít nhất 8 ký tự' })).toBeVisible(); expect(calls.some(call => call.path === '/auth/register')).toBe(false);
   await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123'); await page.getByRole('button', { name: 'Đăng ký', exact: true }).click(); await expect(page.getByRole('status')).toContainText('Đã tạo tài khoản');
   expect(calls.find(call => call.path === '/auth/register')?.body).toEqual({ email: 'member@example.test', password: 'Password123', fullName: 'Test Member', preferredLocale: 'vi' });
   await page.goto('/quen-mat-khau'); await page.getByLabel('Email', { exact: true }).fill('unknown@example.test'); await page.getByRole('button', { name: 'Gửi link đặt lại' }).click(); await expect(page.getByRole('status')).toContainText('Nếu email đã đăng ký');
@@ -138,4 +138,43 @@ test('network and guest-order popups offer recovery, maintenance/forbidden route
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible(); await page.keyboard.press('Escape');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code: 'STORE_PAUSED', status: 503 } }))); await expect(page).toHaveURL(/maintenance/); await expect(page.getByRole('heading', { level: 1 })).toContainText('Shop đang tạm nghỉ');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code: 'AUTH_FORBIDDEN', status: 403 } }))); await expect(page).toHaveURL(/forbidden/);
+});
+
+import { assertPolish } from './polish.assertions';
+test('support and recovery popups retain square controls, neutral borders and glass in both themes', async ({ page }) => {
+  test.setTimeout(180000);
+  await mockApi(page, { completedHours: 47 });
+  await page.goto('/dang-nhap');
+  for (const width of [320, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const theme of ['dark', 'light']) {
+      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
+      expect(await page.evaluate(() => !!document.elementFromPoint(20, innerHeight - 30)?.closest('.ww-chat'))).toBe(false);
+      for (const code of ['ORDER_EXPIRED', 'INSUFFICIENT_STOCK', 'VOUCHER_EXCLUDED_SALE_ITEM', 'GUEST_ORDER_NOT_ALLOWED', 'ADDRESS_LIMIT_REACHED']) {
+        await page.evaluate(code => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code, status: 409 } })), code);
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await assertPolish(page, true);
+        expect(await page.getByRole('dialog').evaluate(el => getComputedStyle(el).backdropFilter)).toBe('blur(10px)');
+        await page.screenshot({ path: `.next/test-results/3d-popup-${code}-${width}-${theme}.png` });
+        await page.keyboard.press('Escape');
+      }
+      await page.getByRole('button', { name: 'Hỗ trợ', exact: true }).click();
+      const chat = page.getByRole('region', { name: 'Hỗ trợ', exact: true });
+      await expect(chat).toBeVisible();
+      await expect(chat.getByLabel('Tin nhắn')).toBeEnabled();
+      await assertPolish(page, true);
+      await page.screenshot({ path: `.next/test-results/3d-chat-${width}-${theme}.png` });
+      await chat.getByRole('button', { name: 'Đóng', exact: true }).click();
+      await page.goto('/tra-cuu-don');
+      await page.getByLabel('Mã đơn hàng', { exact: true }).fill('WW123');
+      await page.getByLabel('SĐT hoặc email đặt hàng', { exact: true }).fill('guest@example.test');
+      await page.getByRole('button', { name: 'Tra cứu đơn', exact: true }).click();
+      await page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await assertPolish(page, true);
+      await page.screenshot({ path: `.next/test-results/3d-popup-ticket-${width}-${theme}.png` });
+      await page.keyboard.press('Escape');
+      await page.goto('/dang-nhap');
+    }
+  }
 });

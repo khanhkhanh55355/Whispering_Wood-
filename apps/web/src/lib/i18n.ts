@@ -11,3 +11,30 @@ export type MessageKey = keyof typeof vi.ui;
 export function translate(locale: Locale, key: MessageKey) { return dictionaries[locale]?.ui[key] || vi.ui[key]; }
 export function getDictionary(locale: string = 'vi') { return dictionaries[resolveLocale(locale)]; }
 export function localizedContent<T>(content: Partial<Record<Locale, T>>, locale: Locale): T | undefined { return content[locale] ?? content.vi; }
+
+// Only known UI labels are rendered for system values; new codes never leak into the page.
+export function valueLabel(locale: Locale, value: string, fallback: MessageKey = 'status') {
+  if (locales.includes(value as Locale)) return localeNames[value as Locale];
+  if (fallback === 'pointChange' && !Object.hasOwn(dictionaries.vi.ui, value) && !/^[A-Z]+(?:_[A-Z]+)+$/.test(value)) return value;
+  return translate(locale, Object.hasOwn(dictionaries.vi.ui, value) ? value as MessageKey : fallback);
+}
+export function errorText(locale: Locale, error: Error | null | undefined) {
+  const code = (error as { code?: string } | null)?.code ?? '';
+  if (error && Object.values(dictionaries[locale].ui).includes(error.message)) return error.message;
+  const status = (error as { status?: number } | null)?.status;
+  let key: MessageKey = 'genericError';
+  if (code === 'NETWORK_ERROR') key = 'networkError';
+  else if (code === 'INSUFFICIENT_STOCK') key = 'stockBody';
+  else if (['CANCELLED_EXPIRED', 'ORDER_EXPIRED'].includes(code)) key = 'expiredBody';
+  else if (/VOUCHER|DISCOUNT/.test(code)) key = 'voucherBody';
+  else if (code === 'GUEST_ORDER_NOT_ALLOWED') key = 'guestBody';
+  else if (code === 'ADDRESS_LIMIT_REACHED') key = 'addressBody';
+  else if (['FILE_LIMIT_EXCEEDED', 'ATTACHMENT_LIMIT_REACHED'].includes(code)) key = 'fileLimit';
+  else if (code === 'INVALID_FILE') key = 'fileType';
+  else if (/UPLOAD|MEDIA|FILE/.test(code)) key = 'fileUploadError';
+  else if (status === 429 || /RATE_LIMIT/.test(code)) key = 'rateLimit';
+  else if (status === 403) key = 'forbiddenBody';
+  else if (status === 401 || /AUTH_INVALID/.test(code)) key = 'authError';
+  else if (code === 'VALIDATION_ERROR') key = 'invalidFields';
+  return translate(locale, key);
+}

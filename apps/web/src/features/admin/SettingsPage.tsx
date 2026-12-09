@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
@@ -11,11 +12,12 @@ import { Input } from "@/components/ui/Input";
 import type { PolicyPage, PolicyInput } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
 export function SettingsPage() {
+  const { t: copy } = useLocale();
   const settings = useAdminResource(adminApi.settings, "settings");
   const form = useAuthForm();
   return (
     <>
-      <ErpHeading title="Cài đặt, Nhân sự & Chính sách" />
+      <ErpHeading title={copy("erp298")} />
       <ErpState {...settings} />
       {settings.data && (
         <form
@@ -38,13 +40,13 @@ export function SettingsPage() {
                 shopBirthdayDay: Number(d.get("day")),
               });
               settings.retry();
-              form.setSuccess("Đã lưu cấu hình.");
+              form.setSuccess(copy("erp299"));
             });
           }}
         >
-          <h2>Cấu hình cửa hàng</h2>
+          <h2>{copy("erp300")}</h2>
           <Input
-            label="Giữ chỗ tồn kho (5–20 phút)"
+            label={copy("erp301")}
             name="minutes"
             type="number"
             min={5}
@@ -60,33 +62,32 @@ export function SettingsPage() {
                 name="maintenance"
                 defaultChecked={settings.data.data.isMaintenanceMode}
               />{" "}
-              Holiday Mode · tạm ngừng nhận đơn
-            </span>
+              {copy("erp302")}</span>
           </label>
           <Input
-            label="Thông báo tạm nghỉ"
+            label={copy("erp303")}
             name="message"
             defaultValue={settings.data.data.maintenanceMessage ?? ""}
           />
           <Input
-            label="Ngày nghỉ (YYYY-MM-DD, phân cách dấu phẩy)"
+            label={copy("erp304")}
             name="holidays"
             defaultValue={settings.data.data.holidayDates?.join(", ") ?? ""}
           />
           <Input
-            label="Messenger URL"
+            label={copy("messengerLink")}
             name="messenger"
             type="url"
             defaultValue={settings.data.data.messengerPageUrl ?? ""}
           />
           <Input
-            label="Hotline B2B"
+            label={copy("cooperationPhone")}
             name="hotline"
             defaultValue={settings.data.data.b2bHotline ?? ""}
           />
           <div className="erp-grid">
             <Input
-              label="Tháng sinh nhật Shop"
+              label={copy("erp305")}
               name="month"
               type="number"
               min={1}
@@ -96,7 +97,7 @@ export function SettingsPage() {
               required
             />
             <Input
-              label="Ngày sinh nhật Shop"
+              label={copy("erp306")}
               name="day"
               type="number"
               min={1}
@@ -109,8 +110,7 @@ export function SettingsPage() {
           <ErpState error={form.error} />
           {form.success && <p role="status">{form.success}</p>}
           <Button type="submit" state={form.busy ? "loading" : "default"}>
-            Lưu cấu hình
-          </Button>
+            {copy("erp307")}</Button>
         </form>
       )}
       <AccountsEditor group="staff" />
@@ -120,6 +120,7 @@ export function SettingsPage() {
   );
 }
 function PoliciesEditor() {
+  const { t: copy } = useLocale();
   const [page, setPage] = useState(1);
   const policies = useAdminResource(
     () => adminApi.list("policies", { page }),
@@ -129,15 +130,12 @@ function PoliciesEditor() {
   return (
     <section className="erp-form">
       <div className="erp-heading">
-        <h2 className="text-2xl">Policy Editor · vi / en / zh / ko</h2>
+        <h2 className="text-2xl">{copy("erp308")}</h2>
         <Button variant="secondary" onClick={() => setSelected("new")}>
-          Thêm trang chính sách
-        </Button>
+          {copy("erp309")}</Button>
       </div>
       <p>
-        OQ-001: chủ shop điền nội dung điều kiện hủy / đổi trả. Không có chính
-        sách tự sinh.
-      </p>
+        {copy("erp310")}</p>
       <ErpState {...policies} />
       <div className="erp-actions">
         {policies.data?.data.map((p) => (
@@ -176,6 +174,7 @@ function PolicyForm({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy, label } = useLocale();
   const p = policy === "new" ? undefined : policy;
   const form = useAuthForm();
   const [translations, setTranslations] = useState<PolicyInput["translations"]>(
@@ -210,49 +209,43 @@ function PolicyForm({
       }}
     >
       <Input
-        label="Slug chính sách"
+        label={copy("erp311")}
         name="slug"
         defaultValue={p?.slug}
         readOnly={!!p}
         required
       />
       <label>
-        Ngôn ngữ
-        <select
+        {copy("erp190")}<select
           className="ww-input"
           value={locale}
           onChange={(e) => setLocale(e.target.value as Locale)}
         >
           {["vi", "en", "zh", "ko"].map((x) => (
-            <option key={x}>{x}</option>
+            <option key={x} value={x}>{label(x)}</option>
           ))}
         </select>
       </label>
       <Input
-        label="Tiêu đề"
+        label={copy("erp312")}
         value={current?.title ?? ""}
         onChange={(e) => update("title", e.target.value)}
       />
       <label>
-        Nội dung Markdown
-        <textarea
+        {copy("erp193")}<textarea
           className="ww-input"
           value={current?.bodyMarkdown ?? ""}
           onChange={(e) => update("bodyMarkdown", e.target.value)}
         />
       </label>
       <p>
-        Lưu gửi đầy đủ các bản dịch đã nhập; để trống cả tiêu đề và nội dung để
-        bỏ bản dịch đó.
-      </p>
+        {copy("erp313")}</p>
       <ErpState error={form.error} />
       <div className="erp-actions">
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          Lưu chính sách
-        </Button>
+          {copy("erp314")}</Button>
         <Button variant="secondary" disabled={form.busy} onClick={close}>
-          Đóng
-        </Button>
+          {copy("erp315")}</Button>
       </div>
     </form>
   );

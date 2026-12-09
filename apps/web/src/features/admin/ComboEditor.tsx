@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import type { Combo } from "@/types/catalog.types";
 export function ComboEditor() {
+  const { t: copy, locale } = useLocale();
   const [page, setPage] = useState(1);
   const list = useAdminResource(
     () => adminApi.list("combos", { page }),
@@ -18,8 +20,8 @@ export function ComboEditor() {
   return (
     <section className="erp-form">
       <div className="erp-heading">
-        <h2 className="text-2xl">Combo</h2>
-        <Button onClick={() => setSelected("new")}>Thêm Combo</Button>
+        <h2 className="text-2xl">{copy("erp111")}</h2>
+        <Button onClick={() => setSelected("new")}>{copy("erp112")}</Button>
       </div>
       <ErpState {...list} />
       {list.data && (
@@ -28,17 +30,17 @@ export function ComboEditor() {
             <table className="erp-table">
               <thead>
                 <tr>
-                  <th>Combo</th>
-                  <th>Giá trọn gói</th>
-                  <th>Thành phần</th>
-                  <th>Thao tác</th>
+                  <th>{copy("erp111")}</th>
+                  <th>{copy("erp113")}</th>
+                  <th>{copy("erp114")}</th>
+                  <th>{copy("erp75")}</th>
                 </tr>
               </thead>
               <tbody>
                 {list.data.data.map((c) => (
                   <tr key={c.id}>
                     <td>{c.titleVi}</td>
-                    <td>{c.comboPrice.toLocaleString("vi-VN")}đ</td>
+                    <td>{c.comboPrice.toLocaleString(locale)}đ</td>
                     <td>
                       {c.items.map((i) => (
                         <p key={i.id}>
@@ -51,15 +53,14 @@ export function ComboEditor() {
                         variant="secondary"
                         onClick={() => setSelected(c)}
                       >
-                        Sửa Combo
-                      </Button>
+                        {copy("erp116")}</Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!list.data.data.length && (
-              <p className="erp-panel">Chưa có Combo.</p>
+              <p className="erp-panel">{copy("erp117")}</p>
             )}
           </div>
           <Pager
@@ -92,6 +93,7 @@ function ComboForm({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy } = useLocale();
   const c = combo === "new" ? undefined : combo;
   const form = useAuthForm();
   const [items, setItems] = useState(
@@ -108,7 +110,7 @@ function ComboForm({
   return (
     <Modal
       open
-      title={c ? "Sửa Combo" : "Combo mới"}
+      title={c ? copy("erp116") : copy("erp118")}
       onClose={() => {
         if (!form.busy) close();
       }}
@@ -140,7 +142,7 @@ function ComboForm({
           (name, i) => (
             <Input
               key={name}
-              label={["Slug", "Tên Việt", "Tên Anh", "Mô tả"][i]}
+              label={[copy("urlName"), copy("erp119"), copy("erp120"), copy("erp121")][i]}
               name={name}
               defaultValue={c?.[name] ?? ""}
               required={i < 2}
@@ -148,7 +150,7 @@ function ComboForm({
           ),
         )}
         <Input
-          label="Giá trọn gói VNĐ"
+          label={copy("erp122")}
           name="price"
           type="number"
           min={1}
@@ -157,7 +159,7 @@ function ComboForm({
           required
         />
         <Input
-          label="Ảnh bìa URL"
+          label={copy("erp123")}
           name="cover"
           type="url"
           defaultValue={c?.coverUrl ?? ""}
@@ -169,15 +171,14 @@ function ComboForm({
               name="published"
               defaultChecked={c?.isPublished}
             />{" "}
-            Mở bán
-          </span>
+            {copy("erp124")}</span>
         </label>
-        <h3>Thành phần Combo</h3>
+        <h3>{copy("erp125")}</h3>
         <ErpState {...products} />
         {items.map((item, index) => (
           <div key={index} className="erp-form">
             <label>
-              Biến thể {index + 1}
+              {copy("erp126")}{" "}{index + 1}
               <select
                 className="ww-input"
                 value={item.variantId}
@@ -190,7 +191,7 @@ function ComboForm({
                   )
                 }
               >
-                <option value="">Chọn biến thể</option>
+                <option value="">{copy("erp127")}</option>
                 {item.variantId &&
                   !products.data?.data.some((p) =>
                     p.variants.some((v) => v.id === item.variantId),
@@ -210,7 +211,7 @@ function ComboForm({
               </select>
             </label>
             <Input
-              label="Số lượng"
+              label={copy("erp128")}
               type="number"
               min={1}
               step={1}
@@ -231,8 +232,7 @@ function ComboForm({
               disabled={items.length <= 1}
               onClick={() => setItems(items.filter((_, i) => i !== index))}
             >
-              Bỏ thành phần
-            </Button>
+              {copy("erp129")}</Button>
           </div>
         ))}
         <Pager
@@ -244,16 +244,13 @@ function ComboForm({
           variant="secondary"
           onClick={() => setItems([...items, { variantId: "", quantity: 1 }])}
         >
-          Thêm thành phần
-        </Button>
+          {copy("erp130")}</Button>
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          Lưu Combo
-        </Button>
+          {copy("erp131")}</Button>
         {c && (
           <>
             <Button variant="secondary" onClick={() => setRemove(true)}>
-              Xóa Combo…
-            </Button>
+              {copy("erp132")}</Button>
             {remove && (
               <Button
                 disabled={form.busy}
@@ -264,8 +261,7 @@ function ComboForm({
                   });
                 }}
               >
-                Xác nhận xóa Combo
-              </Button>
+                {copy("erp133")}</Button>
             )}
           </>
         )}

@@ -13,7 +13,7 @@ type GoogleApi = { accounts: { id: { initialize: (options: { client_id: string; 
 declare global { interface Window { google?: GoogleApi } }
 function GoogleSignIn() {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; const ref = useRef<HTMLDivElement>(null);
-  const { acceptSession } = useAccount(); const { t } = useLocale(); const router = useRouter(); const form = useAuthForm();
+  const { acceptSession } = useAccount(); const { t, errorText } = useLocale(); const router = useRouter(); const form = useAuthForm();
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!ready || !clientId || !ref.current || !window.google) return;
@@ -26,10 +26,10 @@ function GoogleSignIn() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, clientId]);
   if (!clientId) return null;
-  return <div><Script src="https://accounts.google.com/gsi/client" onReady={() => setReady(true)} onError={() => setFailed(true)} /><div ref={ref} />{failed && <p className="ww-error">{t('googleError')}</p>}{form.error && <p role="alert" className="ww-error">{form.error.message}</p>}</div>;
+  return <div><Script src="https://accounts.google.com/gsi/client" onReady={() => setReady(true)} onError={() => setFailed(true)} /><div ref={ref} />{failed && <p className="ww-error">{t('googleError')}</p>}{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}</div>;
 }
 export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
-  const { t, locale } = useLocale(); const { acceptSession } = useAccount(); const router = useRouter(); const form = useAuthForm();
+  const { t, locale, errorText } = useLocale(); const { acceptSession } = useAccount(); const router = useRouter(); const form = useAuthForm();
   const [tokens, setTokens] = useState({ verify: '', reset: '' });
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -42,7 +42,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const title = mode === 'login' ? 'login' : mode === 'register' ? 'register' : tokens.reset ? 'resetTitle' : 'forgotTitle';
   return <main id="main-content" className="ww-auth"><div><h1>{t(title)}</h1><p className="ww-muted">{t('authIntro')}</p></div><section className="ww-auth-panel ww-stack">
     {mode === 'login' && tokens.verify && <div className="ww-stack"><p>{t('verifyPrompt')}</p><Button state={form.busy ? 'loading' : 'default'} onClick={() => { void form.run(async () => { await authApi.verifyEmail({ token: tokens.verify }); setTokens(value => ({ ...value, verify: '' })); form.setSuccess(t('verified')); }); }}>{t('verifyAction')}</Button></div>}
-    {form.error && <div role="alert" className="ww-error"><p>{form.error.message}</p>{form.error.details?.map((detail, i) => <p key={i}>{detail.field}: {detail.issue}</p>)}</div>}
+    {form.error && <div role="alert" className="ww-error"><p>{errorText(form.error)}</p></div>}
     {form.success && <p role="status" className="ww-success">{form.success}</p>}
     <form className="ww-stack" onSubmit={event => {
       event.preventDefault(); const data = new FormData(event.currentTarget);
@@ -72,11 +72,11 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   </section></main>;
 }
 function ChangePasswordForm() {
-  const { user, acceptSession } = useAccount(); const { t } = useLocale(); const form = useAuthForm(); const router = useRouter();
+  const { user, acceptSession } = useAccount(); const { t, errorText } = useLocale(); const form = useAuthForm(); const router = useRouter();
   if (!user?.mustChangePassword) return null;
   return <form className="ww-stack" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); void form.run(async () => {
     const password = String(data.get('newPassword')); if (!validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
     const session = (await authApi.changePassword({ currentPassword: String(data.get('currentPassword')), password })).data;
     acceptSession(session); router.replace(session.user.role === 'MEMBER' ? '/tai-khoan' : '/admin');
-  }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{form.error.message}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
+  }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
 }

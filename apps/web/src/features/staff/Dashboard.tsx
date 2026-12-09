@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import Link from "next/link";
 import { useAccount } from "@/features/account/AppProviders";
 import { useResource } from "./useErp";
@@ -8,6 +9,7 @@ import { KpiCards } from "@/components/admin/KpiCards";
 import { ErpHeading, ErpState } from "@/components/admin/ErpUi";
 import { OrdersPage } from "./OrdersPage";
 export function Dashboard() {
+  const { t: copy } = useLocale();
   const { user } = useAccount();
   const admin = useResource(
     adminApi.dashboard,
@@ -27,12 +29,12 @@ export function Dashboard() {
   );
   return (
     <>
-      <ErpHeading title="Tổng quan vận hành ERP">
+      <ErpHeading title={copy("erp316")}>
         <Link
           className="ww-button"
           href={user?.role === "ADMIN" ? "/admin/san-pham" : "/admin/ho-tro"}
         >
-          {user?.role === "ADMIN" ? "Quản lý sản phẩm ↗" : "Mở hộp thư ↗"}
+          {user?.role === "ADMIN" ? copy("erp317") : copy("erp318")}
         </Link>
       </ErpHeading>
       <ErpState {...state} />

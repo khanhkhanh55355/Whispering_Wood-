@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { formatDate } from '@/lib/format';
 export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: { open: boolean; onClose: () => void; order: OrderDetail; messengerUrl?: string | null }) {
-  const { t, locale } = useLocale(); const [ticket, setTicket] = useState<{ code: string; id: string } | null>(null);
+  const { t, locale, errorText } = useLocale(); const [ticket, setTicket] = useState<{ code: string; id: string } | null>(null);
   const [messages, setMessages] = useState<SupportMessage[]>([]); const [busy, setBusy] = useState(false); const [error, setError] = useState<AppError | null>(null);
   const [expired, setExpired] = useState(false); const [historyLoaded, setHistoryLoaded] = useState(false); const attachments = useAttachments();
   const [now, setNow] = useState(Date.now());
@@ -44,7 +44,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
     <p className="tabular-nums">{order.orderCode}</p>
     {!ticket && !eligible ? <div className="ww-stack"><p>{t('ticketExpired')}</p><div className="ww-actions">{messengerUrl && <a href={messengerUrl} className="ww-button" target="_blank" rel="noreferrer">{t('messenger')}</a>}<Button onClick={() => { onClose(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button></div></div> : <>
       {ticket && <><p role="status">{t('ticketCreated')} <span className="tabular-nums">{ticket.code}</span></p><div role="log" aria-live="polite">{messages.map(message => <article key={message.id} className="ww-message"><p>{message.body}</p>{message.attachments?.map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer">{t('attachment')} {index + 1}</a>)}<time dateTime={message.createdAt}>{formatDate(message.createdAt, locale, true)}</time></article>)}</div></>}
-      {error && <p role="alert" className="ww-error">{error.message}</p>}
+      {error && <p role="alert" className="ww-error">{errorText(error)}</p>}
       <form className="ww-stack" onSubmit={async event => {
         event.preventDefault(); if (busy || attachments.uploading) return; const element = event.currentTarget; const data = new FormData(element); setBusy(true); setError(null);
         try {

@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
@@ -13,6 +14,7 @@ import type {
   AdminUpdateAccountRequest,
 } from "@/types/auth.types";
 export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
+  const { t: copy, label } = useLocale();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<UserProfile | "new" | null>(null);
   const api = adminApi[group];
@@ -21,15 +23,13 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
     <section className="erp-form">
       <div className="erp-heading">
         <h2 className="text-2xl">
-          {group === "staff" ? "Nhân sự nội bộ" : "Member & Loyalty VIP"}
+          {group === "staff" ? copy("erp81") : copy("memberRewards")}
         </h2>
-        <Button onClick={() => setSelected("new")}>Tạo tài khoản</Button>
+        <Button onClick={() => setSelected("new")}>{copy("erp82")}</Button>
       </div>
       {group === "customers" && (
         <p>
-          VIP tự nâng khi lifetimePoints ≥ 10.000; điều chỉnh điểm phải có lý do
-          và không sửa hạng trực tiếp.
-        </p>
+          {copy("erp83")}</p>
       )}
       <ErpState {...list} />
       {list.data && (
@@ -38,11 +38,11 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
             <table className="erp-table">
               <thead>
                 <tr>
-                  <th>Tài khoản</th>
-                  <th>Quyền / Hạng</th>
-                  <th>Trạng thái</th>
-                  <th>Điểm khả dụng / trọn đời</th>
-                  <th>Thao tác</th>
+                  <th>{copy("erp84")}</th>
+                  <th>{copy("erp85")}</th>
+                  <th>{copy("erp74")}</th>
+                  <th>{copy("erp86")}</th>
+                  <th>{copy("erp75")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -54,15 +54,15 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                       {u.email}
                     </td>
                     <td>
-                      {u.role} · {u.tier}
+                      {label(u.role)} · {label(u.tier)}
                     </td>
                     <td>
                       {u.isDeleted
-                        ? "Đã xóa"
+                        ? copy("erp87")
                         : u.isSuspended
-                          ? "Đã khóa"
-                          : "Hoạt động"}
-                      {u.mustChangePassword && " · Cần đổi mật khẩu"}
+                          ? copy("erp88")
+                          : copy("erp89")}
+                      {u.mustChangePassword && copy("erp90")}
                     </td>
                     <td>
                       {u.availablePoints} / {u.lifetimePoints}
@@ -72,15 +72,14 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                         variant="secondary"
                         onClick={() => setSelected(u)}
                       >
-                        Quản lý
-                      </Button>
+                        {copy("erp92")}</Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
             {!list.data.data.length && (
-              <p className="erp-panel">Chưa có tài khoản.</p>
+              <p className="erp-panel">{copy("erp93")}</p>
             )}
           </div>
           <Pager
@@ -115,13 +114,14 @@ function AccountForm({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy } = useLocale();
   const u = account === "new" ? undefined : account;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
   return (
     <Modal
       open
-      title={u ? "Quản lý tài khoản" : "Tài khoản mới"}
+      title={u ? copy("erp94") : copy("erp95")}
       onClose={() => {
         if (!form.busy) close();
       }}
@@ -170,39 +170,38 @@ function AccountForm({
         }}
       >
         <ErpState error={form.error} />
-        <Input label="Họ tên" name="name" defaultValue={u?.fullName} required />
+        <Input label={copy("erp96")} name="name" defaultValue={u?.fullName} required />
         <Input
-          label="Email"
+          label={copy('email')}
           name="email"
           type="email"
           defaultValue={u?.email}
           required
         />
         <Input
-          label="SĐT"
+          label={copy("erp97")}
           name="phone"
           type="tel"
           defaultValue={u?.phone ?? ""}
           pattern="0[35789][0-9]{8}"
         />
         <Input
-          label={u ? "Mật khẩu mới (trống = giữ nguyên)" : "Mật khẩu tạm"}
+          label={u ? copy("erp98") : copy("erp99")}
           name="password"
           type="password"
           autoComplete="new-password"
           required={!u}
-          hint="Tối thiểu 8 ký tự, có hoa, thường, số; tối đa 72 byte."
+          hint={copy("erp100")}
         />
         {group === "staff" && (
           <label>
-            Quyền
-            <select
+            {copy("erp101")}<select
               className="ww-input"
               name="role"
               defaultValue={u?.role ?? "STAFF"}
             >
-              <option>STAFF</option>
-              <option>ADMIN</option>
+              <option value="STAFF">{copy("erp102")}</option>
+              <option value="ADMIN">{copy("erp103")}</option>
             </select>
           </label>
         )}
@@ -215,28 +214,24 @@ function AccountForm({
                   type="checkbox"
                   defaultChecked={u.isSuspended}
                 />{" "}
-                Khóa tài khoản
-              </span>
+                {copy("erp104")}</span>
             </label>
             {group === "customers" && (
               <Input
-                label="Điều chỉnh điểm (+ / −, trống = giữ nguyên)"
+                label={copy("erp105")}
                 name="points"
                 type="number"
                 step={1}
               />
             )}
             <Input
-              label="Lý do bắt buộc · AuditLog"
+              label={copy("erp106")}
               name="reason"
               required
               maxLength={1000}
             />
             <p>
-              Mọi cập nhật thu hồi phiên hiện tại (tokenVersion). Reset mật khẩu
-              nội bộ yêu cầu đổi lại khi đăng nhập. Không được khóa / xóa Admin
-              hoạt động cuối.
-            </p>
+              {copy("erp107")}</p>
             <label>
               <span>
                 <input
@@ -244,13 +239,12 @@ function AccountForm({
                   checked={remove}
                   onChange={(e) => setRemove(e.target.checked)}
                 />{" "}
-                Xác nhận xóa / ẩn danh tài khoản này
-              </span>
+                {copy("erp108")}</span>
             </label>
           </>
         )}
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          {remove ? "Xóa tài khoản" : "Lưu tài khoản"}
+          {remove ? copy("erp109") : copy("erp110")}
         </Button>
       </form>
     </Modal>

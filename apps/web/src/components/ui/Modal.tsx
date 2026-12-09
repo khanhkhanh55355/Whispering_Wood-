@@ -2,7 +2,9 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
-export function Modal({ open, title, onClose, children, closeLabel = 'Đóng' }: { open: boolean; title: string; onClose: () => void; children: ReactNode; closeLabel?: string }) {
+import { useLocale } from '@/features/account/AppProviders';
+export function Modal({ open, title, onClose, children, closeLabel }: { open: boolean; title: string; onClose: () => void; children: ReactNode; closeLabel?: string }) {
+  const { t } = useLocale();
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
   useEffect(() => {
     const dialog = ref.current;
@@ -12,6 +14,6 @@ export function Modal({ open, title, onClose, children, closeLabel = 'Đóng' }:
     return () => { dialog.close(); document.body.style.overflow = overflow; previous?.focus(); };
   }, [open]);
   return <dialog ref={ref} aria-labelledby={titleId} className="ww-modal" onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="ww-modal-heading"><h2 id={titleId}>{title}</h2><Button variant="secondary" onClick={onClose} aria-label={closeLabel}><X size={18} aria-hidden="true" /></Button></div>{children}
+    <div className="ww-modal-heading"><h2 id={titleId}>{title}</h2><Button variant="secondary" onClick={onClose} aria-label={closeLabel ?? t('close')}><X size={18} aria-hidden="true" /></Button></div>{children}
   </dialog>;
 }

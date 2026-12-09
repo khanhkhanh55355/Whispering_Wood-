@@ -1,4 +1,5 @@
 "use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { Button } from "@/components/ui/Button";
 import type { StaffOrder } from "@/types/support.types";
 export function OrderTable({
@@ -8,18 +9,19 @@ export function OrderTable({
   orders: StaffOrder[];
   onSelect: (order: StaffOrder) => void;
 }) {
+  const { t: copy, label, locale } = useLocale();
   return (
     <div className="erp-table-wrap">
       <table className="erp-table">
         <thead>
           <tr>
             {[
-              "Mã đơn",
-              "Khách hàng",
-              "Giao vận & lưu ý",
-              "Tổng QR",
-              "Trạng thái",
-              "Thao tác",
+              copy("erp70"),
+              copy("erp71"),
+              copy("erp72"),
+              copy("erp73"),
+              copy("erp74"),
+              copy("erp75"),
             ].map((label) => (
               <th key={label}>{label}</th>
             ))}
@@ -37,31 +39,30 @@ export function OrderTable({
               <td>
                 {order.shippingMethod === "SPX_STANDARD"
                   ? "SPX"
-                  : "Hỏa tốc TP.HCM"}
+                  : copy("erp76")}
                 {order.isFreeShipApplied && (
-                  <p className="erp-money">Auto Freeship · Ứng ship</p>
+                  <p className="erp-money">{copy("erp77")}</p>
                 )}
                 <p>{order.expectedEtaText}</p>
                 <p>{order.trackingCode}</p>
               </td>
               <td className="erp-money">
-                {order.finalAmount.toLocaleString("vi-VN")}đ
+                {order.finalAmount.toLocaleString(locale)}đ
               </td>
               <td>
-                {order.status}
+                {label(order.status)}
                 <br />
-                <small>{order.paymentStatus}</small>
+                <small>{label(order.paymentStatus)}</small>
               </td>
               <td>
                 <Button variant="secondary" onClick={() => onSelect(order)}>
-                  Chi tiết & thao tác ↗
-                </Button>
+                  {copy("erp79")}</Button>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!orders.length && <p className="erp-panel">Không có đơn phù hợp.</p>}
+      {!orders.length && <p className="erp-panel">{copy("erp80")}</p>}
     </div>
   );
 }

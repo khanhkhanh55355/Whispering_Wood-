@@ -11,7 +11,7 @@ import { Button } from './Button';
 export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace, onOrderOnly }: {
   error?: AppError | null; onClose?: () => void; addresses?: Address[]; onReplace?: (id: string) => void; onOrderOnly?: () => void;
 }) {
-  const [globalError, setError] = useState<AppError | null>(null); const router = useRouter(); const { t } = useLocale();
+  const [globalError, setError] = useState<AppError | null>(null); const router = useRouter(); const { t, errorText } = useLocale();
   useEffect(() => {
     if (supplied !== undefined) return;
     const handler = (event: Event) => {
@@ -32,9 +32,8 @@ export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace
   };
   const copy = error ? mapping[error.code] : undefined;
   return <Modal open={!!error} title={t(copy?.[0] ?? 'validationTitle')} onClose={close} closeLabel={t('close')}>
-    <p role="alert">{copy ? t(copy[1]) : error?.message}</p>
-    {error?.details?.length ? <ul className="ww-error">{error.details.map((detail, i) => <li key={i}>{detail.field}: {detail.issue}</li>)}</ul> : null}
-    {error?.retryAfter && <p className="tabular-nums">Retry-After: {error.retryAfter}s</p>}
+    <p role="alert">{copy ? t(copy[1]) : errorText(error)}</p>
+    {error?.retryAfter && <p className="tabular-nums">{t('rateLimit')} ({error.retryAfter})</p>}
     <div className="ww-actions">
       {error?.code === 'GUEST_ORDER_NOT_ALLOWED' && <><Link className="ww-button" href="/dang-nhap?next=%2Fthanh-toan" onClick={close}>{t('login')}</Link><Link className="ww-button" data-variant="secondary" href="/dang-ky" onClick={close}>{t('register')}</Link></>}
       {error?.status === 401 && <Link className="ww-button" href="/dang-nhap" onClick={close}>{t('login')}</Link>}

@@ -4,8 +4,8 @@ import type { UserProfile, AuthSession } from '@/types/auth.types';
 import type { Locale } from '@/types/common.types';
 import { authApi } from '@/lib/api/auth.api';
 import { AppError } from '@/lib/api/client';
-import { resolveLocale, translate, type MessageKey } from '@/lib/i18n';
-const LocaleContext = createContext({ locale: 'vi' as Locale, setLocale: (_locale: Locale) => {}, t: (key: MessageKey): string => translate('vi', key) });
+import { resolveLocale, translate, valueLabel, errorText, type MessageKey } from '@/lib/i18n';
+const LocaleContext = createContext({ locale: 'vi' as Locale, setLocale: (_locale: Locale) => {}, t: (key: MessageKey): string => translate('vi', key), label: (value: string, fallback?: MessageKey): string => valueLabel('vi', value, fallback), errorText: (error: Error | null | undefined): string => errorText('vi', error) });
 const AuthContext = createContext({ user: null as UserProfile | null, loading: true, acceptSession: (_session: AuthSession) => {}, logout: async () => {}, refresh: async () => {} });
 export const useLocale = () => useContext(LocaleContext);
 export const useAccount = () => useContext(AuthContext);
@@ -33,7 +33,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     window.addEventListener('ww:api-error', invalidate); window.addEventListener('focus', focus);
     return () => { window.removeEventListener('ww:api-error', invalidate); window.removeEventListener('focus', focus); };
   }, [refresh, setLocale]);
-  return <LocaleContext.Provider value={{ locale, setLocale, t: key => translate(locale, key) }}>
+  return <LocaleContext.Provider value={{ locale, setLocale, t: key => translate(locale, key), label: (value, fallback) => valueLabel(locale, value, fallback), errorText: error => errorText(locale, error) }}>
     <AuthContext.Provider value={{ user, loading, refresh, acceptSession: session => { revision.current++; setUser(session.user); setLoading(false); setLocale(session.user.preferredLocale); }, logout: async () => { await authApi.logout(); revision.current++; setUser(null); } }}>{children}</AuthContext.Provider>
   </LocaleContext.Provider>;
 }

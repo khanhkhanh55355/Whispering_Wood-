@@ -45,12 +45,12 @@
   align-items: center;
   padding: 12px 8px;
   min-height: 44px;
-  border-left: 2px solid transparent;
+  border: 1px solid var(--border-subtle);
   font-size: 14px;
 }
 .erp-sidebar nav a[aria-current] {
   background: var(--bg-elevated);
-  border-left-color: var(--accent-gold);
+  box-shadow: inset 3px 0 var(--accent-gold);
   color: var(--accent-gold);
 }
 .erp-sidebar nav a:hover {
@@ -140,7 +140,8 @@
 }
 .erp-kpis dd {
   margin-top: 12px;
-  font-size: 24px;
+  font-size: clamp(16px, 2vw, 24px);
+  white-space: nowrap;
   color: var(--accent-gold);
   overflow-wrap: anywhere;
 }
@@ -207,7 +208,7 @@
   margin: auto;
 }
 .erp-selected {
-  border-color: var(--accent-gold);
+  box-shadow: inset 0 -3px var(--accent-gold);
 }
 .erp-messages {
   display: grid;
@@ -217,14 +218,14 @@
 }
 .erp-messages article {
   padding: 12px;
-  border-left: 2px solid var(--accent-celestial);
+  border: 1px solid var(--border-subtle);
   overflow-wrap: anywhere;
 }
 .erp-messages p {
   white-space: pre-wrap;
 }
 .erp-dry-run {
-  border-color: var(--accent-celestial);
+  border-color: var(--border-subtle);
 }
 .erp-details {
   white-space: pre-wrap;
@@ -279,3 +280,6 @@
     gap: 16px;
   }
 }
+
+.erp-sidebar nav a:hover { border-color: var(--accent-gold); }
+.erp-panel, .erp-table-wrap, .erp-kpis, .erp-messages article { border-radius: 0; }

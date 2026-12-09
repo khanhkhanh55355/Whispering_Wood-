@@ -1,4 +1,5 @@
 ﻿"use client";
+import { useLocale } from "@/features/account/AppProviders";
 import { useEffect, useState } from "react";
 import { useAccount } from "@/features/account/AppProviders";
 import { useErpOrders, useAuthForm } from "./useErp";
@@ -28,6 +29,7 @@ const statuses: OrderStatus[] = [
   "REFUNDED",
 ];
 export function OrdersPage({ compact = false }: { compact?: boolean }) {
+  const { t: copy, label } = useLocale();
   const [status, setStatus] = useState<OrderStatus>();
   const [q, setQ] = useState("");
   const [selected, setSelected] = useState<StaffOrder | null>(null);
@@ -48,10 +50,10 @@ export function OrdersPage({ compact = false }: { compact?: boolean }) {
       : rows;
   return (
     <>
-      {!compact && <ErpHeading title="Đơn hàng & Logistics" />}
+      {!compact && <ErpHeading title={copy("erp331")} />}
       <div className="erp-actions">
         <label>
-          Trạng thái{" "}
+          {copy("erp74")}{" "}{" "}
           <select
             className="ww-input"
             value={status ?? ""}
@@ -60,16 +62,16 @@ export function OrdersPage({ compact = false }: { compact?: boolean }) {
               resource.setPage(1);
             }}
           >
-            <option value="">Tất cả</option>
+            <option value="">{copy("erp332")}</option>
             {statuses.map((s) => (
-              <option key={s}>{s}</option>
+              <option key={s} value={s}>{label(s)}</option>
             ))}
           </select>
         </label>
         <label>
           {user?.role === "ADMIN"
-            ? "Tìm trong trang hiện tại"
-            : "Tìm mã đơn, tên, SĐT"}
+            ? copy("erp333")
+            : copy("erp29")}
           <input
             className="ww-input"
             value={q}
@@ -80,8 +82,7 @@ export function OrdersPage({ compact = false }: { compact?: boolean }) {
           />
         </label>
         <Button variant="secondary" onClick={resource.retry}>
-          Làm mới
-        </Button>
+          {copy("erp334")}</Button>
       </div>
       <ErpState {...resource} />
       {resource.data && (
@@ -120,6 +121,7 @@ function OrderActions({
   close: () => void;
   saved: () => void;
 }) {
+  const { t: copy, label, locale } = useLocale();
   const form = useAuthForm();
   const [tracking, setTracking] = useState("");
   const [action, setAction] = useState("");
@@ -161,7 +163,7 @@ function OrderActions({
     >
       <div className="erp-form">
         <p>
-          {order.status} · {order.customerName} · {order.customerPhone}
+          {label(order.status)} · {order.customerName} · {order.customerPhone}
         </p>
         <p>
           {[order.street, order.ward, order.district, order.province].join(
@@ -172,13 +174,12 @@ function OrderActions({
           {order.items.map((item) => (
             <li key={item.id}>
               {item.productTitle} / {item.variantName} × {item.quantity} ·{" "}
-              {item.unitPrice.toLocaleString("vi-VN")}đ
+              {item.unitPrice.toLocaleString(locale)}đ
             </li>
           ))}
         </ul>
         <p>
-          Tổng tiền hàng: {order.finalAmount.toLocaleString("vi-VN")}đ · Điểm đã
-          dùng: {order.pointsUsed}
+          {copy("erp335")}{" "}{order.finalAmount.toLocaleString(locale)}{copy("erp336")}{" "}{order.pointsUsed}
         </p>
         <ErpState error={form.error} />
         <div className="erp-actions">
@@ -189,16 +190,14 @@ function OrderActions({
                   disabled={form.busy}
                   onClick={() => execute(() => staffApi.confirm(order.id))}
                 >
-                  Xác nhận đơn
-                </Button>
+                  {copy("erp337")}</Button>
               )}
               {["CONFIRMED", "WAITING_RESTOCK"].includes(order.status) && (
                 <Button
                   disabled={form.busy}
                   onClick={() => execute(() => staffApi.pack(order.id))}
                 >
-                  Bắt đầu đóng gói
-                </Button>
+                  {copy("erp338")}</Button>
               )}
               {order.status === "PACKING" &&
                 order.shippingMethod === "EXPRESS_HCM" && (
@@ -206,16 +205,14 @@ function OrderActions({
                     disabled={form.busy}
                     onClick={() => execute(() => staffApi.dispatch(order.id))}
                   >
-                    Bàn giao hỏa tốc
-                  </Button>
+                    {copy("erp339")}</Button>
                 )}
               {order.status === "SHIPPING" && (
                 <Button
                   disabled={form.busy}
                   onClick={() => execute(() => staffApi.complete(order.id))}
                 >
-                  Xác nhận giao thành công
-                </Button>
+                  {copy("erp340")}</Button>
               )}
               {editable && (
                 <Button
@@ -223,16 +220,14 @@ function OrderActions({
                   disabled={form.busy}
                   onClick={() => setAction("shipping")}
                 >
-                  Sửa hộ &lt; SHIPPING
-                </Button>
+                  {copy("erp341")}</Button>
               )}
               {order.hasOrderItem &&
                 ["PAID", "CONFIRMED", "WAITING_RESTOCK", "PACKING"].includes(
                   order.status,
                 ) && (
                   <Button variant="secondary" onClick={() => setAction("eta")}>
-                    Báo trễ ETA
-                  </Button>
+                    {copy("erp342")}</Button>
                 )}
             </>
           )}
@@ -246,13 +241,11 @@ function OrderActions({
                 "WAITING_RESTOCK",
               ].includes(order.status) && (
                 <Button variant="secondary" onClick={() => setAction("cancel")}>
-                  Duyệt hủy đơn
-                </Button>
+                  {copy("erp343")}</Button>
               )}
               {["PAID", "PARTIALLY_REFUNDED"].includes(order.paymentStatus) && (
                 <Button variant="secondary" onClick={() => setAction("refund")}>
-                  Ghi nhận hoàn tiền
-                </Button>
+                  {copy("erp344")}</Button>
               )}
             </>
           )}
@@ -270,7 +263,7 @@ function OrderActions({
               }}
             >
               <Input
-                label="Mã vận đơn SPX"
+                label={copy("erp345")}
                 value={tracking}
                 onChange={(e) => setTracking(e.target.value)}
                 required
@@ -282,12 +275,10 @@ function OrderActions({
                   target="_blank"
                   rel="noreferrer"
                 >
-                  Xem trước link tracking ↗
-                </a>
+                  {copy("erp346")}</a>
               )}
               <Button type="submit" state={form.busy ? "loading" : "default"}>
-                Lưu SPX & gửi email
-              </Button>
+                {copy("erp347")}</Button>
             </form>
           )}
         {action && (
@@ -346,12 +337,12 @@ function OrderActions({
                     key={name}
                     label={
                       [
-                        "Tên người nhận",
-                        "SĐT",
-                        "Tỉnh / Thành",
-                        "Quận / Huyện",
-                        "Phường / Xã",
-                        "Địa chỉ",
+                        copy("erp348"),
+                        copy("erp97"),
+                        copy("erp349"),
+                        copy("erp350"),
+                        copy("erp351"),
+                        copy("erp352"),
                       ][i]
                     }
                     name={name}
@@ -364,29 +355,25 @@ function OrderActions({
             {action === "eta" && (
               <>
                 <Input
-                  label="Ngày dự kiến mới"
+                  label={copy("erp353")}
                   name="date"
                   type="date"
                   required
                 />
-                <Input label="ETA công khai" name="eta" required />
+                <Input label={copy("erp354")} name="eta" required />
               </>
             )}
             {action === "refund" && (
               <>
                 <p>
-                  Ghi nhận khoản bạn đã chuyển qua ngân hàng, không tự chuyển
-                  tiền. Nhập số tiền hoàn một phần hoặc toàn bộ phần thực nhận
-                  còn lại.
-                </p>
+                  {copy("erp355")}</p>
                 <ErpState {...finance} />
                 {finance.data && (
                   <>
                     <p>
-                      Thực nhận:{" "}
-                      {finance.data.data.actualPaid.toLocaleString("vi-VN")}đ ·
-                      Đã hoàn:{" "}
-                      {finance.data.data.totalRefunded.toLocaleString("vi-VN")}đ
+                      {copy("erp356")}{" "}{" "}
+                      {finance.data.data.actualPaid.toLocaleString(locale)}{copy("erp357")}{" "}{" "}
+                      {finance.data.data.totalRefunded.toLocaleString(locale)}đ
                     </p>
                     <Button
                       variant="secondary"
@@ -396,12 +383,11 @@ function OrderActions({
                         )
                       }
                     >
-                      Hoàn toàn bộ phần còn lại
-                    </Button>
+                      {copy("erp358")}</Button>
                   </>
                 )}
                 <Input
-                  label="Số tiền đã hoàn (VNĐ)"
+                  label={copy("erp359")}
                   name="amount"
                   type="number"
                   min={1}
@@ -413,25 +399,19 @@ function OrderActions({
                 />
                 {pointsPreview !== null && (
                   <p role="status">
-                    Dự kiến trả thêm {pointsPreview} điểm đã dùng. Backend xác
-                    nhận lại khi ghi nhận.
-                  </p>
+                    {copy("erp360")}{" "}{pointsPreview} {copy("erp361")}</p>
                 )}
                 <Input
-                  label="Mã tham chiếu ngân hàng"
+                  label={copy("erp362")}
                   name="reference"
                   required
                 />
                 <p className="ww-muted">
-                  Điểm đã dùng được trả theo tỷ lệ tiền hàng hoàn tích lũy; hoàn
-                  toàn bộ trả hết phần còn lại. Tiền chuyển thừa không tạo quyền
-                  hoàn điểm; điểm được tặng bị thu hồi tương ứng. Backend kiểm
-                  tra số tiền và tính điểm thực tế.
-                </p>
+                  {copy("erp363")}</p>
               </>
             )}
             <Input
-              label="Lý do · ghi AuditLog"
+              label={copy("erp364")}
               name="reason"
               required
               maxLength={1000}
@@ -443,21 +423,18 @@ function OrderActions({
                 action === "refund" && (!finance.data || pointsPreview === null)
               }
             >
-              Xác nhận lưu
-            </Button>
+              {copy("erp365")}</Button>
             <Button
               variant="secondary"
               disabled={form.busy}
               onClick={() => setAction("")}
             >
-              Bỏ qua
-            </Button>
+              {copy("erp366")}</Button>
           </form>
         )}
         {admin && (
           <p className="ww-muted">
-            Xác nhận đơn, sửa hộ và SPX thuộc tài khoản STAFF riêng.
-          </p>
+            {copy("erp367")}</p>
         )}
       </div>
     </Modal>
