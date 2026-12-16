@@ -1,7 +1,8 @@
+import type { MediaSigner } from './ports';
 import { createHash, randomUUID } from 'node:crypto';
 import { env } from '../config/env';
 import { AppError } from '../lib/errors';
-export function signMediaUpload(folder: string, mimeType: string, declaredSizeBytes: number) {
+function signMediaUploadImpl(folder: string, mimeType: string, declaredSizeBytes: number) {
   if (!env.CLOUDINARY_CLOUD_NAME || !env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET)
     throw new AppError(503, 'MEDIA_NOT_CONFIGURED', 'Dịch vụ ảnh chưa được cấu hình.');
   const resourceType = mimeType.startsWith('video/') ? 'video' : 'image';
@@ -31,3 +32,9 @@ export function signMediaUpload(folder: string, mimeType: string, declaredSizeBy
     declaredSizeBytes,
   };
 }
+
+export const cloudinaryMediaSigner = {
+  signUpload: signMediaUploadImpl,
+} satisfies MediaSigner;
+export const signMediaUpload: typeof signMediaUploadImpl = (...args) =>
+  cloudinaryMediaSigner.signUpload(...args);
