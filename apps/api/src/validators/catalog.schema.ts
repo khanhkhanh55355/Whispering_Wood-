@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { localeSchema } from './auth.schema';
+import { emailSchema, localeSchema } from './auth.schema';
 
 export const catalogPagination = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -7,11 +7,15 @@ export const catalogPagination = z.object({
 });
 export const localeQuery = z.object({ locale: localeSchema.default('vi') });
 export const slugParams = z.object({ slug: z.string().min(1).max(200) });
+export const variantIdParams = z.object({ variantId: z.string().uuid() });
+export const backInStockSchema = z.object({ email: emailSchema, locale: localeSchema.default('vi') }).strict();
 const tagsQuery = z.union([z.string(), z.array(z.string())]).transform(v => (Array.isArray(v) ? v : v.split(',')).filter(Boolean));
 export const catalogQuery = catalogPagination.extend({
   locale: localeSchema.default('vi'), q: z.string().trim().max(200).optional(),
   category: z.string().max(100).optional(), originCountry: z.enum(['CN', 'VN', 'US', 'EU', 'JP', 'KR', 'OTHER']).optional(),
-  isOwnBrand: z.enum(['true', 'false']).transform(v => v === 'true').optional(),
+  isOwnBrand: z.union([z.boolean(), z.enum(['true', 'false']).transform(v => v === 'true')]).optional(),
+  onSale: z.union([z.boolean(), z.enum(['true', 'false']).transform(v => v === 'true')]).optional(),
+  hasEdgeFinish: z.union([z.boolean(), z.enum(['true', 'false']).transform(v => v === 'true')]).optional(),
   system: z.enum(['RWS', 'THOTH', 'MARSEILLE', 'OTHER']).optional(),
   level: z.enum(['BEGINNER', 'INTERMEDIATE', 'COLLECTOR']).optional(),
   tags: tagsQuery.optional(), publisher: z.string().max(200).optional(), author: z.string().max(200).optional(), illustrator: z.string().max(200).optional(),

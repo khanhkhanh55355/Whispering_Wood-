@@ -3,6 +3,9 @@ import type { z } from 'zod';
 import type { catalogQuery, reviewSchema } from '../validators/catalog.schema';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
+import { env } from '../config/env';
+import { logger } from '../lib/logger';
+import { sendEmail } from '../integrations/resend.adapter';
 
 export const productInclude = {
   category: true, translations: true, variants: { orderBy: { sortOrder: 'asc' as const } },
@@ -55,7 +58,14 @@ export async function listProducts(query: z.infer<typeof catalogQuery>) {
   for (const key of ['publisher', 'author', 'illustrator'] as const) if (query[key]) where[key] = { contains: query[key], mode: 'insensitive' };
   if (query.tags?.length) where.AND = query.tags.map(tag => ({ tags: { some: { tag: { slug: tag } } } }));
   const products = await prisma.product.findMany({ where, include: productInclude, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }] });
-  const filtered = products.filter(p => p.variants.some(v => v.isActive && (!query.stockMode || stockMode(v) === query.stockMode) && variantPrice(v).effectivePrice >= (query.minPrice ?? 0) && variantPrice(v).effectivePrice <= (query.maxPrice ?? 2147483647)));
+  const filtered = products.filter(p => p.variants.some(v => {
+    if (!v.isActive) return false;
+    if (query.stockMode && stockMode(v) !== query.stockMode) return false;
+    const priceInfo = variantPrice(v);
+    if (query.onSale !== undefined && priceInfo.isOnSale !== query.onSale) return false;
+    if (query.hasEdgeFinish !== undefined && Boolean(v.edgeFinish?.trim()) !== query.hasEdgeFinish) return false;
+    return priceInfo.effectivePrice >= (query.minPrice ?? 0) && priceInfo.effectivePrice <= (query.maxPrice ?? 2147483647);
+  }));
   const minPrice = (p: ProductWithRelations) => Math.min(...p.variants.filter(v => v.isActive).map(v => variantPrice(v).effectivePrice));
   if (query.sort === 'bestselling') filtered.sort((a, b) => b.soldCount - a.soldCount);
   if (query.sort === 'price_asc') filtered.sort((a, b) => minPrice(a) - minPrice(b));
@@ -65,8 +75,75 @@ export async function listProducts(query: z.infer<typeof catalogQuery>) {
 export async function getProduct(slug: string, locale: Locale) {
   const product = await prisma.product.findFirst({ where: { slug, isPublished: true }, include: productInclude });
   if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
-  const reviews = await prisma.review.findMany({ where: { productId: product.id, isVisible: true }, orderBy: { createdAt: 'desc' }, select: { id: true, authorName: true, rating: true, comment: true, mediaUrls: true, isVerified: true, createdAt: true } });
-  return { ...productView(product, locale), reviews };
+  const [reviews, relatedCandidates, relatedComboRows] = await Promise.all([
+    prisma.review.findMany({ where: { productId: product.id, isVisible: true }, orderBy: { createdAt: 'desc' }, select: { id: true, authorName: true, rating: true, comment: true, mediaUrls: true, isVerified: true, createdAt: true } }),
+    prisma.product.findMany({
+      where: { isPublished: true, id: { not: product.id }, OR: [{ tarotSystem: product.tarotSystem }, { categoryId: product.categoryId }] },
+      include: productInclude,
+      orderBy: [{ soldCount: 'desc' }, { createdAt: 'desc' }],
+      take: 8,
+    }),
+    prisma.combo.findMany({
+      where: { isPublished: true, items: { some: { variant: { productId: product.id } } } },
+      include: comboInclude,
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      take: 4,
+    }),
+  ]);
+  const rankedRelated = [...relatedCandidates].sort((a, b) => {
+    const score = (p: ProductWithRelations) => (p.tarotSystem === product.tarotSystem ? 2 : 0) + (p.categoryId === product.categoryId ? 1 : 0);
+    return score(b) - score(a) || b.soldCount - a.soldCount;
+  }).slice(0, 4);
+  return {
+    ...productView(product, locale),
+    reviews,
+    relatedProducts: rankedRelated.map(p => productView(p, locale)),
+    relatedCombos: relatedComboRows.map(comboView),
+  };
+}
+export async function subscribeBackInStock(variantId: string, email: string, locale: Locale, user?: User) {
+  const variant = await prisma.productVariant.findUnique({ where: { id: variantId }, include: { product: { select: { isPublished: true } } } });
+  if (!variant || !variant.isActive || !variant.product.isPublished) throw new AppError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy phiên bản sản phẩm.');
+  if (stockMode(variant) !== 'OUT_OF_STOCK') throw new AppError(400, 'VARIANT_AVAILABLE', 'Phiên bản này hiện đã có thể đặt mua.');
+  const normalizedEmail = email.trim().toLowerCase();
+  const sub = await prisma.backInStockSubscription.upsert({
+    where: { variantId_email: { variantId, email: normalizedEmail } },
+    create: { variantId, email: normalizedEmail, locale, userId: user?.id ?? null, notifiedAt: null },
+    update: { locale, notifiedAt: null, ...(user?.id ? { userId: user.id } : {}) },
+  });
+  return { id: sub.id, variantId: sub.variantId, email: sub.email, subscribed: true };
+}
+export async function notifyBackInStock(variantIds: string[]) {
+  const uniqueIds = [...new Set(variantIds)];
+  if (!uniqueIds.length) return 0;
+  const variants = await prisma.productVariant.findMany({
+    where: { id: { in: uniqueIds }, isActive: true, stockQuantity: { gt: 0 }, product: { isPublished: true } },
+    include: { product: { select: { slug: true, titleVi: true, titleEn: true } } },
+  });
+  if (!variants.length) return 0;
+  const origin = env.CORS_ORIGIN.split(',')[0]!.trim();
+  let notified = 0;
+  for (const variant of variants) {
+    const subs = await prisma.backInStockSubscription.findMany({ where: { variantId: variant.id, notifiedAt: null } });
+    if (!subs.length) continue;
+    const now = new Date();
+    const link = `${origin}/san-pham/${variant.product.slug}?variant=${encodeURIComponent(variant.slug)}`;
+    for (const sub of subs) {
+      const claimed = await prisma.backInStockSubscription.updateMany({ where: { id: sub.id, notifiedAt: null }, data: { notifiedAt: now } });
+      if (!claimed.count) continue;
+      notified += 1;
+      try {
+        await sendEmail('BACK_IN_STOCK', sub.email, {
+          productTitle: sub.locale === 'en' ? (variant.product.titleEn || variant.product.titleVi) : variant.product.titleVi,
+          variantName: sub.locale === 'en' ? (variant.nameEn || variant.nameVi) : variant.nameVi,
+          link,
+        });
+      } catch {
+        logger.error('back_in_stock_email_failed');
+      }
+    }
+  }
+  return notified;
 }
 export async function listCombos(page: number, limit: number) {
   const [combos, total] = await prisma.$transaction([prisma.combo.findMany({ where: { isPublished: true }, include: comboInclude, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (page - 1) * limit, take: limit }), prisma.combo.count({ where: { isPublished: true } })]);
@@ -78,7 +155,11 @@ export async function getCombo(slug: string) {
   return comboView(combo);
 }
 export async function storeConfig() {
-  const [settings, categories, banners] = await Promise.all([prisma.storeSetting.findUnique({ where: { id: 'default' } }), prisma.category.findMany({ orderBy: { sortOrder: 'asc' }, include: { _count: { select: { products: { where: { isPublished: true } } } } } }), prisma.banner.findMany({ where: { isActive: true }, orderBy: { sortOrder: 'asc' } })]);
+  const [settings, categories, banners] = await Promise.all([
+    prisma.storeSetting.findUnique({ where: { id: 'default' } }),
+    prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { _count: { select: { products: { where: { isPublished: true } } } } } }),
+    prisma.banner.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+  ]);
   return { isMaintenanceMode: settings?.isMaintenanceMode ?? false, maintenanceMessage: settings?.maintenanceMessage ?? null, messengerPageUrl: settings?.messengerPageUrl ?? null, b2bHotline: settings?.b2bHotline ?? null, banners, categories: categories.map(({ _count, ...category }) => ({ ...category, productCount: _count.products })) };
 }
 export async function getPolicy(slug: string, locale: Locale) {

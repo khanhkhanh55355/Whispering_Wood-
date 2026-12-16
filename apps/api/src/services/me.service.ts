@@ -1,9 +1,10 @@
-﻿import type { User } from '@prisma/client';
+﻿import type { Locale, User } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import type { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { verifyPassword } from '../lib/crypto';
 import { publicUser } from './auth.service';
+import { productInclude, productView } from './catalog.service';
 import type { z } from 'zod';
 import type { addressSchema, addressPatchSchema, profileSchema, paginationSchema } from '../validators/auth.schema';
 export async function updateProfile(userId: string, data: z.infer<typeof profileSchema>) { return publicUser(await prisma.user.update({ where: { id: userId }, data })); }
@@ -56,4 +57,25 @@ export async function myPoints(userId: string, query: z.infer<typeof paginationS
  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
  const transactions = await prisma.pointTransaction.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit });
  return { availablePoints: user.availablePoints, lifetimePoints: user.lifetimePoints, tier: user.tier, transactions };
+}
+export async function listWishlist(userId: string, locale: Locale = 'vi') {
+ const rows = await prisma.wishlistItem.findMany({
+  where: { userId, product: { isPublished: true } },
+  include: { product: { include: productInclude } },
+  orderBy: { createdAt: 'desc' },
+ });
+ return rows.map(row => ({ ...productView(row.product, locale), addedAt: row.createdAt }));
+}
+export async function addWishlist(userId: string, productId: string) {
+ const product = await prisma.product.findFirst({ where: { id: productId, isPublished: true }, select: { id: true } });
+ if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+ const item = await prisma.wishlistItem.upsert({
+  where: { userId_productId: { userId, productId } },
+  create: { userId, productId },
+  update: {},
+ });
+ return { id: item.id, productId: item.productId, createdAt: item.createdAt };
+}
+export async function removeWishlist(userId: string, productId: string) {
+ await prisma.wishlistItem.deleteMany({ where: { userId, productId } });
 }

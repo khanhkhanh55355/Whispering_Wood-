@@ -6,11 +6,11 @@ import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { Button } from "@/components/ui/Button";
 import { ErpState, Pager, saveFile } from "@/components/admin/ErpUi";
-function csvCell(value: unknown) {
+export function csvCell(value: unknown) {
   const text = String(value ?? "");
   return (
     '"' +
-    (/^[=+\-@\t\r]/.test(text) ? "'" : "") +
+    (/^(?:\s*[=+\-@]|[\t\r\n])/.test(text) ? "'" : "") +
     text.replaceAll('"', '""') +
     '"'
   );
@@ -37,6 +37,8 @@ export function FinancialJournal() {
         <div className="erp-actions">
           <Button
             variant="secondary"
+            className={kind === "payments" ? "erp-selected" : undefined}
+            aria-pressed={kind === "payments"}
             onClick={() => {
               setKind("payments");
               setPage(1);
@@ -45,6 +47,8 @@ export function FinancialJournal() {
             {copy("erp135")}</Button>
           <Button
             variant="secondary"
+            className={kind === "refunds" ? "erp-selected" : undefined}
+            aria-pressed={kind === "refunds"}
             onClick={() => {
               setKind("refunds");
               setPage(1);

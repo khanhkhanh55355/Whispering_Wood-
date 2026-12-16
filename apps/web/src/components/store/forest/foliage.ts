@@ -678,30 +678,60 @@ export function drawBeams(
   const originX = width * 0.8;
   const originY = height * 0.165;
 
-  const shafts =
-    pass === 1
+  const diagLen = Math.hypot(width * 0.82, height);
+  const shafts = isDarkTheme
+    ? pass === 1
       ? [
-          { angle: 2.38, spread: 0.11, len: height * 1.15, alpha: isDarkTheme ? 0.11 : 0.16, phase: 0.2 },
-          { angle: 2.15, spread: 0.14, len: height * 1.2, alpha: isDarkTheme ? 0.12 : 0.17, phase: 1.5 },
-          { angle: 1.92, spread: 0.1, len: height * 1.12, alpha: isDarkTheme ? 0.1 : 0.15, phase: 2.9 }
+          { angle: 2.38, spread: 0.11, len: height * 1.15, alpha: 0.11, phase: 0.2 },
+          { angle: 2.15, spread: 0.14, len: height * 1.2, alpha: 0.12, phase: 1.5 },
+          { angle: 1.92, spread: 0.1, len: height * 1.12, alpha: 0.1, phase: 2.9 }
         ]
       : [
-          { angle: 2.25, spread: 0.055, len: height * 1.08, alpha: isDarkTheme ? 0.13 : 0.18, phase: 0.9 },
-          { angle: 1.94, spread: 0.058, len: height * 1.1, alpha: isDarkTheme ? 0.135 : 0.185, phase: 2.4 }
+          { angle: 2.25, spread: 0.055, len: height * 1.08, alpha: 0.13, phase: 0.9 },
+          { angle: 1.94, spread: 0.058, len: height * 1.1, alpha: 0.135, phase: 2.4 }
+        ]
+    : pass === 1
+      ? [
+          { angle: 2.48, spread: 0.09, len: diagLen * 0.96, alpha: 0.34, phase: 0.2 },
+          { angle: 2.28, spread: 0.102, len: height * 1.28, alpha: 0.4, phase: 1.2 },
+          { angle: 2.08, spread: 0.102, len: height * 1.24, alpha: 0.38, phase: 2.2 },
+          { angle: 1.88, spread: 0.09, len: height * 1.18, alpha: 0.32, phase: 3.2 }
+        ]
+      : [
+          { angle: 2.38, spread: 0.05, len: diagLen * 0.9, alpha: 0.44, phase: 0.7 },
+          { angle: 2.18, spread: 0.054, len: height * 1.24, alpha: 0.5, phase: 1.7 },
+          { angle: 1.98, spread: 0.05, len: height * 1.18, alpha: 0.42, phase: 2.7 }
         ];
 
+  ctx.save();
+  if (!isDarkTheme && pass === 2) {
+    ctx.globalCompositeOperation = "screen";
+  }
+
   for (const sh of shafts) {
-    const shimmer = 0.78 + 0.22 * Math.sin(time * 0.65 + sh.phase);
-    const sway = Math.sin(time * 0.45 + sh.phase) * 0.014;
+    const shimmer = 0.8 + 0.2 * Math.sin(time * 0.65 + sh.phase);
+    const sway = Math.sin(time * 0.45 + sh.phase) * 0.012;
     const rot = sh.angle + sway - Math.PI * 0.5;
     const drawW = sh.len * sh.spread * 2.5;
     const cos = Math.cos(rot);
     const sin = Math.sin(rot);
     ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, originX * dpr, originY * dpr);
     ctx.globalAlpha = sh.alpha * shimmer;
-    ctx.drawImage(assets.beamSprite, -drawW * 0.5, 24, drawW, sh.len);
+    ctx.drawImage(assets.beamSprite, -drawW * 0.5, isDarkTheme ? 24 : 0, drawW, sh.len);
   }
+
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  if (!isDarkTheme && pass === 2 && assets.glowSprites.sunHalo) {
+    const poolX = width * 0.45;
+    const poolY = height - 24;
+    const poolW = Math.min(width * 0.66, 800);
+    const poolH = 154;
+    ctx.globalAlpha = 0.32 + 0.04 * Math.sin(time * 0.5);
+    ctx.drawImage(assets.glowSprites.sunHalo, poolX - poolW * 0.5, poolY - poolH * 0.5, poolW, poolH);
+  }
+
+  ctx.restore();
   ctx.globalAlpha = 1;
 }
 
@@ -714,21 +744,20 @@ export function drawSkyAndGround(
 ): void {
   const { width, height, stars, isDarkTheme } = state;
 
-  const starToneMult = isDarkTheme ? 1 : 0.28;
-  ctx.fillStyle = palette.celestial;
-  for (const s of stars) {
-    const twinkle = 0.65 + 0.35 * Math.sin(time * 1.4 + s.phase);
-    ctx.globalAlpha = s.alpha * twinkle * starToneMult;
-    const d = s.r * 1.8;
-    ctx.fillRect(s.x - s.r, s.y - s.r, d, d);
-  }
-  ctx.globalAlpha = 1;
-
   const cx = width * 0.8;
   const cy = height * 0.165;
   const r = Math.min(width, height) * 0.066;
 
   if (isDarkTheme) {
+    ctx.fillStyle = palette.celestial;
+    for (const s of stars) {
+      const twinkle = 0.65 + 0.35 * Math.sin(time * 1.4 + s.phase);
+      ctx.globalAlpha = s.alpha * twinkle;
+      const d = s.r * 1.8;
+      ctx.fillRect(s.x - s.r, s.y - s.r, d, d);
+    }
+    ctx.globalAlpha = 1;
+
     if (assets.glowSprites.moonHalo) {
       const hr = r * 4.8;
       ctx.drawImage(assets.glowSprites.moonHalo, cx - hr, cy - hr, hr * 2, hr * 2);
@@ -743,15 +772,58 @@ export function drawSkyAndGround(
       ctx.drawImage(assets.moonSprite, cx - drawSz * 0.5, cy - drawSz * 0.5, drawSz, drawSz);
     }
   } else {
-    const sunCore = mixHex(palette.bgSurface, palette.gold, 0.22);
+    // Toned-down directional woodland shade sky so sunlight becomes a clear focal highlight
+    const skyGrad = ctx.createLinearGradient(0, 0, width * 0.92, height * 0.88);
+    skyGrad.addColorStop(0, palette.skyShade);
+    skyGrad.addColorStop(0.52, palette.skyMid);
+    skyGrad.addColorStop(1, palette.skyHorizon);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    // Soft canopy shadow vignette on the left/upper-left opposite the sun
+    const shadeGrad = ctx.createRadialGradient(width * 0.08, height * 0.18, width * 0.04, width * 0.12, height * 0.24, Math.max(width, height) * 0.72);
+    shadeGrad.addColorStop(0, rgba(palette.leafEmerald, 0.24));
+    shadeGrad.addColorStop(0.48, rgba(palette.skyShade, 0.14));
+    shadeGrad.addColorStop(1, rgba(palette.skyShade, 0));
+    ctx.fillStyle = shadeGrad;
+    ctx.fillRect(0, 0, width, height);
+
+    const pulse = 0.92 + 0.08 * Math.sin(time * 0.85);
+    // Warm golden ambient halo (keeps golden saturation) + luminous inner corona
     if (assets.glowSprites.sunHalo) {
-      const hr = r * 5.0;
+      const hr = r * 7.2;
+      ctx.globalAlpha = 0.54 * pulse;
       ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
     }
-    ctx.fillStyle = sunCore;
-    ctx.globalAlpha = 0.85;
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    if (assets.glowSprites.sunHalo) {
+      const hr = r * 5.2;
+      ctx.globalAlpha = 0.62 * pulse;
+      ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
+    }
+    if (assets.glowSprites.sunCorona) {
+      const cr = r * 2.5;
+      ctx.globalAlpha = 0.86 * pulse;
+      ctx.drawImage(assets.glowSprites.sunCorona, cx - cr, cy - cr, cr * 2, cr * 2);
+    }
+    ctx.restore();
+
+    ctx.strokeStyle = rgba(palette.sunBeam, 0.44);
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.78, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r * 1.65, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const discR = r * 0.92;
+    const sunGrad = ctx.createRadialGradient(cx - discR * 0.14, cy - discR * 0.14, discR * 0.08, cx, cy, discR);
+    sunGrad.addColorStop(0, palette.sunCore);
+    sunGrad.addColorStop(0.68, mixHex(palette.sunCore, palette.sunBeam, 0.55));
+    sunGrad.addColorStop(1, palette.sunGlow);
+    ctx.fillStyle = sunGrad;
+    ctx.globalAlpha = 0.96;
+    ctx.beginPath();
+    ctx.arc(cx, cy, discR, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }

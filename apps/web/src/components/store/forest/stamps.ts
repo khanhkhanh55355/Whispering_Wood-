@@ -197,8 +197,9 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     assets.clusterStamps.push(cc);
   }
 
-  const farBack = mixHex(palette.bgCanvas, palette.leafEmerald, 0.42);
-  const farTop = mixHex(palette.bgCanvas, palette.leafSage, 0.36);
+  const skyBase = isDark ? palette.bgCanvas : palette.skyMid;
+  const farBack = mixHex(skyBase, palette.leafEmerald, isDark ? 0.42 : 0.48);
+  const farTop = mixHex(skyBase, palette.leafSage, isDark ? 0.36 : 0.40);
   for (let k = 0; k < 3; k++) {
     const fc = document.createElement("canvas");
     fc.width = 128;
@@ -224,8 +225,12 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   }
 
   assets.mistSprites = [];
-  const mistPrimary = isDark ? mixHex(palette.bgElevated, palette.textSecondary, 0.55) : palette.bgSurface;
-  const mistSecondary = isDark ? mixHex(palette.bgSurface, palette.textSecondary, 0.38) : palette.borderSubtle;
+  const mistPrimary = isDark
+    ? mixHex(palette.bgElevated, palette.textSecondary, 0.55)
+    : mixHex(palette.skyHorizon, palette.sunCore, 0.45);
+  const mistSecondary = isDark
+    ? mixHex(palette.bgSurface, palette.textSecondary, 0.38)
+    : mixHex(palette.skyMid, palette.sunBeam, 0.3);
   for (let m = 0; m < 3; m++) {
     const mc = document.createElement("canvas");
     mc.width = 360;
@@ -235,15 +240,15 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     for (let p = 0; p < 9; p++) {
       const px = 96 + (p / 8) * 168 + (sprigRng() - 0.5) * 16;
       const py = 70 + (sprigRng() - 0.5) * 20;
-      const prx = (isDark ? 50 : 44) + sprigRng() * 24;
-      const pry = (isDark ? 15 : 17) + sprigRng() * 10;
+      const prx = (isDark ? 50 : 48) + sprigRng() * 24;
+      const pry = (isDark ? 15 : 16) + sprigRng() * 9;
       const col = p % 2 === 0 ? mistPrimary : mistSecondary;
       mctx.save();
       mctx.translate(px, py);
       mctx.scale(1, pry / prx);
       const g = mctx.createRadialGradient(0, 0, prx * 0.08, 0, 0, prx);
-      g.addColorStop(0, rgba(col, isDark ? 0.14 : 0.48));
-      g.addColorStop(0.55, rgba(col, isDark ? 0.06 : 0.24));
+      g.addColorStop(0, rgba(col, isDark ? 0.14 : 0.16));
+      g.addColorStop(0.55, rgba(col, isDark ? 0.06 : 0.07));
       g.addColorStop(1, rgba(col, 0));
       mctx.fillStyle = g;
       mctx.beginPath();
@@ -313,40 +318,88 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     teal: makeGlowSprite(palette.teal, 0.82, 0.3, 64),
     lavender: makeGlowSprite(palette.lavender, 0.78, 0.28, 64),
     moonHalo: makeGlowSprite(palette.celestial, 0.32, 0.14, 128),
-    sunHalo: makeGlowSprite(mixHex(palette.bgSurface, palette.gold, 0.28), 0.75, 0.24, 128)
+    sunHalo: makeGlowSprite(palette.sunGlow, 0.84, 0.36, 128),
+    sunCorona: makeGlowSprite(palette.sunCore, 0.94, 0.44, 128),
+    sunMote: makeGlowSprite(palette.sunGlow, 0.92, 0.42, 64)
   };
 
-  const beamCol = isDark
-    ? mixHex(palette.celestial, palette.textPrimary, 0.25)
-    : mixHex(palette.gold, palette.bgSurface, 0.55);
+  const beamCol = isDark ? mixHex(palette.celestial, palette.textPrimary, 0.25) : palette.sunBeam;
   const bc = document.createElement("canvas");
   bc.width = 160;
   bc.height = 512;
   const bctx = bc.getContext("2d");
   if (bctx) {
-    const bvg = bctx.createLinearGradient(0, 0, 0, 512);
-    bvg.addColorStop(0, rgba(beamCol, 0.92));
-    bvg.addColorStop(0.55, rgba(beamCol, 0.56));
-    bvg.addColorStop(1, rgba(beamCol, 0));
-    bctx.fillStyle = bvg;
-    bctx.beginPath();
-    bctx.moveTo(68, 0);
-    bctx.lineTo(92, 0);
-    bctx.lineTo(156, 512);
-    bctx.lineTo(4, 512);
-    bctx.closePath();
-    bctx.fill();
-    if (bctx.globalCompositeOperation !== undefined) {
-      bctx.globalCompositeOperation = "destination-in";
-      const bhg = bctx.createLinearGradient(0, 0, 160, 0);
-      bhg.addColorStop(0, "rgba(0,0,0,0)");
-      bhg.addColorStop(0.28, "rgba(0,0,0,0.65)");
-      bhg.addColorStop(0.5, "rgba(0,0,0,1)");
-      bhg.addColorStop(0.72, "rgba(0,0,0,0.65)");
-      bhg.addColorStop(1, "rgba(0,0,0,0)");
-      bctx.fillStyle = bhg;
-      bctx.fillRect(0, 0, 160, 512);
-      bctx.globalCompositeOperation = "source-over";
+    if (isDark) {
+      const bvg = bctx.createLinearGradient(0, 0, 0, 512);
+      bvg.addColorStop(0, rgba(beamCol, 0.92));
+      bvg.addColorStop(0.55, rgba(beamCol, 0.56));
+      bvg.addColorStop(1, rgba(beamCol, 0));
+      bctx.fillStyle = bvg;
+      bctx.beginPath();
+      bctx.moveTo(68, 0);
+      bctx.lineTo(92, 0);
+      bctx.lineTo(156, 512);
+      bctx.lineTo(4, 512);
+      bctx.closePath();
+      bctx.fill();
+      if (bctx.globalCompositeOperation !== undefined) {
+        bctx.globalCompositeOperation = "destination-in";
+        const bhg = bctx.createLinearGradient(0, 0, 160, 0);
+        bhg.addColorStop(0, "rgba(0,0,0,0)");
+        bhg.addColorStop(0.28, "rgba(0,0,0,0.65)");
+        bhg.addColorStop(0.5, "rgba(0,0,0,1)");
+        bhg.addColorStop(0.72, "rgba(0,0,0,0.65)");
+        bhg.addColorStop(1, "rgba(0,0,0,0)");
+        bctx.fillStyle = bhg;
+        bctx.fillRect(0, 0, 160, 512);
+        bctx.globalCompositeOperation = "source-over";
+      }
+    } else {
+      // True perspective cone radiating from the sun center, staying 0 over the sun disc & fading in smoothly past the corona
+      const outerGrad = bctx.createLinearGradient(0, 0, 0, 512);
+      outerGrad.addColorStop(0, rgba(palette.sunCore, 0));
+      outerGrad.addColorStop(0.11, rgba(palette.sunCore, 0));
+      outerGrad.addColorStop(0.24, rgba(palette.sunCore, 0.44));
+      outerGrad.addColorStop(0.4, rgba(beamCol, 0.82));
+      outerGrad.addColorStop(0.72, rgba(palette.sunGlow, 0.48));
+      outerGrad.addColorStop(1, rgba(palette.sunGlow, 0));
+      bctx.fillStyle = outerGrad;
+      bctx.beginPath();
+      bctx.moveTo(64, 0);
+      bctx.lineTo(96, 0);
+      bctx.lineTo(154, 512);
+      bctx.lineTo(6, 512);
+      bctx.closePath();
+      bctx.fill();
+
+      const coreGrad = bctx.createLinearGradient(0, 0, 0, 512);
+      coreGrad.addColorStop(0, rgba(palette.sunCore, 0));
+      coreGrad.addColorStop(0.13, rgba(palette.sunCore, 0));
+      coreGrad.addColorStop(0.28, rgba(palette.sunCore, 0.38));
+      coreGrad.addColorStop(0.46, rgba(palette.sunCore, 0.56));
+      coreGrad.addColorStop(0.82, rgba(beamCol, 0.22));
+      coreGrad.addColorStop(1, rgba(beamCol, 0));
+      bctx.fillStyle = coreGrad;
+      bctx.beginPath();
+      bctx.moveTo(72, 0);
+      bctx.lineTo(88, 0);
+      bctx.lineTo(120, 512);
+      bctx.lineTo(40, 512);
+      bctx.closePath();
+      bctx.fill();
+
+      if (bctx.globalCompositeOperation !== undefined) {
+        bctx.globalCompositeOperation = "destination-in";
+        const bhg = bctx.createLinearGradient(0, 0, 160, 0);
+        bhg.addColorStop(0, "rgba(0,0,0,0)");
+        bhg.addColorStop(0.24, "rgba(0,0,0,0.52)");
+        bhg.addColorStop(0.5, "rgba(0,0,0,1)");
+        bhg.addColorStop(0.76, "rgba(0,0,0,0.52)");
+        bhg.addColorStop(1, "rgba(0,0,0,0)");
+        bctx.fillStyle = bhg;
+        bctx.fillRect(0, 0, 160, 512);
+        bctx.globalCompositeOperation = "source-over";
+      }
     }
   }
   assets.beamSprite = bc;
@@ -600,7 +653,8 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
   if (width <= 0 || height <= 0) return;
   const subScale = Math.min(dpr, 1);
 
-  const trunkCol = mixHex(palette.bgCanvas, palette.midBark, 0.38);
+  const skyBase = isDarkTheme ? palette.bgCanvas : palette.skyMid;
+  const trunkCol = mixHex(skyBase, palette.midBark, isDarkTheme ? 0.38 : 0.46);
   for (const t of state.bgTrees) {
     let minX = 0;
     let maxX = 0;

@@ -6,7 +6,7 @@ export type ISODate = string;
 /** Integer VNĐ: per-order values fit PostgreSQL Int; report totals may be larger safe integers. */
 export type Vnd = number;
 export interface Pagination { page: number; limit: number; total: number }
-export interface ApiSuccess<T> { success: true; data: T; meta?: Pagination }
+export interface ApiSuccess<T> { success: true; data: T; meta?: Pagination; counts?: Record<string, number> }
 export interface ApiFailure {
   success: false;
   error: { code: string; message: string; details?: { field?: string; issue: string }[] };

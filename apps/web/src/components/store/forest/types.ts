@@ -47,6 +47,12 @@ export interface ForestPalette {
   bgSurface: string;
   bgElevated: string;
   borderSubtle: string;
+  skyShade: string;
+  skyMid: string;
+  skyHorizon: string;
+  sunCore: string;
+  sunGlow: string;
+  sunBeam: string;
   forestFar: string;
   midBark: string;
   nearBark: string;
@@ -88,6 +94,8 @@ export interface ForestAssets {
     lavender?: HTMLCanvasElement;
     moonHalo?: HTMLCanvasElement;
     sunHalo?: HTMLCanvasElement;
+    sunCorona?: HTMLCanvasElement;
+    sunMote?: HTMLCanvasElement;
   };
   beamSprite: HTMLCanvasElement | null;
   flowerStamps: Record<string, FlowerStamp>;

@@ -29,27 +29,33 @@
 }
 
 [data-theme="light"] {
-  --forest-far: #D2D9D6;
-  --forest-mid-bark: #705D4F;
-  --forest-near-bark: #5D4B3D;
-  --forest-bark-shadow: #423429;
-  --forest-bark-rim: #988371;
-  --forest-moss: #547A6A;
-  --forest-leaf-far: #C3D2CC;
-  --forest-leaf-emerald: #3E6858;
-  --forest-leaf-moss: #507B66;
-  --forest-leaf-sage: #67917A;
-  --forest-leaf-olive: #7D8B5E;
-  --forest-leaf-rim: #E2DDD2;
-  --meadow-ground: #D9DFD8;
-  --grass-back: #A4BCB1;
-  --grass-mid: #749B8C;
-  --grass-front: #4A7A6B;
-  --deer-body: #6E5340;
-  --deer-belly: #BDA892;
-  --deer-rim: #ECE8DF;
-  --deer-antler: #543F30;
-  --moon-halo: rgba(138, 106, 40, 0.10);
+  --forest-sky-shade: #8C9B94;
+  --forest-sky-mid: #A8B3AA;
+  --forest-sky-horizon: #B9BDB1;
+  --forest-sun-core: #FBF1D2;
+  --forest-sun-glow: #E2BA6A;
+  --forest-sun-beam: #F0D48C;
+  --forest-far: #7D9189;
+  --forest-mid-bark: #58473B;
+  --forest-near-bark: #44362C;
+  --forest-bark-shadow: #2D231B;
+  --forest-bark-rim: #D9BF8B;
+  --forest-moss: #426859;
+  --forest-leaf-far: #7F968C;
+  --forest-leaf-emerald: #2D5446;
+  --forest-leaf-moss: #3F6854;
+  --forest-leaf-sage: #547D67;
+  --forest-leaf-olive: #6C7C4E;
+  --forest-leaf-rim: #F2DFAC;
+  --meadow-ground: #8F9E94;
+  --grass-back: #708B7F;
+  --grass-mid: #4B7465;
+  --grass-front: #315A4C;
+  --deer-body: #624836;
+  --deer-belly: #BDA58B;
+  --deer-rim: #F6E5B6;
+  --deer-antler: #4A3729;
+  --moon-halo: rgba(226, 186, 106, 0.42);
 }
 
 .ww-forest-stage {
@@ -60,6 +66,12 @@
   pointer-events: none;
   background: radial-gradient(circle at 50% 24%, var(--moon-halo) 0%, transparent 52%), var(--bg-canvas);
   transition: background-color 0.25s ease;
+}
+
+[data-theme="light"] .ww-forest-stage {
+  background:
+    radial-gradient(circle at 80% 16.5%, rgba(251, 241, 210, 0.58) 0%, var(--moon-halo) 24%, transparent 58%),
+    linear-gradient(124deg, var(--forest-sky-shade) 0%, var(--forest-sky-mid) 54%, var(--forest-sky-horizon) 100%);
 }
 
 .ww-forest-stage--fixed {

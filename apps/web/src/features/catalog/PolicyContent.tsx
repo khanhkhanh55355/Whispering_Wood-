@@ -1,11 +1,217 @@
 'use client';
-import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useLocale } from '@/features/account/AppProviders';
 import type { PublicPolicy } from '@/types/catalog.types';
 import { catalogApi } from '@/lib/api/catalog.api';
 import { Button } from '@/components/ui/Button';
+import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
+import { PolicyFixture } from '@/components/ui/SkeletonFixtures';
+
+const POLICY_TABS = [
+  { slug: 'purchase-policy', labelKey: 'purchasePolicy' },
+  { slug: 'return-policy', labelKey: 'returnPolicy' },
+  { slug: 'privacy-policy', labelKey: 'privacyPolicy' },
+] as const;
+
+function renderInline(text: string): ReactNode[] {
+  const nodes: ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
+    const token = match[0];
+    if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(<strong key={`b-${key++}`}>{token.slice(2, -2)}</strong>);
+    } else if (token.startsWith('*') && token.endsWith('*')) {
+      nodes.push(<em key={`i-${key++}`}>{token.slice(1, -1)}</em>);
+    }
+    lastIndex = pattern.lastIndex;
+  }
+  if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
+  return nodes;
+}
+
+export function renderPolicyMarkdown(markdown: string): ReactNode[] {
+  const lines = markdown.replace(/\r\n/g, '\n').split('\n');
+  const blocks: ReactNode[] = [];
+  let index = 0;
+
+  while (index < lines.length) {
+    const raw = lines[index] ?? '';
+    const line = raw.trim();
+    if (!line) {
+      index += 1;
+      continue;
+    }
+
+    if (line === '---' || line === '***') {
+      blocks.push(<hr key={`hr-${index}`} />);
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('### ')) {
+      blocks.push(<h3 key={`h3-${index}`}>{renderInline(line.slice(4).trim())}</h3>);
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('## ')) {
+      blocks.push(<h2 key={`h2-${index}`}>{renderInline(line.slice(3).trim())}</h2>);
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('# ')) {
+      blocks.push(<h2 key={`h1-${index}`}>{renderInline(line.slice(2).trim())}</h2>);
+      index += 1;
+      continue;
+    }
+
+    if (line.startsWith('> ')) {
+      const start = index;
+      const quoteLines: string[] = [];
+      while (index < lines.length && (lines[index] ?? '').trim().startsWith('> ')) {
+        quoteLines.push((lines[index] ?? '').trim().slice(2).trim());
+        index += 1;
+      }
+      blocks.push(
+        <blockquote key={`q-${start}`} className="ww-policy-callout">
+          {quoteLines.map((item, i) => (
+            <p key={i}>{renderInline(item)}</p>
+          ))}
+        </blockquote>,
+      );
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(line)) {
+      const start = index;
+      const items: string[] = [];
+      while (index < lines.length && /^[-*]\s+/.test((lines[index] ?? '').trim())) {
+        items.push((lines[index] ?? '').trim().replace(/^[-*]\s+/, ''));
+        index += 1;
+      }
+      blocks.push(
+        <ul key={`ul-${start}`}>
+          {items.map((item, i) => (
+            <li key={i}>{renderInline(item)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(line)) {
+      const start = index;
+      const items: string[] = [];
+      while (index < lines.length && /^\d+\.\s+/.test((lines[index] ?? '').trim())) {
+        items.push((lines[index] ?? '').trim().replace(/^\d+\.\s+/, ''));
+        index += 1;
+      }
+      blocks.push(
+        <ol key={`ol-${start}`}>
+          {items.map((item, i) => (
+            <li key={i}>{renderInline(item)}</li>
+          ))}
+        </ol>,
+      );
+      continue;
+    }
+
+    const start = index;
+    const paraLines: string[] = [];
+    while (
+      index < lines.length &&
+      (lines[index] ?? '').trim() !== '' &&
+      !/^(#{1,3}\s+|>\s+|[-*]\s+|\d+\.\s+|---$|\*\*\*$)/.test((lines[index] ?? '').trim())
+    ) {
+      paraLines.push((lines[index] ?? '').trim());
+      index += 1;
+    }
+    blocks.push(
+      <p key={`p-${start}`}>
+        {paraLines.map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && <br />}
+            {renderInline(part)}
+          </Fragment>
+        ))}
+      </p>,
+    );
+  }
+
+  return blocks;
+}
+
 export function PolicyContent({ slug }: { slug: string }) {
-  const { t, locale } = useLocale(); const [policy, setPolicy] = useState<PublicPolicy | null>(null); const [failed, setFailed] = useState(false); const [attempt, setAttempt] = useState(0);
-  useEffect(() => { let active = true; setPolicy(null); setFailed(false); void catalogApi.policy(slug, locale).then(result => { if (active) setPolicy(result.data); }).catch(() => { if (active) setFailed(true); }); return () => { active = false; }; }, [slug, locale, attempt]);
-  return <main className="ww-status-page ww-panel"><h1>{policy?.title || t('policies')}</h1>{policy ? <div className="whitespace-pre-wrap break-words">{policy.bodyMarkdown || t('policyPending')}</div> : failed ? <><p>{t('policyPending')}</p><Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button></> : <p role="status">{t('loading')}</p>}</main>;
+  const { t, locale } = useLocale();
+  const [policy, setPolicy] = useState<PublicPolicy | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    setPolicy(null);
+    setFailed(false);
+    void catalogApi
+      .policy(slug, locale)
+      .then(result => {
+        if (active) setPolicy(result.data);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug, locale, attempt]);
+
+  return (
+    <main className="ww-store-page ww-policy-page">
+      <article className="ww-panel ww-policy-card">
+        <nav className="ww-policy-nav" aria-label={t('policies')}>
+          {POLICY_TABS.map(tab => {
+            const active = slug === tab.slug;
+            return (
+              <Link
+                key={tab.slug}
+                href={`/chinh-sach/${tab.slug}`}
+                className="ww-policy-tab"
+                data-active={active ? 'true' : undefined}
+                aria-current={active ? 'page' : undefined}
+              >
+                {t(tab.labelKey)}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <header className="ww-policy-header">
+          <p className="ww-eyebrow">{t('policies')}</p>
+          <h1>{policy?.title || t('policies')}</h1>
+        </header>
+
+        <BoneSkeleton
+          name="store-policy-article"
+          loading={!policy && !failed}
+          fixture={<PolicyFixture />}
+        >
+          {policy ? (
+            <div className="ww-policy-body break-words">
+              {policy.bodyMarkdown?.trim() ? renderPolicyMarkdown(policy.bodyMarkdown) : <p>{t('policyPending')}</p>}
+            </div>
+          ) : failed ? (
+            <div className="ww-stack">
+              <p>{t('policyPending')}</p>
+              <Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button>
+            </div>
+          ) : null}
+        </BoneSkeleton>
+      </article>
+    </main>
+  );
 }

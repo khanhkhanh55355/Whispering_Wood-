@@ -9,6 +9,9 @@ import { quoteOrder } from './pricing.service';
 import { reserveInventory, releaseInventory } from './inventory.service';
 import { saveAddressInTransaction } from './me.service';
 import { sepayQrUrl } from '../integrations/sepay.adapter';
+import { hashPassword } from '../lib/crypto';
+import { earnedPoints } from '../lib/money';
+import { session } from './auth.service';
 
 export async function lockOrder(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
@@ -105,6 +108,67 @@ export async function selfCancel(orderCode: string, user?: User, contact?: strin
     if (order.status !== 'PENDING_PAYMENT') throw new AppError(400, 'ORDER_CANNOT_SELF_CANCEL', 'Chỉ tự hủy đơn chưa thanh toán.');
     await releasePendingBenefits(tx, order);
     return publicOrder(await tx.order.update({ where: { id: order.id }, data: { status: 'CANCELLED_BY_USER' } }));
+  });
+}
+
+export async function claimGuestOrderAccount(orderCode: string, password: string, token?: string) {
+  if (!token) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên xác thực đơn khách không hợp lệ.');
+  const passwordHash = await hashPassword(password);
+  return prisma.$transaction(async tx => {
+    const found = await tx.order.findUnique({ where: { orderCode }, select: { id: true } });
+    if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+    const order = await lockOrder(tx, found.id);
+    if (!canAccessOrder(order, null, undefined, token)) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên xác thực đơn khách không hợp lệ hoặc đã hết hạn.');
+    if (order.userId) throw new AppError(409, 'ORDER_ALREADY_CLAIMED', 'Đơn hàng này đã được gắn với tài khoản thành viên.');
+    if (!['PAID', 'PARTIALLY_REFUNDED'].includes(order.paymentStatus)) throw new AppError(400, 'ORDER_NOT_PAID', 'Chỉ tạo tài khoản nhanh sau khi đơn hàng đã thanh toán.');
+    const email = order.customerEmail?.trim().toLowerCase();
+    if (!email) throw new AppError(400, 'VALIDATION_ERROR', 'Đơn hàng không có email để tạo tài khoản.');
+    const existing = await tx.user.findUnique({ where: { email } });
+    if (existing) throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email này đã có tài khoản thành viên; vui lòng đăng nhập.');
+    const created = await tx.user.create({
+      data: {
+        email,
+        passwordHash,
+        fullName: order.customerName,
+        phone: order.customerPhone,
+        preferredLocale: order.locale,
+        role: 'MEMBER',
+        emailVerifiedAt: new Date(),
+      },
+    });
+    await tx.address.create({
+      data: {
+        userId: created.id,
+        fullName: order.customerName,
+        phone: order.customerPhone,
+        province: order.province,
+        district: order.district,
+        ward: order.ward,
+        street: order.street,
+        isDefault: true,
+      },
+    });
+    const linked = await tx.order.update({ where: { id: order.id }, data: { userId: created.id }, include: { items: true } });
+    let userRecord = created;
+    let pointsAwarded = 0;
+    if (linked.status === 'COMPLETED') {
+      const paid = (await tx.paymentTransaction.aggregate({ where: { orderId: linked.id }, _sum: { amount: true } }))._sum.amount ?? 0;
+      const refunded = (await tx.refundRecord.aggregate({ where: { orderId: linked.id }, _sum: { amount: true } }))._sum.amount ?? 0;
+      pointsAwarded = earnedPoints(Math.max(0, Math.min(linked.finalAmount, paid - refunded)));
+      if (pointsAwarded > 0) {
+        userRecord = await tx.user.update({ where: { id: created.id }, data: { availablePoints: { increment: pointsAwarded }, lifetimePoints: { increment: pointsAwarded } } });
+        if (userRecord.lifetimePoints >= 10000 && userRecord.tier !== 'VIP') {
+          userRecord = await tx.user.update({ where: { id: created.id }, data: { tier: 'VIP' } });
+        }
+        await tx.pointTransaction.create({ data: { userId: created.id, orderId: linked.id, type: 'EARN_ORDER', points: pointsAwarded, note: 'GUEST_ORDER_CLAIMED_COMPLETED' } });
+      }
+    }
+    return {
+      ...session(userRecord),
+      order: publicOrder(linked),
+      pointsAwarded,
+      estimatedPoints: earnedPoints(linked.finalAmount),
+    };
   });
 }
 

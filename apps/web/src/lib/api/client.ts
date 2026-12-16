@@ -7,6 +7,8 @@ export class AppError extends Error {
   }
 }
 export type Query = object;
+// Coalesce concurrent reads only; never retain resolved data or share a read across mutations.
+const inFlightGets = new Map<string, Promise<ApiSuccess<unknown>>>();
 export interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown; query?: Query; guestChatToken?: string | null; guestOrderToken?: string | null;
   quiet?: boolean; binary?: boolean;
@@ -28,6 +30,7 @@ function report(error: AppError, quiet?: boolean) {
 export async function api(path: string, options: ApiOptions & { binary: true }): Promise<Blob>;
 export async function api<T>(path: string, options?: ApiOptions): Promise<ApiSuccess<T>>;
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiSuccess<T> | Blob> {
+  if (options.method && options.method !== 'GET') inFlightGets.clear();
   const { body, query, guestChatToken, guestOrderToken, quiet, binary, ...init } = options;
   const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
   if (!base) throw report(new AppError('API_NOT_CONFIGURED', 'Chưa cấu hình kết nối cửa hàng.'), quiet);
@@ -56,7 +59,17 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
   }
   return result as ApiSuccess<T>;
 }
-export const get = <T>(path: string, query?: Query, options?: ApiOptions) => api<T>(path, { ...options, query });
+export const get = <T>(path: string, query?: Query, options?: ApiOptions): Promise<ApiSuccess<T>> => {
+  if (typeof window === 'undefined' || options) return api<T>(path, { ...options, query });
+  const key = `${path}${queryString(query)}`;
+  const pending = inFlightGets.get(key);
+  if (pending) return pending as Promise<ApiSuccess<T>>;
+  const request = api<T>(path, { query }).finally(() => {
+    if (inFlightGets.get(key) === request) inFlightGets.delete(key);
+  });
+  inFlightGets.set(key, request as Promise<ApiSuccess<unknown>>);
+  return request;
+};
 export const post = <T>(path: string, body?: unknown, options?: ApiOptions) => api<T>(path, { ...options, method: 'POST', body });
 export const patch = <T>(path: string, body: unknown) => api<T>(path, { method: 'PATCH', body });
 export const put = <T>(path: string, body: unknown) => api<T>(path, { method: 'PUT', body });

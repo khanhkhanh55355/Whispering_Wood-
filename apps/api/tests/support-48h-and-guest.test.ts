@@ -162,6 +162,9 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     const admin = await request(app).get('/api/v1/admin/dashboard').set(auth(adminId));
     expect(admin.status).toBe(200);
     expect(admin.body.data).toHaveProperty('netRevenue');
+    expect(Number.isInteger(admin.body.data.lowStockCount)).toBe(true);
+    expect(admin.body.data.lowStockCount).toBeGreaterThanOrEqual(admin.body.data.lowStock.length);
+    expect(admin.body.data.lateOrdersCount).toBe(dashboard.body.data.lateOrders);
   });
   it('bounds invalid attachment details and cannot bypass MEMBER message quota with a rotated Guest header', async () => {
     const session = await request(app).post('/api/v1/support/live-chat/session').set(auth(outsiderId)).send({});

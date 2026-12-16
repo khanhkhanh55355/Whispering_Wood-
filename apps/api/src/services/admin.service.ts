@@ -6,29 +6,83 @@ import { AppError } from '../lib/errors';
 import { hashPassword } from '../lib/crypto';
 import { publicUser } from './auth.service';
 import * as schema from '../validators/admin.schema';
-import { productInclude, productView, comboInclude, comboView, updateReviewRating } from './catalog.service';
+import { productInclude, productView, comboInclude, comboView, updateReviewRating, notifyBackInStock } from './catalog.service';
 import { publicOrder } from './orders.service';
+import { buildOrderWhere, orderSavedViewCounts, exportOrdersCsv } from './staff.service';
+export { exportOrdersCsv };
 export async function dashboard() {
-  const [payments, refunds, orders, totalOrders, cancelledOrders, refundedOrders, unmatchedPayments, lowStock, lateOrders] = await prisma.$transaction([
+  const now = new Date();
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 86400_000);
+  const lowStockWhere: Prisma.ProductVariantWhereInput = { isActive: true, stockQuantity: { lte: prisma.productVariant.fields.lowStockThreshold } };
+  const lateOrdersWhere: Prisma.OrderWhereInput = { hasOrderItem: true, expectedEtaDate: { lt: now }, status: { in: ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING'] } };
+  const [payments, refunds, orders, totalOrders, cancelledOrders, refundedOrders, unmatchedPayments, lowStockRaw, lowStockCount, lateOrders, lateOrdersCount, sold30dRows, waitlistRows] = await prisma.$transaction([
     prisma.paymentTransaction.groupBy({ by: ['orderId'], _sum: { amount: true }, orderBy: { orderId: 'asc' } }),
     prisma.refundRecord.groupBy({ by: ['orderId'], _sum: { amount: true }, orderBy: { orderId: 'asc' } }),
     prisma.order.findMany({ select: { id: true, finalAmount: true } }),
     prisma.order.count(), prisma.order.count({ where: { status: { in: ['CANCELLED_EXPIRED', 'CANCELLED_BY_USER', 'CANCELLED_BY_ADMIN'] } } }),
     prisma.order.count({ where: { paymentStatus: { in: ['PARTIALLY_REFUNDED', 'REFUNDED'] } } }),
     prisma.unmatchedPayment.count({ where: { status: 'UNMATCHED' } }),
-    prisma.productVariant.findMany({ where: { isActive: true, stockQuantity: { lte: prisma.productVariant.fields.lowStockThreshold } }, select: { id: true, sku: true, nameVi: true, stockQuantity: true, lowStockThreshold: true }, orderBy: { stockQuantity: 'asc' }, take: 20 }),
-    prisma.order.findMany({ where: { hasOrderItem: true, expectedEtaDate: { lt: new Date() }, status: { in: ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING'] } }, select: { id: true, orderCode: true, status: true, expectedEtaDate: true, expectedEtaText: true }, orderBy: { expectedEtaDate: 'asc' }, take: 20 }),
+    prisma.productVariant.findMany({ where: lowStockWhere, select: { id: true, productId: true, sku: true, nameVi: true, stockQuantity: true, lowStockThreshold: true, product: { select: { titleVi: true, titleEn: true } } }, orderBy: { stockQuantity: 'asc' }, take: 20 }),
+    prisma.productVariant.count({ where: lowStockWhere }),
+    prisma.order.findMany({ where: lateOrdersWhere, select: { id: true, orderCode: true, status: true, expectedEtaDate: true, expectedEtaText: true }, orderBy: { expectedEtaDate: 'asc' }, take: 20 }),
+    prisma.order.count({ where: lateOrdersWhere }),
+    prisma.orderItem.groupBy({
+      by: ['variantId'],
+      where: { order: { createdAt: { gte: thirtyDaysAgo }, paymentStatus: { in: ['PAID', 'PARTIALLY_REFUNDED'] } } },
+      _sum: { quantity: true },
+      orderBy: { variantId: 'asc' },
+    }),
+    prisma.backInStockSubscription.groupBy({
+      by: ['variantId'],
+      where: { notifiedAt: null },
+      _count: { _all: true },
+      orderBy: { variantId: 'asc' },
+    }),
   ], { isolationLevel: 'RepeatableRead' });
+  const sold30d = new Map(sold30dRows.map(row => [row.variantId, row._sum?.quantity ?? 0]));
+  const waitlist = new Map(waitlistRows.map(row => [row.variantId, typeof row._count === 'object' && row._count ? (row._count._all ?? 0) : 0]));
+  const waitlistIds = [...waitlist.keys()].filter(id => (waitlist.get(id) ?? 0) > 0 && !lowStockRaw.some(v => v.id === id));
+  const extraWaitlistVariants = waitlistIds.length
+    ? await prisma.productVariant.findMany({ where: { id: { in: waitlistIds }, isActive: true }, select: { id: true, productId: true, sku: true, nameVi: true, stockQuantity: true, lowStockThreshold: true, product: { select: { titleVi: true, titleEn: true } } } })
+    : [];
+  const enrichVariant = (item: typeof lowStockRaw[number]) => {
+    const soldLast30Days = sold30d.get(item.id) ?? 0;
+    const daysOfCover = soldLast30Days > 0 ? Math.floor((item.stockQuantity / soldLast30Days) * 30) : null;
+    const backInStockWaitlistCount = waitlist.get(item.id) ?? 0;
+    return {
+      id: item.id,
+      productId: item.productId,
+      productTitleVi: item.product.titleVi,
+      productTitleEn: item.product.titleEn,
+      sku: item.sku,
+      nameVi: item.nameVi,
+      stockQuantity: item.stockQuantity,
+      lowStockThreshold: item.lowStockThreshold,
+      soldLast30Days,
+      daysOfCover,
+      backInStockWaitlistCount,
+    };
+  };
+  const lowStock = lowStockRaw.map(enrichVariant);
+  const restockQueue = [...lowStock, ...extraWaitlistVariants.map(enrichVariant)]
+    .sort((a, b) => b.backInStockWaitlistCount - a.backInStockWaitlistCount || (a.daysOfCover ?? 99999) - (b.daysOfCover ?? 99999) || a.stockQuantity - b.stockQuantity)
+    .slice(0, 25);
   const paid = new Map(payments.map(row => [row.orderId, row._sum?.amount ?? 0]));
   const returned = new Map(refunds.map(row => [row.orderId, row._sum?.amount ?? 0]));
   const netRevenue = orders.reduce((sum, order) => sum + Math.max(0, Math.min(order.finalAmount, (paid.get(order.id) ?? 0) - (returned.get(order.id) ?? 0))), 0);
   const netBankCash = payments.reduce((sum, row) => sum + (row._sum?.amount ?? 0), 0) - refunds.reduce((sum, row) => sum + (row._sum?.amount ?? 0), 0);
-  return { netRevenue, netBankCash, totalOrders, cancelledOrders, refundedOrders, cancellationRate: totalOrders ? cancelledOrders / totalOrders : 0, refundRate: totalOrders ? refundedOrders / totalOrders : 0, unmatchedPayments, lowStock, lateOrders };
+  return { netRevenue, netBankCash, totalOrders, cancelledOrders, refundedOrders, cancellationRate: totalOrders ? cancelledOrders / totalOrders : 0, refundRate: totalOrders ? refundedOrders / totalOrders : 0, unmatchedPayments, lowStock, lowStockCount, restockQueue, lateOrders, lateOrdersCount };
 }
-export async function readOrders(query: { page: number; limit: number; status?: Prisma.OrderWhereInput['status'] }) {
-  const where: Prisma.OrderWhereInput = { status: query.status };
-  const [rows, total] = await prisma.$transaction([prisma.order.findMany({ where, include: { items: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }), prisma.order.count({ where })]);
-  return { data: rows.map(publicOrder), meta: { page: query.page, limit: query.limit, total } };
+export async function readOrders(query: { page: number; limit: number; status?: Prisma.OrderWhereInput['status']; q?: string; overdueEta?: boolean; from?: string; to?: string }) {
+  const where = buildOrderWhere(query);
+  const [[rows, total], counts] = await Promise.all([
+    prisma.$transaction([
+      prisma.order.findMany({ where, include: { items: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      prisma.order.count({ where }),
+    ]),
+    orderSavedViewCounts(query),
+  ]);
+  return { data: rows.map(publicOrder), meta: { page: query.page, limit: query.limit, total }, counts };
 }
 export async function readOrder(id: string) {
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });
@@ -110,7 +164,7 @@ export async function createVariant(actor: User, productId: string, input: z.inf
   });
 }
 export async function changeVariant(actor: User, productId: string, id: string, input: z.infer<typeof schema.variantPatchSchema>) {
-  return catalogWrite(async tx => {
+  const result = await catalogWrite(async tx => {
     await lockProduct(tx, productId);
     await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE id = ${id}::uuid FOR UPDATE`;
     const before = await tx.productVariant.findFirst({ where: { id, productId } });
@@ -119,8 +173,10 @@ export async function changeVariant(actor: User, productId: string, id: string, 
     const after = await tx.productVariant.update({ where: { id }, data: input });
     await validatePublication(tx, productId);
     await catalogAudit(tx, actor, 'VARIANT_UPDATE', 'ProductVariant', id, before, after);
-    return after;
+    return { after, restocked: before.stockQuantity <= 0 && after.stockQuantity > 0 };
   });
+  if (result.restocked) await notifyBackInStock([id]);
+  return result.after;
 }
 export async function deleteVariant(actor: User, productId: string, id: string) {
   return catalogWrite(async tx => {
@@ -209,7 +265,25 @@ export async function deleteVoucher(actor: User, id: string) {
   return catalogWrite(async tx => { const before = await tx.voucher.findUniqueOrThrow({ where: { id } }); if (await tx.order.count({ where: { voucherId: id } })) throw new AppError(409, 'CATALOG_IN_USE', 'Voucher đã được dùng; hãy tắt hoạt động.'); await tx.voucher.delete({ where: { id } }); await catalogAudit(tx, actor, 'VOUCHER_DELETE', 'Voucher', id, before); return null; });
 }
 export async function saveBanner(actor: User, input: z.infer<typeof schema.bannerPatchSchema>, id?: string) {
-  return catalogWrite(async tx => { const before = id ? await tx.banner.findUniqueOrThrow({ where: { id } }) : undefined; const after = id ? await tx.banner.update({ where: { id }, data: input }) : await tx.banner.create({ data: schema.bannerSchema.parse(input) }); await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, before, after); return after; });
+  return catalogWrite(async tx => {
+    const before = id ? await tx.banner.findUniqueOrThrow({ where: { id } }) : undefined;
+    if (id) {
+      const { translations, ...scalar } = input;
+      const after = await tx.banner.update({
+        where: { id },
+        data: { ...scalar, ...(translations !== undefined ? { translations: translations === null ? Prisma.DbNull : translations } : {}) },
+      });
+      await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, before, after);
+      return after;
+    }
+    const parsed = schema.bannerSchema.parse(input);
+    const { translations, ...scalar } = parsed;
+    const after = await tx.banner.create({
+      data: { ...scalar, ...(translations !== undefined ? { translations: translations === null ? Prisma.DbNull : translations } : {}) },
+    });
+    await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, before, after);
+    return after;
+  });
 }
 export async function deleteBanner(actor: User, id: string) { return catalogWrite(async tx => { const before = await tx.banner.delete({ where: { id } }); await catalogAudit(tx, actor, 'BANNER_DELETE', 'Banner', id, before); return null; }); }
 export async function saveTag(actor: User, input: z.infer<typeof schema.tagPatchSchema>, id?: string) { return catalogWrite(async tx => { const before = id ? await tx.tag.findUniqueOrThrow({ where: { id } }) : undefined; const after = id ? await tx.tag.update({ where: { id }, data: input }) : await tx.tag.create({ data: schema.tagSchema.parse(input) }); await catalogAudit(tx, actor, 'TAG_SAVE', 'Tag', after.id, before, after); return after; }); }
@@ -257,9 +331,9 @@ export async function listCatalogResource(resource: CatalogResource, page: numbe
     case 'products': { const [rows, total] = await prisma.$transaction([prisma.product.findMany({ ...paging, include: productInclude, orderBy: { createdAt: 'desc' } }), prisma.product.count()]); return { data: rows.map(p => productView(p, 'vi', true)), meta: { page, limit, total } }; }
     case 'combos': { const [rows, total] = await prisma.$transaction([prisma.combo.findMany({ ...paging, include: comboInclude, orderBy: { createdAt: 'desc' } }), prisma.combo.count()]); return { data: rows.map(comboView), meta: { page, limit, total } }; }
     case 'vouchers': { const [rows, total] = await prisma.$transaction([prisma.voucher.findMany({ ...paging, orderBy: { createdAt: 'desc' } }), prisma.voucher.count()]); return { data: rows, meta: { page, limit, total } }; }
-    case 'banners': { const [rows, total] = await prisma.$transaction([prisma.banner.findMany({ ...paging, orderBy: { sortOrder: 'asc' } }), prisma.banner.count()]); return { data: rows, meta: { page, limit, total } }; }
+    case 'banners': { const [rows, total] = await prisma.$transaction([prisma.banner.findMany({ ...paging, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }), prisma.banner.count()]); return { data: rows, meta: { page, limit, total } }; }
     case 'tags': { const [rows, total] = await prisma.$transaction([prisma.tag.findMany({ ...paging, orderBy: { slug: 'asc' } }), prisma.tag.count()]); return { data: rows, meta: { page, limit, total } }; }
-    case 'categories': { const rows = await prisma.category.findMany({ orderBy: { sortOrder: 'asc' } }); return { data: rows, meta: { page: 1, limit: rows.length, total: rows.length } }; }
+    case 'categories': { const rows = await prisma.category.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }); return { data: rows, meta: { page: 1, limit: rows.length, total: rows.length } }; }
     case 'policies': { const [rows, total] = await prisma.$transaction([prisma.policyPage.findMany({ ...paging, include: { translations: true }, orderBy: { slug: 'asc' } }), prisma.policyPage.count()]); return { data: rows, meta: { page, limit, total } }; }
     case 'reviews': { const [rows, total] = await prisma.$transaction([prisma.review.findMany({ ...paging, orderBy: { createdAt: 'desc' } }), prisma.review.count()]); return { data: rows, meta: { page, limit, total } }; }
   }

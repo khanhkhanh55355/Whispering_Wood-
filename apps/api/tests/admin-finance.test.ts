@@ -130,3 +130,18 @@ it("paginates journals and returns linked order codes and webhook payloads", asy
       .status,
   ).toBe(400);
 });
+it("searches all admin orders server-side by code, customer name or phone", async () => {
+  const order = await prisma.order.findUniqueOrThrow({ where: { id: orderId } });
+  for (const q of [order.orderCode, order.customerName, order.customerPhone]) {
+    const res = await request(app)
+      .get(`/api/v1/admin/orders?q=${encodeURIComponent(q)}`)
+      .set(headers(admin));
+    expect(res.status).toBe(200);
+    expect(res.body.data.some((row: { id: string }) => row.id === orderId)).toBe(true);
+  }
+  const missing = await request(app)
+    .get("/api/v1/admin/orders?q=NO-SUCH-ORDER-XYZ")
+    .set(headers(admin));
+  expect(missing.status).toBe(200);
+  expect(missing.body.data).toHaveLength(0);
+});

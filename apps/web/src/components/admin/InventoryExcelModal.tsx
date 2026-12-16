@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { adminApi } from "@/lib/api/admin.api";
+import { emitToast } from "@/lib/toast";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState } from "./ErpUi";
 import type { InventoryImportResult } from "@/types/catalog.types";
@@ -21,6 +22,7 @@ export function InventoryExcelModal({
   const form = useAuthForm();
   return (
     <Modal
+      size="lg"
       open
       title={copy("erp44")}
       onClose={() => {
@@ -65,7 +67,7 @@ export function InventoryExcelModal({
               {preview.errors.length} {copy("erp51")}</p>
             {preview.errors.map((e, i) => (
               <p key={i} className="ww-error">
-                {copy("erp52")}{" "}{e.row} · {label(e.field, 'erp138')}: {copy('checkSpreadsheetValue')}
+                {copy("erp52")}{" "}{e.row} · {label(e.field, 'erp138')}: {e.issue?.replace(/<[^>]*>/g, '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim() || copy('checkSpreadsheetValue')}
               </p>
             ))}
             <div className="erp-table-wrap">
@@ -101,9 +103,9 @@ export function InventoryExcelModal({
                 void form.run(async () => {
                   const result = await adminApi.importInventory(file!, false);
                   setDone(true);
-                  form.setSuccess(
-                    `${copy("saved")}: ${result.data.imported} ${copy("erp54")}`,
-                  );
+                  const msg = `${copy("saved")}: ${result.data.imported} ${copy("erp54")}`;
+                  form.setSuccess(msg);
+                  emitToast({ message: msg, tone: "celestial" });
                   saved();
                 });
               }}

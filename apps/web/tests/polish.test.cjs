@@ -16,6 +16,8 @@ test('all four dictionaries hide internal terminology and preserve known status 
     assert.equal(valueLabel(locale, 'Shop trả điểm theo yêu cầu của bạn.', 'pointChange'), 'Shop trả điểm theo yêu cầu của bạn.');
     assert.equal(valueLabel(locale, 'UNKNOWN_POINT_NOTE', 'pointChange'), translate(locale, 'pointChange'));
     assert.equal(valueLabel(locale, 'PAID'), translate(locale, 'PAID'));
+    assert.equal(valueLabel(locale, 'STANDARD'), translate(locale, 'STANDARD'));
+    assert.notEqual(valueLabel(locale, 'STANDARD'), translate(locale, 'status'));
     assert.equal(valueLabel(locale, 'NEW_INTERNAL_STATUS'), translate(locale, 'status'));
     assert.equal(errorText(locale, { code: 'NETWORK_ERROR', message: 'raw transport detail' }), translate(locale, 'networkError'));
     assert.equal(errorText(locale, { code: 'VALIDATION_ERROR', message: '72 bytes', details: [{ field: 'password', issue: 'raw schema detail' }] }), translate(locale, 'invalidFields'));

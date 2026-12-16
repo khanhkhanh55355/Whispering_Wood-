@@ -13,3 +13,4 @@ ordersRouter.post('/lookup', lookupRateLimit, validate(schema.lookupSchema), asy
 ordersRouter.post('/', validate(schema.checkoutSchema), asyncHandler(controller.create));
 ordersRouter.get('/:orderCode', validate(schema.orderCodeParams, 'params'), validate(schema.guestAccessSchema, 'query'), (req, res, next) => req.query.contact ? lookupRateLimit(req, res, next) : next(), asyncHandler(controller.detail));
 ordersRouter.post('/:orderCode/cancel', validate(schema.orderCodeParams, 'params'), validate(schema.guestAccessSchema), (req, res, next) => req.body.contact ? lookupRateLimit(req, res, next) : next(), asyncHandler(controller.cancel));
+ordersRouter.post('/:orderCode/claim-account', lookupRateLimit, validate(schema.orderCodeParams, 'params'), validate(schema.claimAccountSchema), asyncHandler(controller.claimAccount));

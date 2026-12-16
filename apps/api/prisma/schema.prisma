@@ -171,6 +171,8 @@ model User {
   conversations       SupportConversation[] @relation("CustomerConversations")
   assignedChats       SupportConversation[] @relation("StaffAssignedConversations")
   auditLogs           AuditLog[]
+  wishlistItems       WishlistItem[]
+  backInStockSubs     BackInStockSubscription[]
 }
 
 model Address {
@@ -229,6 +231,7 @@ model Category {
   id        String       @id @default(uuid()) @db.Uuid
   code      CategoryCode @unique
   slug      String       @unique
+  imageUrl  String?
   sortOrder Int          @default(0)
   products  Product[]
 }
@@ -261,6 +264,7 @@ model Product {
   media        ProductMedia[]
   tags         ProductTag[]
   reviews      Review[]
+  wishlistItems WishlistItem[]
 
   @@index([categoryId, isPublished, createdAt(sort: Desc)])
   @@index([tarotSystem, skillLevel, originCountry])
@@ -314,6 +318,7 @@ model ProductVariant {
   inventoryLogs InventoryLog[]
   cartItems     CartItem[]
   orderItems    OrderItem[]
+  backInStockSubs BackInStockSubscription[]
 
   @@unique([productId, slug])
   @@index([productId, isActive])
@@ -413,6 +418,35 @@ model Review {
   user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([productId, isVisible, createdAt(sort: Desc)])
+}
+
+model WishlistItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  productId String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, productId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model BackInStockSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  variantId  String    @db.Uuid
+  email      String
+  userId     String?   @db.Uuid
+  locale     Locale    @default(vi)
+  notifiedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  variant ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  user    User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([variantId, email])
+  @@index([variantId, notifiedAt])
 }
 
 // ============================================================================
@@ -656,13 +690,15 @@ model PolicyTranslation {
 }
 
 model Banner {
-  id        String  @id @default(uuid()) @db.Uuid
-  title     String
-  imageUrl  String
-  mobileUrl String?
-  linkUrl   String?
-  sortOrder Int     @default(0)
-  isActive  Boolean @default(true)
+  id           String  @id @default(uuid()) @db.Uuid
+  title        String
+  description  String?
+  translations Json?
+  imageUrl     String
+  mobileUrl    String?
+  linkUrl      String?
+  sortOrder    Int     @default(0)
+  isActive     Boolean @default(true)
 }
 
 model StoreSetting {

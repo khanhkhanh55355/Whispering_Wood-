@@ -31,10 +31,114 @@ export async function dashboard() {
   ]);
   return { awaitingConfirmation, lateOrders, openLiveChats, openTickets };
 }
+const OFFSET_VN_MS = 7 * 3600_000;
+function dateBoundsVn(from?: string, to?: string): Prisma.DateTimeFilter | undefined {
+  if (!from && !to) return undefined;
+  const filter: Prisma.DateTimeFilter = {};
+  if (from) {
+    const [y, m, d] = from.split('-').map(Number);
+    filter.gte = new Date(Date.UTC(y!, m! - 1, d!) - OFFSET_VN_MS);
+  }
+  if (to) {
+    const [y, m, d] = to.split('-').map(Number);
+    filter.lt = new Date(Date.UTC(y!, m! - 1, d! + 1) - OFFSET_VN_MS);
+  }
+  return filter;
+}
+export function buildOrderWhere(query: { status?: Prisma.OrderWhereInput['status']; q?: string; overdueEta?: boolean; from?: string; to?: string }): Prisma.OrderWhereInput {
+  const createdAt = dateBoundsVn(query.from, query.to);
+  const q = query.q?.trim();
+  const base: Prisma.OrderWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(query.overdueEta ? { hasOrderItem: true, expectedEtaDate: { lt: new Date() }, status: query.status ?? { in: ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING'] } } : {}),
+    ...(q ? {
+      OR: [
+        { orderCode: { contains: q, mode: 'insensitive' } },
+        { customerName: { contains: q, mode: 'insensitive' } },
+        { customerPhone: { contains: q } },
+        { customerEmail: { contains: q, mode: 'insensitive' } },
+        { trackingCode: { contains: q, mode: 'insensitive' } },
+      ],
+    } : {}),
+  };
+  return base;
+}
+export async function orderSavedViewCounts(query: { q?: string; from?: string; to?: string }) {
+  const baseWhere = buildOrderWhere({ q: query.q, from: query.from, to: query.to });
+  const now = new Date();
+  const [all, paid, waitingRestock, packing, pendingReconcile, overdueEta] = await prisma.$transaction([
+    prisma.order.count({ where: baseWhere }),
+    prisma.order.count({ where: { ...baseWhere, status: 'PAID' } }),
+    prisma.order.count({ where: { ...baseWhere, status: 'WAITING_RESTOCK' } }),
+    prisma.order.count({ where: { ...baseWhere, status: 'PACKING' } }),
+    prisma.order.count({ where: { ...baseWhere, status: 'PENDING_RECONCILE' } }),
+    prisma.order.count({ where: { ...baseWhere, hasOrderItem: true, expectedEtaDate: { lt: now }, status: { in: ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING'] } } }),
+  ]);
+  return { all, PAID: paid, WAITING_RESTOCK: waitingRestock, PACKING: packing, PENDING_RECONCILE: pendingReconcile, overdueEta };
+}
+function csvEscapeCell(value: unknown) {
+  const raw = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+export async function exportOrdersCsv(query: { status?: Prisma.OrderWhereInput['status']; q?: string; overdueEta?: boolean; from?: string; to?: string }) {
+  const where = buildOrderWhere(query);
+  const rows = await prisma.order.findMany({
+    where,
+    include: { items: true },
+    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+    take: 5000,
+  });
+  const header = ['OrderCode', 'CreatedAt', 'CustomerName', 'Phone', 'Email', 'Status', 'PaymentStatus', 'ShippingMethod', 'FreeShip', 'TrackingCode', 'SubtotalVND', 'DiscountVND', 'FinalAmountVND', 'Items'];
+  const lines = [
+    header.map(csvEscapeCell).join(','),
+    ...rows.map(o => [
+      o.orderCode,
+      new Date(o.createdAt).toISOString(),
+      o.customerName,
+      o.customerPhone,
+      o.customerEmail ?? '',
+      o.status,
+      o.paymentStatus,
+      o.shippingMethod,
+      o.isFreeShipApplied ? 'YES' : 'NO',
+      o.trackingCode ?? '',
+      o.subtotal,
+      o.discountAmount,
+      o.finalAmount,
+      o.items.map(i => `${i.productTitle} (${i.variantName}) x${i.quantity}`).join('; '),
+    ].map(csvEscapeCell).join(',')),
+  ];
+  return Buffer.from('\uFEFF' + lines.join('\r\n'), 'utf8');
+}
 export async function orders(query: z.infer<typeof staffOrderQuery>) {
-  const where: Prisma.OrderWhereInput = { status: query.status, ...(query.q ? { OR: [{ orderCode: { contains: query.q, mode: 'insensitive' } }, { customerName: { contains: query.q, mode: 'insensitive' } }, { customerPhone: { contains: query.q } }] } : {}) };
-  const [rows, total] = await prisma.$transaction([prisma.order.findMany({ where, include: { items: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }), prisma.order.count({ where })]);
-  return { data: rows.map(publicOrder), meta: { page: query.page, limit: query.limit, total } };
+  const where = buildOrderWhere(query);
+  const [[rows, total], counts] = await Promise.all([
+    prisma.$transaction([
+      prisma.order.findMany({ where, include: { items: true }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], skip: (query.page - 1) * query.limit, take: query.limit }),
+      prisma.order.count({ where }),
+    ]),
+    orderSavedViewCounts(query),
+  ]);
+  return { data: rows.map(publicOrder), meta: { page: query.page, limit: query.limit, total }, counts };
+}
+export async function bulkConfirm(orderIds: string[], actor: User) {
+  staffRole(actor);
+  const uniqueIds = [...new Set(orderIds)];
+  const confirmedIds: string[] = [];
+  const confirmedOrders: ReturnType<typeof publicOrder>[] = [];
+  const skipped: { id: string; reason: string }[] = [];
+  for (const id of uniqueIds) {
+    try {
+      const updated = await confirm(id, actor);
+      confirmedIds.push(id);
+      confirmedOrders.push(updated);
+    } catch (err) {
+      skipped.push({ id, reason: err instanceof AppError ? err.message : 'Không thể xác nhận đơn hàng.' });
+    }
+  }
+  return { confirmedIds, confirmedOrders, skipped };
 }
 export async function orderDetail(id: string) {
   const order = await prisma.order.findUnique({ where: { id }, include: { items: true } });

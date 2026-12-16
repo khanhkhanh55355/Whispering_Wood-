@@ -316,16 +316,17 @@ export function updateStaticGradients(
   palette: ForestPalette
 ): void {
   const { width, height, dpr, isDarkTheme } = state;
+  const skyHorizon = isDarkTheme ? palette.bgCanvas : palette.skyHorizon;
   const g = ctx.createLinearGradient(0, height - 110, 0, height);
-  g.addColorStop(0, rgba(palette.bgCanvas, 0));
-  g.addColorStop(1, rgba(palette.meadowGround, 0.9));
+  g.addColorStop(0, rgba(skyHorizon, 0));
+  g.addColorStop(1, rgba(palette.meadowGround, isDarkTheme ? 0.9 : 0.86));
   assets.cachedHorizonGrad = g;
 
-  const veilCol = isDarkTheme ? mixHex(palette.bgElevated, palette.textSecondary, 0.45) : palette.bgSurface;
+  const veilCol = isDarkTheme ? mixHex(palette.bgElevated, palette.textSecondary, 0.45) : palette.skyHorizon;
   const vg = ctx.createLinearGradient(0, height * 0.74, 0, height);
   vg.addColorStop(0, rgba(veilCol, 0));
-  vg.addColorStop(0.55, rgba(veilCol, isDarkTheme ? 0.06 : 0.24));
-  vg.addColorStop(1, rgba(veilCol, isDarkTheme ? 0.11 : 0.34));
+  vg.addColorStop(0.55, rgba(veilCol, isDarkTheme ? 0.06 : 0.1));
+  vg.addColorStop(1, rgba(veilCol, isDarkTheme ? 0.11 : 0.16));
   assets.cachedVeilGrad = vg;
 
   assets.cachedGroundLayers = {};
@@ -337,9 +338,9 @@ export function updateStaticGradients(
     for (const layer of ["far", "mid", "near"] as const) {
       const topCol =
         layer === "far"
-          ? mixHex(palette.bgCanvas, palette.meadowGround, 0.5)
+          ? mixHex(skyHorizon, palette.meadowGround, isDarkTheme ? 0.5 : 0.56)
           : layer === "mid"
-            ? mixHex(palette.bgCanvas, palette.meadowGround, 0.76)
+            ? mixHex(skyHorizon, palette.meadowGround, isDarkTheme ? 0.76 : 0.82)
             : palette.meadowGround;
       const botCol = mixHex(topCol, palette.meadowGround, 0.7);
       const topY = (layer === "far" ? height - 42 : layer === "mid" ? height - 26 : height - 12) - stripTop;
@@ -379,12 +380,13 @@ export function drawGroundLayer(
     ctx.drawImage(gl.canvas, 0, gl.stripTop, state.width, gl.stripH);
     return;
   }
-  const { width, height } = state;
+  const { width, height, isDarkTheme } = state;
+  const skyHorizon = isDarkTheme ? palette.bgCanvas : palette.skyHorizon;
   const topCol =
     layer === "far"
-      ? mixHex(palette.bgCanvas, palette.meadowGround, 0.5)
+      ? mixHex(skyHorizon, palette.meadowGround, isDarkTheme ? 0.5 : 0.56)
       : layer === "mid"
-        ? mixHex(palette.bgCanvas, palette.meadowGround, 0.76)
+        ? mixHex(skyHorizon, palette.meadowGround, isDarkTheme ? 0.76 : 0.82)
         : palette.meadowGround;
   const botCol = mixHex(topCol, palette.meadowGround, 0.7);
   const steps = 28;

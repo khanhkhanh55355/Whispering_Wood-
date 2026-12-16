@@ -1,121 +1,204 @@
 "use client";
 import { useLocale } from "@/features/account/AppProviders";
+import dynamic from "next/dynamic";
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
+import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
-import { ErpHeading, ErpState, Pager } from "@/components/admin/ErpUi";
+import { ErpHeading, ErpState, ErpTabs, Pager } from "@/components/admin/ErpUi";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
-import { AccountsEditor } from "./AccountsEditor";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { emitToast } from "@/lib/toast";
+import { HTTPS_URL_PATTERN, SLUG_PATTERN, failValidation, isValidHotline, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
 import type { PolicyPage, PolicyInput } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
+
+const StorefrontMediaEditor = dynamic(
+  () => import("./StorefrontMediaEditor").then((m) => m.StorefrontMediaEditor),
+  { ssr: false, loading: () => <ErpState loading /> },
+);
+
+type SettingsTab = "store" | "media" | "policies" | "audit";
+const SETTINGS_TABS: SettingsTab[] = ["store", "media", "policies", "audit"];
+
 export function SettingsPage() {
   const { t: copy } = useLocale();
-  const settings = useAdminResource(adminApi.settings, "settings");
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const tabParam = params.get("tab");
+  const activeTab: SettingsTab =
+    tabParam && SETTINGS_TABS.includes(tabParam as SettingsTab)
+      ? (tabParam as SettingsTab)
+      : "store";
+  const selectTab = (nextTab: SettingsTab) => {
+    const next = new URLSearchParams(params.toString());
+    if (nextTab === "store") next.delete("tab");
+    else next.set("tab", nextTab);
+    const qs = next.toString();
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  };
+  const settings = useAdminResource(
+    adminApi.settings,
+    "settings",
+    activeTab === "store",
+  );
   const form = useAuthForm();
   return (
     <>
       <ErpHeading title={copy("erp298")} />
-      <ErpState {...settings} />
-      {settings.data && (
-        <form
-          key={settings.data.data.updatedAt}
-          className="erp-panel erp-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const d = new FormData(e.currentTarget);
-            void form.run(async () => {
-              await adminApi.updateSettings({
-                reservationMinutes: Number(d.get("minutes")),
-                isMaintenanceMode: d.has("maintenance"),
-                maintenanceMessage: String(d.get("message")) || null,
-                holidayDates: String(d.get("holidays"))
-                  .split(/[\s,]+/)
-                  .filter(Boolean),
-                messengerPageUrl: String(d.get("messenger")) || null,
-                b2bHotline: String(d.get("hotline")) || null,
-                shopBirthdayMonth: Number(d.get("month")),
-                shopBirthdayDay: Number(d.get("day")),
-              });
-              settings.retry();
-              form.setSuccess(copy("erp299"));
-            });
-          }}
-        >
-          <h2>{copy("erp300")}</h2>
-          <Input
-            label={copy("erp301")}
-            name="minutes"
-            type="number"
-            min={5}
-            max={20}
-            step={1}
-            defaultValue={settings.data.data.reservationMinutes}
-            required
-          />
-          <label>
-            <span>
-              <input
-                type="checkbox"
-                name="maintenance"
-                defaultChecked={settings.data.data.isMaintenanceMode}
-              />{" "}
-              {copy("erp302")}</span>
-          </label>
-          <Input
-            label={copy("erp303")}
-            name="message"
-            defaultValue={settings.data.data.maintenanceMessage ?? ""}
-          />
-          <Input
-            label={copy("erp304")}
-            name="holidays"
-            defaultValue={settings.data.data.holidayDates?.join(", ") ?? ""}
-          />
-          <Input
-            label={copy("messengerLink")}
-            name="messenger"
-            type="url"
-            defaultValue={settings.data.data.messengerPageUrl ?? ""}
-          />
-          <Input
-            label={copy("cooperationPhone")}
-            name="hotline"
-            defaultValue={settings.data.data.b2bHotline ?? ""}
-          />
-          <div className="erp-grid">
-            <Input
-              label={copy("erp305")}
-              name="month"
-              type="number"
-              min={1}
-              max={12}
-              step={1}
-              defaultValue={settings.data.data.shopBirthdayMonth}
-              required
-            />
-            <Input
-              label={copy("erp306")}
-              name="day"
-              type="number"
-              min={1}
-              max={31}
-              step={1}
-              defaultValue={settings.data.data.shopBirthdayDay}
-              required
-            />
-          </div>
-          <ErpState error={form.error} />
-          {form.success && <p role="status">{form.success}</p>}
-          <Button type="submit" state={form.busy ? "loading" : "default"}>
-            {copy("erp307")}</Button>
-        </form>
+      <ErpTabs
+        label={copy("erpTabAria")}
+        active={activeTab}
+        onSelect={selectTab}
+        tabs={[
+          { key: "store", label: copy("erpSettingsTabStore") },
+          { key: "media", label: copy("erpSettingsTabMedia") },
+          { key: "policies", label: copy("erpSettingsTabPolicies") },
+          { key: "audit", label: copy("erpSettingsTabAudit") },
+        ]}
+      />
+      {activeTab === "store" && (
+        <>
+          <ErpState {...settings} />
+          {settings.data && (
+            <form
+              key={settings.data.data.updatedAt}
+              className="erp-panel erp-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const d = new FormData(e.currentTarget);
+                void form.run(async () => {
+                  const reservationMinutes = Number(d.get("minutes"));
+                  if (!Number.isInteger(reservationMinutes) || reservationMinutes < 5 || reservationMinutes > 20) {
+                    failValidation("Thời gian giữ chỗ phải là số nguyên từ 5 đến 20 phút.");
+                  }
+                  const holidayDates = String(d.get("holidays") ?? "")
+                    .split(/[\s,]+/)
+                    .filter(Boolean);
+                  if (holidayDates.length > 366 || holidayDates.some((item) => !isValidIsoDate(item))) {
+                    failValidation("Ngày nghỉ lễ phải đúng định dạng YYYY-MM-DD (tối đa 366 ngày).");
+                  }
+                  if (new Set(holidayDates).size !== holidayDates.length) {
+                    failValidation("Danh sách ngày nghỉ lễ có ngày bị trùng.");
+                  }
+                  const maintenanceMessage = optionalTrimmed(d.get("message"));
+                  if (maintenanceMessage && maintenanceMessage.length > 2000) failValidation("Thông báo tạm nghỉ tối đa 2000 ký tự.");
+                  const messengerPageUrl = optionalTrimmed(d.get("messenger"));
+                  if (messengerPageUrl && !isValidHttpsUrl(messengerPageUrl)) failValidation("Liên kết Messenger phải dùng HTTPS hợp lệ.");
+                  const b2bHotline = optionalTrimmed(d.get("hotline"));
+                  if (b2bHotline && !isValidHotline(b2bHotline)) failValidation("Hotline phải là số điện thoại VN hợp lệ (10 số hoặc đầu số 1800/1900).");
+                  const shopBirthdayMonth = Number(d.get("month"));
+                  const shopBirthdayDay = Number(d.get("day"));
+                  if (!isValidMonthDay(shopBirthdayMonth, shopBirthdayDay)) {
+                    failValidation("Ngày/tháng sinh nhật Shop không tồn tại trên lịch.");
+                  }
+                  await adminApi.updateSettings({
+                    reservationMinutes,
+                    isMaintenanceMode: d.has("maintenance"),
+                    maintenanceMessage,
+                    holidayDates,
+                    messengerPageUrl,
+                    b2bHotline,
+                    shopBirthdayMonth,
+                    shopBirthdayDay,
+                  });
+                  invalidateStoreConfig();
+                  settings.retry();
+                  form.setSuccess(copy("erp299"));
+                  emitToast({ message: copy("erp299"), tone: "celestial" });
+                });
+              }}
+            >
+              <h2>{copy("erp300")}</h2>
+              <div className="erp-grid">
+                <Input
+                  label={copy("erp301")}
+                  name="minutes"
+                  type="number"
+                  min={5}
+                  max={20}
+                  step={1}
+                  defaultValue={settings.data.data.reservationMinutes}
+                  required
+                />
+                <Input
+                  label={copy("erp304")}
+                  name="holidays"
+                  placeholder="YYYY-MM-DD, YYYY-MM-DD"
+                  defaultValue={settings.data.data.holidayDates?.join(", ") ?? ""}
+                />
+              </div>
+              <label>
+                <span>
+                  <input
+                    type="checkbox"
+                    name="maintenance"
+                    defaultChecked={settings.data.data.isMaintenanceMode}
+                  />{" "}
+                  {copy("erp302")}
+                </span>
+              </label>
+              <Input
+                label={copy("erp303")}
+                name="message"
+                maxLength={2000}
+                defaultValue={settings.data.data.maintenanceMessage ?? ""}
+              />
+              <div className="erp-grid">
+                <Input
+                  label={copy("messengerLink")}
+                  name="messenger"
+                  type="url"
+                  pattern={HTTPS_URL_PATTERN}
+                  maxLength={2000}
+                  defaultValue={settings.data.data.messengerPageUrl ?? ""}
+                />
+                <Input
+                  label={copy("cooperationPhone")}
+                  name="hotline"
+                  type="tel"
+                  maxLength={30}
+                  defaultValue={settings.data.data.b2bHotline ?? ""}
+                />
+              </div>
+              <div className="erp-grid">
+                <Input
+                  label={copy("erp305")}
+                  name="month"
+                  type="number"
+                  min={1}
+                  max={12}
+                  step={1}
+                  defaultValue={settings.data.data.shopBirthdayMonth}
+                  required
+                />
+                <Input
+                  label={copy("erp306")}
+                  name="day"
+                  type="number"
+                  min={1}
+                  max={31}
+                  step={1}
+                  defaultValue={settings.data.data.shopBirthdayDay}
+                  required
+                />
+              </div>
+              <ErpState error={form.error} />
+              {form.success && <p role="status">{form.success}</p>}
+              <Button type="submit" state={form.busy ? "loading" : "default"}>
+                {copy("erp307")}
+              </Button>
+            </form>
+          )}
+        </>
       )}
-      <AccountsEditor group="staff" />
-      <PoliciesEditor />
-      <AuditLogTable />
+      {activeTab === "media" && <StorefrontMediaEditor />}
+      {activeTab === "policies" && <PoliciesEditor />}
+      {activeTab === "audit" && <AuditLogTable />}
     </>
   );
 }
@@ -199,11 +282,20 @@ function PolicyForm({
         e.preventDefault();
         const d = new FormData(e.currentTarget);
         void form.run(async () => {
-          await adminApi.savePolicy(p?.slug ?? String(d.get("slug")), {
-            translations: translations.filter(
-              (t) => t.title.trim() || t.bodyMarkdown.trim(),
-            ),
-          });
+          const slug = p?.slug ?? requireTrimmed(d.get("slug"), "Vui lòng nhập đường dẫn chính sách.", 200);
+          if (!isValidSlug(slug)) failValidation("Slug chính sách chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
+          const filled = translations
+            .filter((t) => t.title.trim() || t.bodyMarkdown.trim())
+            .map((t) => ({ locale: t.locale, title: t.title.trim(), bodyMarkdown: t.bodyMarkdown.trim() }));
+          if (!filled.length) failValidation("Vui lòng nhập ít nhất một bản dịch chính sách.");
+          if (filled.some((t) => !t.title || !t.bodyMarkdown)) {
+            failValidation("Mỗi ngôn ngữ đã nhập cần đủ cả tiêu đề và nội dung.");
+          }
+          if (!p && !filled.some((t) => t.locale === "vi")) {
+            failValidation("Trang chính sách mới bắt buộc có bản tiếng Việt.");
+          }
+          await adminApi.savePolicy(slug, { translations: filled });
+          emitToast({ message: copy("erpToastSaved"), tone: "celestial" });
           saved();
         });
       }}
@@ -212,6 +304,8 @@ function PolicyForm({
         label={copy("erp311")}
         name="slug"
         defaultValue={p?.slug}
+        pattern={SLUG_PATTERN}
+        maxLength={200}
         readOnly={!!p}
         required
       />
@@ -230,12 +324,14 @@ function PolicyForm({
         label={copy("erp312")}
         value={current?.title ?? ""}
         onChange={(e) => update("title", e.target.value)}
+        maxLength={255}
       />
       <label>
         {copy("erp193")}<textarea
           className="ww-input"
           value={current?.bodyMarkdown ?? ""}
           onChange={(e) => update("bodyMarkdown", e.target.value)}
+          maxLength={200000}
         />
       </label>
       <p>

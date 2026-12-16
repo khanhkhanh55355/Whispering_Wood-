@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Button } from '@/components/ui/Button';
 import { useLocale, useAccount } from './AppProviders';
 import { useAuthForm, validPassword, safeNext } from './useAuthForm';
+import { MIN_BIRTHDAY, PHONE_PATTERN, failValidation, isValidPhone, optionalTrimmed, requireTrimmed, todayVn } from '@/lib/validation';
 type GoogleApi = { accounts: { id: { initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void; renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number }) => void } } };
 declare global { interface Window { google?: GoogleApi } }
 function GoogleSignIn() {
@@ -53,8 +54,13 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
           const result = await authApi.login({ email, password }); acceptSession(result.data);
           router.replace(result.data.user.mustChangePassword ? '/dang-nhap?changePassword=1' : result.data.user.role !== 'MEMBER' ? '/admin' : safeNext(new URLSearchParams(window.location.search).get('next')));
         } else if (mode === 'register') {
-          await authApi.register({ email, password, fullName: String(data.get('fullName')).trim(), preferredLocale: locale,
-            ...(data.get('phone') ? { phone: String(data.get('phone')) } : {}), ...(data.get('birthday') ? { birthday: String(data.get('birthday')) } : {}) });
+          const fullName = requireTrimmed(data.get('fullName'), 'Vui lòng nhập họ và tên.', 255);
+          const phone = optionalTrimmed(data.get('phone'));
+          if (phone && !isValidPhone(phone)) failValidation('Số điện thoại VN phải gồm 10 số (03/05/07/08/09).');
+          const birthday = optionalTrimmed(data.get('birthday'));
+          if (birthday && (birthday < MIN_BIRTHDAY || birthday > todayVn())) failValidation('Ngày sinh không hợp lệ.');
+          await authApi.register({ email, password, fullName, preferredLocale: locale,
+            ...(phone ? { phone } : {}), ...(birthday ? { birthday } : {}) });
           form.setSuccess(t('registered'));
         } else if (tokens.reset) { await authApi.resetPassword({ token: tokens.reset, password }); setTokens({ verify: '', reset: '' }); form.setSuccess(t('resetDone')); }
         else { await authApi.forgotPassword({ email }); form.setSuccess(t('resetSent')); }
@@ -63,7 +69,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
       {mode === 'register' && <Input label={t('fullName')} name="fullName" autoComplete="name" required maxLength={255} />}
       {!tokens.reset && <Input label={t('email')} name="email" type="email" autoComplete="email" required maxLength={254} />}
       {(mode !== 'forgot' || tokens.reset) && <Input label={t('password')} name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required maxLength={72} hint={mode !== 'login' ? t('passwordHint') : undefined} />}
-      {mode === 'register' && <><Input label={t('phone')} name="phone" type="tel" autoComplete="tel" pattern="0[35789][0-9]{8}" /><Input label={t('birthday')} name="birthday" type="date" max={new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())} /></>}
+      {mode === 'register' && <><Input label={t('phone')} name="phone" type="tel" autoComplete="tel" pattern={PHONE_PATTERN} maxLength={10} /><Input label={t('birthday')} name="birthday" type="date" min={MIN_BIRTHDAY} max={todayVn()} /></>}
       <Button type="submit" state={form.busy ? 'loading' : form.error ? 'error' : form.success ? 'success' : 'default'}>{t(mode === 'forgot' ? tokens.reset ? 'reset' : 'sendReset' : mode)}</Button>
     </form>
     {mode !== 'forgot' && <GoogleSignIn />}
@@ -78,5 +84,5 @@ function ChangePasswordForm() {
     const password = String(data.get('newPassword')); if (!validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
     const session = (await authApi.changePassword({ currentPassword: String(data.get('currentPassword')), password })).data;
     acceptSession(session); router.replace(session.user.role === 'MEMBER' ? '/tai-khoan' : '/admin');
-  }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
+  }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required maxLength={72} /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required maxLength={72} hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
 }

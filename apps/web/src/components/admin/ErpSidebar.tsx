@@ -2,15 +2,17 @@
 import { useLocale } from "@/features/account/AppProviders";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { LogOut, Search, Store } from "lucide-react";
 import { useAccount } from "@/features/account/AppProviders";
-import { useResource, useAuthForm } from "@/features/staff/useErp";
+import { useResource, useAuthForm, useVisiblePolling, ErpNotificationsContext } from "@/features/staff/useErp";
 import { staffApi } from "@/lib/api/staff.api";
 import { adminApi } from "@/lib/api/admin.api";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/Button";
-import { ErpState } from "./ErpUi";
+import { ErpState, type StatusTone } from "./ErpUi";
+import { CommandPalette } from "./CommandPalette";
 export function ErpSidebar({ children }: { children: React.ReactNode }) {
   const { t: copy, label } = useLocale();
 const navigation = [
@@ -20,14 +22,30 @@ const navigation = [
   ["04", "/san-pham", copy("erp11")],
   ["05", "/khuyen-mai", copy("erp12")],
   ["06", "/doi-soat", copy("erp13")],
-  ["07", "/cai-dat", copy("erp14")],
+  ["07", "/tai-khoan", copy("erpAccountsNav")],
+  ["08", "/cai-dat", copy("erp14")],
 ];
   const path = usePathname();
   const router = useRouter();
   const { user, loading, logout } = useAccount();
   const form = useAuthForm();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const prevBadgeCounts = useRef<Record<string, number>>({});
+  const [pingedBadges, setPingedBadges] = useState<Record<string, boolean>>({});
+  useEffect(() => setMenuOpen(false), [path]);
   const login = path === "/admin/dang-nhap";
+  useEffect(() => {
+    if (login) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [login]);
   const notifications = useResource(
     () => staffApi.dashboard(),
     `notifications:${user?.id}`,
@@ -39,21 +57,68 @@ const navigation = [
     `admin-notifications:${user?.id}`,
     !login && user?.role === "ADMIN" && !user.mustChangePassword,
   );
+  const adminDashboard = useResource(
+    () => adminApi.dashboard(),
+    `admin-dashboard:${user?.id}`,
+    !login && user?.role === "ADMIN" && !user.mustChangePassword,
+  );
   const retryAdminNotifications = adminNotifications.retry;
-  useEffect(() => {
-    if (login || user?.role !== "ADMIN") return;
-    const timer = setInterval(retryAdminNotifications, 15000);
-    return () => clearInterval(timer);
-  }, [login, user?.role, retryAdminNotifications]);
+  const retryAdminDashboard = adminDashboard.retry;
+  useVisiblePolling(retryAdminNotifications, 15000, !login && user?.role === "ADMIN" && !user.mustChangePassword);
+  useVisiblePolling(retryAdminDashboard, 15000, !login && user?.role === "ADMIN" && !user.mustChangePassword);
   useEffect(() => {
     if (!loading && !login && (!user || user.mustChangePassword))
       router.replace("/admin/dang-nhap");
   }, [loading, login, user, router]);
+  useVisiblePolling(retryNotifications, 15000, !login && user?.role === "STAFF" && !user.mustChangePassword);
+  const navBadges: Partial<Record<string, { count: number; tone: StatusTone }>> = {};
+  if (user?.role === "STAFF" && notifications.data) {
+    const d = notifications.data.data;
+    if (d.awaitingConfirmation > 0)
+      navBadges["02"] = { count: d.awaitingConfirmation, tone: "gold" };
+    const openSupport = d.openLiveChats + d.openTickets;
+    if (openSupport > 0)
+      navBadges["03"] = { count: openSupport, tone: "celestial" };
+  }
+  if (user?.role === "ADMIN") {
+    const awaiting = adminNotifications.data?.meta?.total ?? 0;
+    if (awaiting > 0) navBadges["02"] = { count: awaiting, tone: "gold" };
+    const d = adminDashboard.data?.data;
+    if (d) {
+      const lowStockTotal =
+        typeof d.lowStockCount === "number"
+          ? d.lowStockCount
+          : Array.isArray(d.lowStock)
+            ? d.lowStock.length
+            : 0;
+      if (lowStockTotal > 0)
+        navBadges["04"] = { count: lowStockTotal, tone: "rose" };
+      if (typeof d.unmatchedPayments === "number" && d.unmatchedPayments > 0)
+        navBadges["06"] = { count: d.unmatchedPayments, tone: "error" };
+    }
+  }
+  const badgeSignature = `${navBadges["02"]?.count ?? 0}:${navBadges["03"]?.count ?? 0}:${navBadges["04"]?.count ?? 0}:${navBadges["06"]?.count ?? 0}`;
   useEffect(() => {
-    if (login || user?.role !== "STAFF") return;
-    const timer = setInterval(retryNotifications, 15000);
-    return () => clearInterval(timer);
-  }, [login, user?.role, retryNotifications]);
+    const nextCounts: Record<string, number> = {
+      "02": navBadges["02"]?.count ?? 0,
+      "03": navBadges["03"]?.count ?? 0,
+      "04": navBadges["04"]?.count ?? 0,
+      "06": navBadges["06"]?.count ?? 0,
+    };
+    const increased: Record<string, boolean> = {};
+    for (const [k, count] of Object.entries(nextCounts)) {
+      if (k in prevBadgeCounts.current && count > prevBadgeCounts.current[k]) {
+        increased[k] = true;
+      }
+    }
+    prevBadgeCounts.current = nextCounts;
+    if (Object.keys(increased).length) {
+      setPingedBadges(increased);
+      const timer = window.setTimeout(() => setPingedBadges({}), 900);
+      return () => window.clearTimeout(timer);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [badgeSignature]);
   if (login) return <div className="erp-login">{children}</div>;
   if (loading) return <ErpState loading />;
   if (!user || user.mustChangePassword)
@@ -69,6 +134,7 @@ const navigation = [
   const adminOnly = [
     "/admin/khuyen-mai",
     "/admin/doi-soat",
+    "/admin/tai-khoan",
     "/admin/cai-dat",
   ].includes(path);
   return (
@@ -96,6 +162,7 @@ const navigation = [
         >
           {navigation.map(([number, suffix, title], index) => {
             if (user.role === "STAFF" && index > 3) return null;
+            const badge = navBadges[number];
             return (
               <div key={number}>
                 {(index === 0 || index === 3) && (
@@ -111,57 +178,61 @@ const navigation = [
                   aria-current={path === `/admin${suffix}` ? "page" : undefined}
                   href={`/admin${suffix}`}
                 >
-                  <span>{number}</span>
-                  {title}
+                  <span className="erp-nav-num">{number}</span>
+                  <span className="erp-nav-label">{title}</span>
+                  {badge && (
+                    <span
+                      className="erp-nav-badge"
+                      data-tone={badge.tone}
+                      data-ping={pingedBadges[number] ? "true" : undefined}
+                    >
+                      <span className="erp-status-dot" aria-hidden="true" />
+                      {badge.count > 99 ? "99+" : badge.count}
+                    </span>
+                  )}
                 </Link>
               </div>
             );
           })}
         </nav>
-        <Link href="/">{copy("erp27")}</Link>
-        <Button
-          variant="secondary"
-          state={form.busy ? "loading" : "default"}
-          onClick={() => {
-            void form.run(async () => {
-              await logout();
-              router.replace("/admin/dang-nhap");
-            });
-          }}
-        >
-          {copy("erp28")}</Button>
-        <ErpState error={form.error} />
+        <div className="erp-sidebar-footer">
+          <Link href="/" className="erp-sidebar-action">
+            <Store size={16} aria-hidden="true" />
+            <span>{copy("erp27")}</span>
+          </Link>
+          <Button
+            variant="secondary"
+            className="erp-sidebar-action erp-sidebar-logout"
+            state={form.busy ? "loading" : "default"}
+            onClick={() => {
+              void form.run(async () => {
+                await logout();
+                router.replace("/admin/dang-nhap");
+              });
+            }}
+          >
+            <LogOut size={16} aria-hidden="true" />
+            <span>{copy("erp28")}</span>
+          </Button>
+          <ErpState error={form.error} />
+        </div>
       </aside>
       <div className="erp-column">
         <header className="erp-topbar">
-          <form action="/admin/don-hang" method="get">
-            <label className="sr-only" htmlFor="erp-search">
-              {copy("erp29")}</label>
-            <input
-              className="ww-input"
-              id="erp-search"
-              name="q"
-              type="search"
-              placeholder={copy("erp30")}
-            />
-            <Button variant="secondary" type="submit">
-              {copy("erp31")}</Button>
-          </form>
-          <div className="erp-actions">
-            {user.role === "STAFF" && (
-              <Link href="/admin/ho-tro" aria-live="polite">
-                {notifications.data
-                  ? `${notifications.data.data.awaitingConfirmation} ${copy("erp61")} · ${notifications.data.data.openLiveChats + notifications.data.data.openTickets} ${copy("erp66")}`
-                  : copy("erp32")}
-              </Link>
-            )}
-            {user.role === "ADMIN" && (
-              <Link href="/admin/don-hang" aria-live="polite">
-                {adminNotifications.data?.meta?.total ?? "—"} {copy("erp34")}</Link>
-            )}
-            <LocaleSwitcher /><ThemeToggle />
+          <div className="erp-topbar-utilities">
+            <button
+              type="button"
+              className="erp-cmd-trigger"
+              onClick={() => setCmdOpen(true)}
+            >
+              <Search size={14} aria-hidden="true" />
+              <span>{copy("erpCmdOpen")}</span>
+            </button>
+            <LocaleSwitcher compact />
+            <ThemeToggle compact className="ww-header-icon" />
           </div>
         </header>
+        <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
         <main id="erp-main" className="erp-main">
           {adminOnly && user.role !== "ADMIN" ? (
             <div className="erp-panel" role="alert">
@@ -169,7 +240,9 @@ const navigation = [
               <p>{copy("erp36")}</p>
             </div>
           ) : (
-            children
+            <ErpNotificationsContext.Provider value={{ staff: notifications, admin: adminNotifications, adminDashboard }}>
+              {children}
+            </ErpNotificationsContext.Provider>
           )}
         </main>
       </div>

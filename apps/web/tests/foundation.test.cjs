@@ -24,6 +24,36 @@ const client = load('src/lib/api/client.ts');
 const nativeFetch = global.fetch; const originalUrl = process.env.NEXT_PUBLIC_API_URL;
 afterEach(() => { global.fetch = nativeFetch; delete global.window; if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL; else process.env.NEXT_PUBLIC_API_URL = originalUrl; });
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+
+test('concurrent GETs coalesce, resolved reads refresh and mutations isolate pending reads', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  global.window = { dispatchEvent() {} };
+  const pending = [];
+  global.fetch = (_url, init) => init.method === 'POST'
+    ? Promise.resolve(json({ success: true, data: null }))
+    : new Promise(resolve => pending.push(resolve));
+  const a = client.get('/cart'); const b = client.get('/cart');
+  assert.equal(pending.length, 1);
+  await client.post('/auth/logout', {});
+  const nextSession = client.get('/cart');
+  assert.equal(pending.length, 2);
+  pending[0](json({ success: true, data: ['old'] }));
+  pending[1](json({ success: true, data: ['new'] }));
+  assert.deepEqual((await a).data, ['old']); assert.deepEqual((await b).data, ['old']);
+  assert.deepEqual((await nextSession).data, ['new']);
+  const fresh = client.get('/cart'); assert.equal(pending.length, 3);
+  pending[2](json({ success: true, data: [] })); await fresh;
+});
+
+test('checkout and lookup errors retain their distinct recovery messages in every locale', () => {
+  const { errorText, translate } = load('src/lib/i18n.ts');
+  for (const locale of ['vi','en','zh','ko']) {
+    for (const [code,key] of [['DISCOUNT_LIMIT_NOT_CONFIGURED','discountUnavailable'], ['INSUFFICIENT_POINTS','pointsInsufficient'], ['VOUCHER_INVALID_OR_EXPIRED','voucherInvalid'], ['ORDER_LOOKUP_NOT_FOUND','orderLookupNotFound']]) {
+      assert.equal(errorText(locale, new client.AppError(code,'server message',400)), translate(locale,key));
+      assert.notEqual(errorText(locale, new client.AppError(code,'server message',400)), translate(locale,'voucherBody'));
+    }
+  }
+});
 test('API preserves pagination and sends cookies, headers and encoded filters', async () => {
   process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1/';
   let request;
@@ -75,8 +105,14 @@ test('ticket window keeps the original completion deadline through refund and fa
   assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: false }, start), false);
 });
 test('locale parity, Vietnamese fallback, integer money and Vietnam timezone', () => {
-  const { getDictionary, resolveLocale, localizedContent } = load('src/lib/i18n.ts'); const base = Object.keys(getDictionary('vi').ui).sort();
+  const { getDictionary, resolveLocale, localizedContent, localeCodes } = load('src/lib/i18n.ts'); const base = Object.keys(getDictionary('vi').ui).sort();
   for (const locale of ['vi', 'en', 'zh', 'ko']) { const dict = getDictionary(locale); assert.deepEqual(Object.keys(dict.ui).sort(), base); assert.ok(Object.values(dict.ui).every(value => value && !value.includes('??'))); }
+  assert.deepEqual(localeCodes, { vi: 'VN', en: 'EN', zh: 'ZH', ko: 'KO' });
+  const { resolveCategoryItem, resolveCategoryMessageKey } = load('src/features/catalog/categoryNav.ts');
+  assert.equal(resolveCategoryItem('oracle')?.code, 'ORACLE');
+  assert.equal(resolveCategoryItem('ACCESSORY')?.slug, 'phu-kien');
+  assert.equal(resolveCategoryMessageKey('phu-kien'), 'ACCESSORY');
+  assert.equal(resolveCategoryMessageKey('unknown'), null);
   assert.equal(resolveLocale('ja'), 'vi'); assert.equal(localizedContent({ vi: 'Gốc' }, 'ko'), 'Gốc');
   const { formatMoney, formatDate } = load('src/lib/format.ts'); assert.match(formatMoney(3000000000), /VNĐ$/); assert.throws(() => formatMoney(1.5), RangeError); assert.throws(() => formatMoney(NaN), RangeError);
   assert.match(formatDate('2026-12-01T20:00:00Z', 'en'), /2 Dec 2026/);

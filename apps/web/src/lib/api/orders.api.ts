@@ -12,4 +12,5 @@ export const ordersApi = {
   detail: (code: string, guestOrderToken?: string) => get<O.OrderDetail>(`/orders/${segment(code)}`, undefined, { guestOrderToken }),
   lookup: (body: O.GuestOrderLookup) => post<O.OrderDetail>('/orders/lookup', body),
   cancel: (code: string, body: O.CancelOrderRequest = {}) => post<O.Order>(`/orders/${segment(code)}/cancel`, body),
+  claimAccount: (code: string, body: O.ClaimAccountRequest, guestOrderToken?: string) => post<O.ClaimAccountResponse>(`/orders/${segment(code)}/claim-account`, body, { guestOrderToken }),
 };

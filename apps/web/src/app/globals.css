@@ -1,7 +1,6 @@
 @import "tailwindcss";
 @import "../styles/noctra-woods.css";
 @import "../styles/storefront.css";
-@import "../styles/erp.css";
 
 html,
 body {
@@ -64,6 +63,8 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-error { color: var(--accent-error); overflow-wrap: anywhere; }
 .ww-success { color: var(--accent-celestial); }
 .ww-modal { position: fixed; inset: 0; width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 32px); margin: auto; padding: 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); color: var(--text-primary); border-radius: 0; overflow-y: auto; }
+.ww-modal[data-size="lg"] { width: min(860px, calc(100% - 24px)); }
+.ww-modal[data-size="xl"] { width: min(1040px, calc(100% - 24px)); }
 .ww-modal::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }
 .ww-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
 .ww-modal-heading h2 { font-size: 28px; line-height: 1.1; }
@@ -89,14 +90,50 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-footer-wordmark { font-family: var(--font-philosopher), system-ui, sans-serif; font-size: clamp(24px, 7vw, 100px); line-height: 1.1; padding-top: 32px; text-align: center; }
 .ww-skip { position: fixed; left: 12px; top: -100px; z-index: 100; background: var(--bg-surface); padding: 12px; }
 .ww-skip:focus { top: 12px; }
-.ww-chat { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; width: min(400px, calc(100vw - 32px)); }
-.ww-chat-panel { display: grid; grid-template-rows: auto minmax(80px, 1fr) auto; max-height: min(700px, calc(100dvh - 32px)); background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: var(--card-shadow); }
-.ww-chat-header, .ww-chat-composer { padding: 16px; border-bottom: 1px solid var(--border-subtle); }
-.ww-chat-messages { overflow-y: auto; min-height: 100px; padding: 16px; overscroll-behavior: contain; }
-.ww-message { margin: 12px 0; padding: 10px; background: var(--bg-elevated); overflow-wrap: anywhere; white-space: pre-wrap; }
-.ww-message[data-sender="CUSTOMER"] { border: 1px solid var(--border-subtle); }
-.ww-message time { display: block; color: var(--text-secondary); font-size: 12px; }
-.ww-message a { display: flex; min-height: 44px; align-items: center; color: var(--accent-celestial); }
+.ww-chat { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 40; width: min(384px, calc(100vw - 32px)); }
+.ww-chat-panel { display: grid; grid-template-rows: auto minmax(220px, 1fr) auto; height: min(540px, calc(100dvh - 32px)); max-height: calc(100dvh - 32px); background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: var(--card-shadow); }
+.ww-chat-header { padding: 12px 14px; border-bottom: 1px solid var(--border-subtle); display: grid; gap: 8px; }
+.ww-chat-header-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.ww-chat-title-wrap { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.ww-chat-title-wrap h2 { margin: 0; font-size: 19px; line-height: 1.2; font-weight: 700; }
+.ww-chat-header-actions { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
+.ww-chat-fanpage { padding-inline: 4px; font-size: 12.5px; }
+.ww-chat-icon-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; background: var(--bg-surface); color: var(--text-secondary); cursor: pointer; transition: color 160ms ease, border-color 160ms ease, background-color 160ms ease; }
+.ww-chat-icon-btn:hover:not(:disabled) { color: var(--accent-gold); background: var(--bg-hover); }
+.ww-chat-icon-btn[data-active="true"] { color: var(--accent-gold); background: var(--bg-elevated); }
+.ww-chat-icon-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ww-chat-subbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding-top: 6px; border-top: 1px solid var(--border-subtle); font-size: 12.5px; }
+.ww-chat-context-pill { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.ww-chat-subbar .ww-text-link { min-height: 32px; padding-block: 4px; font-size: 12.5px; }
+.ww-chat-contact-bar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border-subtle); animation: ww-pop-in 160ms var(--ease-editorial) both; }
+.ww-chat-contact-input { min-height: 44px; font-size: 13px; }
+.ww-chat-icon-submit { width: 44px; padding: 0; }
+.ww-chat-messages { overflow-y: auto; min-height: 180px; padding: 14px; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; scrollbar-width: thin; scrollbar-color: var(--border-subtle) transparent; }
+.ww-chat-messages::-webkit-scrollbar { width: 5px; }
+.ww-chat-messages::-webkit-scrollbar-track { background: transparent; }
+.ww-chat-messages::-webkit-scrollbar-thumb { background: var(--border-subtle); }
+.ww-chat-welcome { display: grid; gap: 6px; }
+.ww-chat-intro { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.5; color: var(--text-secondary); }
+.ww-chat-empty-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
+.ww-message { margin: 0; padding: 10px 12px; max-width: 88%; background: var(--bg-elevated); overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13.5px; line-height: 1.48; align-self: flex-start; }
+.ww-message[data-sender="CUSTOMER"] { align-self: flex-end; background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: inset -2px 0 0 var(--accent-gold); }
+.ww-message p { margin: 0; }
+.ww-message time { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11px; }
+.ww-message a { display: inline-flex; min-height: 36px; align-items: center; color: var(--accent-celestial); font-size: 12.5px; text-decoration: none; }
+.ww-message a:hover { color: var(--accent-gold); }
+.ww-chat-composer { padding: 10px 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; background: var(--bg-surface); }
+.ww-chat-form { display: grid; gap: 8px; }
+.ww-chat-input-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 6px; }
+.ww-chat-attach-btn { position: relative; }
+.ww-chat-attach-count { position: absolute; right: 4px; bottom: 3px; font-size: 10px; line-height: 1; color: var(--text-muted); }
+.ww-chat-textarea { min-height: 44px; max-height: 112px; padding: 10px 12px; resize: none; font-size: 13.5px; line-height: 1.45; }
+.ww-chat-send-btn { width: 44px; padding: 0; }
+.ww-chat-attachment-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ww-chat-file-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 8px; background: var(--bg-elevated); color: var(--text-primary); font-size: 12px; cursor: pointer; }
+.ww-chat-error-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.ww-chat-error-row p { margin: 0; }
+.ww-chat-closed { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.ww-chat-closed p { margin: 0; }
 .ww-status-page { width: min(640px, calc(100% - 32px)); margin: 12vh auto; padding: 32px 24px; border: 1px solid var(--border-subtle); background: var(--bg-surface); }
 .ww-status-page h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.1; margin: 20px 0; }
 @media (min-width: 768px) { .ww-header { position: sticky; } .ww-auth { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ww-footer-inner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
@@ -123,3 +160,288 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
 /* The closed chat launcher's empty space must not intercept shop controls. */
 .ww-chat { pointer-events: none; }
 .ww-chat-panel, .ww-chat button { pointer-events: auto; }
+
+/* ==========================================================================
+   Shared Noctra Woods Motion Primitives (Zero hardcoded hex · 0px geometry)
+   ========================================================================== */
+@keyframes ww-modal-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes ww-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ww-pop-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ww-msg-in {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ww-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes ww-pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.28); }
+}
+@keyframes ww-toast-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes ww-toast-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(8px); }
+}
+@keyframes ww-toast-bar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+@keyframes ww-cart-bump {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.26); }
+  70% { transform: scale(0.95); }
+  100% { transform: scale(1); }
+}
+
+.ww-modal[open] {
+  animation: ww-modal-in 180ms var(--ease-editorial) both;
+}
+.ww-modal[open]::backdrop {
+  animation: ww-backdrop-in 180ms ease-out both;
+}
+.ww-chat-panel {
+  animation: ww-pop-in 200ms var(--ease-editorial) both;
+}
+.ww-chat-messages .ww-message {
+  animation: ww-msg-in 180ms ease-out both;
+}
+.ww-chat-launcher-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent-celestial);
+  flex-shrink: 0;
+  animation: ww-pulse-dot 2.4s ease-in-out infinite;
+}
+
+/* Scroll-reveal (progressive enhancement — never hides above-the-fold) */
+.ww-reveal {
+  min-width: 0;
+}
+.ww-reveal[data-reveal="hidden"] {
+  opacity: 0;
+  transform: translateY(14px);
+}
+.ww-reveal[data-reveal="visible"] {
+  opacity: 1;
+  transform: translateY(0);
+  transition: opacity 420ms var(--ease-editorial) var(--reveal-delay, 0ms),
+              transform 420ms var(--ease-editorial) var(--reveal-delay, 0ms);
+}
+
+/* Noctra Woods Shimmer Skeleton */
+.ww-shimmer-line {
+  display: block;
+  height: 12px;
+  width: 100%;
+  background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+  background-size: 200% 100%;
+  animation: ww-shimmer 1.6s ease-in-out infinite;
+}
+.ww-shimmer-line--short { width: 42%; }
+.ww-shimmer-line--mid { width: 72%; }
+.ww-shimmer-block {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: linear-gradient(90deg, var(--bg-surface) 25%, var(--bg-elevated) 50%, var(--bg-surface) 75%);
+  background-size: 200% 100%;
+  animation: ww-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Copy confirmation micro-feedback */
+.ww-button[data-copied="true"] {
+  box-shadow: inset 3px 0 var(--accent-celestial);
+  color: var(--accent-celestial);
+}
+
+/* Boneyard auto-generated bones: enforce Noctra Woods 0px square geometry */
+.ww-bone {
+  border-radius: 0 !important;
+  border: 1px solid var(--border-subtle);
+}
+.ww-bone-wrap,
+.ww-bone-region {
+  min-width: 0;
+}
+
+/* Progressive Image Fade-in (cached images reveal immediately, never blocks hover secondary opacity) */
+.ww-progressive-img:not(.ww-deck-img--secondary) {
+  transition: opacity 240ms ease, filter 260ms ease, transform 280ms var(--ease-editorial);
+}
+.ww-progressive-img:not(.ww-deck-img--secondary)[data-loaded="false"] {
+  opacity: 0.02;
+  filter: blur(4px);
+}
+.ww-progressive-img:not(.ww-deck-img--secondary)[data-loaded="true"] {
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* Soft-refresh overlay indicator (keeps previous data visible during filter/pagination) */
+@keyframes ww-refresh-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.ww-soft-refresh {
+  position: relative;
+  min-width: 0;
+}
+.ww-refresh-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 12;
+  overflow: hidden;
+  background: var(--border-subtle);
+  pointer-events: none;
+}
+.ww-refresh-bar::after {
+  content: '';
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: var(--accent-gold);
+  animation: ww-refresh-slide 1.1s ease-in-out infinite;
+}
+.ww-soft-refresh-body {
+  transition: opacity 180ms ease;
+}
+.ww-soft-refresh[data-fetching="true"] > .ww-soft-refresh-body {
+  opacity: 0.62;
+}
+
+/* Content-visibility for smooth 60fps scrolling on long grids */
+.ww-product-grid > .ww-deck {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
+}
+
+/* Hairline Toast Viewport (Storefront bottom-left · ERP top-right) */
+.ww-toast-region {
+  position: fixed;
+  z-index: 60;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.ww-toast-region[data-surface="store"] {
+  left: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+}
+.ww-toast-region[data-surface="erp"] {
+  top: 72px;
+  right: 16px;
+}
+.ww-toast {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 12px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--card-shadow), inset 3px 0 var(--accent-celestial);
+  pointer-events: auto;
+  overflow: hidden;
+  animation: ww-toast-in 200ms var(--ease-editorial) both;
+}
+.ww-toast-region[data-surface="store"] .ww-toast {
+  background: var(--surface-glass);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+.ww-toast[data-exiting="true"] {
+  animation: ww-toast-out 180ms ease-in forwards;
+}
+.ww-toast[data-tone="gold"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-gold); }
+.ww-toast[data-tone="rose"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-rose); }
+.ww-toast[data-tone="error"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-error); }
+.ww-toast-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-celestial);
+}
+.ww-toast[data-tone="gold"] .ww-toast-icon { color: var(--accent-gold); }
+.ww-toast[data-tone="rose"] .ww-toast-icon { color: var(--accent-rose); }
+.ww-toast[data-tone="error"] .ww-toast-icon { color: var(--accent-error); }
+.ww-toast-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 1.35;
+}
+.ww-toast-body p { margin: 0; overflow-wrap: anywhere; }
+.ww-toast-action {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 12.5px;
+  color: var(--accent-gold);
+  text-decoration: none;
+}
+.ww-toast-action:hover { text-decoration: underline; }
+.ww-toast-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 140ms, border-color 140ms;
+}
+.ww-toast-close:hover { color: var(--text-primary); }
+.ww-toast-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent-celestial);
+  transform-origin: left center;
+  animation: ww-toast-bar var(--toast-duration, 3800ms) linear forwards;
+}
+.ww-toast[data-tone="gold"] .ww-toast-progress { background: var(--accent-gold); }
+.ww-toast[data-tone="rose"] .ww-toast-progress { background: var(--accent-rose); }
+.ww-toast[data-tone="error"] .ww-toast-progress { background: var(--accent-error); }
+.ww-toast:hover .ww-toast-progress,
+.ww-toast:focus-within .ww-toast-progress {
+  animation-play-state: paused;
+}
+
+/* Smooth Dark <-> Light Theme Crossfade via View Transitions API */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-subtle);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 0.01ms !important;
+  }
+}

@@ -1,12 +1,16 @@
 import type { Metadata } from 'next';
-import { Philosopher } from 'next/font/google';
+import localFont from 'next/font/local';
 import { AppProviders } from '@/features/account/AppProviders';
 import { ErrorPopup } from '@/components/ui/ErrorPopup';
+import { ToastViewport } from '@/components/ui/ToastViewport';
+import { BoneyardRegistry } from '@/components/ui/BoneyardRegistry';
 import './globals.css';
 
-const philosopher = Philosopher({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '700'],
+const philosopher = localFont({
+  src: [
+    { path: '../../public/assets/fonts/philosopher-regular.ttf', weight: '400', style: 'normal' },
+    { path: '../../public/assets/fonts/philosopher-bold.ttf', weight: '700', style: 'normal' },
+  ],
   variable: '--font-philosopher',
   display: 'swap',
 });
@@ -16,6 +20,9 @@ export const metadata: Metadata = {
   description: 'Cửa hàng bài Tarot chính hãng tại Việt Nam.',
 };
 
+const THEME_INIT_SCRIPT =
+  "try{var t=localStorage.getItem('ww-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}";
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
@@ -24,7 +31,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       className={philosopher.variable}
       suppressHydrationWarning
     >
-      <body><AppProviders>{children}<ErrorPopup /></AppProviders></body>
+      <head>
+        <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body><BoneyardRegistry /><AppProviders>{children}<ErrorPopup /><ToastViewport /></AppProviders></body>
     </html>
   );
 }

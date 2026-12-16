@@ -12,5 +12,6 @@ export async function sendTicketMessage(req: Request, res: Response) { res.statu
 export async function mediaSign(req: Request, res: Response) { res.json({ success: true, data: await service.mediaSignature(req.body, req.user, token(req)) }); }
 export async function inbox(req: Request, res: Response) { res.json({ success: true, ...await service.inbox(inboxQuerySchema.parse(req.query)) }); }
 export async function staffMessages(req: Request, res: Response) { res.json({ success: true, data: await service.staffMessages(String(req.params.id), messageQuerySchema.parse(req.query)) }); }
+export async function conversationContext(req: Request, res: Response) { res.json({ success: true, data: await service.conversationContext(String(req.params.id)) }); }
 export async function reply(req: Request, res: Response) { res.status(201).json({ success: true, data: await service.reply(String(req.params.id ?? req.body.conversationId), req.body, req.user!) }); }
 export async function updateConversation(req: Request, res: Response) { const { conversationId, ...input } = req.body; res.json({ success: true, data: await service.updateConversation(String(req.params.id ?? conversationId), input, req.user!) }); }

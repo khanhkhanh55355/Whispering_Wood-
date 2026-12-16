@@ -1,0 +1,57 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const ts = require("typescript");
+
+function loadTs(relPath, customRequire) {
+  const mod = { exports: {} };
+  const source = fs.readFileSync(path.join(__dirname, relPath), "utf8");
+  const code = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  new Function("require", "module", "exports", code)(customRequire, mod, mod.exports);
+  return mod.exports;
+}
+
+class FakeAppError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const validation = loadTs("../src/lib/validation.ts", (specifier) => {
+  if (specifier === "@/lib/api/client") return { AppError: FakeAppError };
+  return require(specifier);
+});
+
+test("FE validation mirrors BE rules for phone, hotline, slug, voucher, URLs, calendar dates and HCM", () => {
+  assert.equal(validation.isValidPhone("0909123456"), true);
+  assert.equal(validation.isValidPhone("0123456789"), false);
+  assert.equal(validation.isValidHotline("091 704 05 48"), true);
+  assert.equal(validation.isValidHotline("1900 1234"), true);
+  assert.equal(validation.isValidHotline("abc123"), false);
+
+  assert.equal(validation.isValidSlug("return-policy"), true);
+  assert.equal(validation.isValidSlug("Return Policy!"), false);
+  assert.equal(validation.isValidVoucherCode("MOON_05"), true);
+  assert.equal(validation.isValidVoucherCode("BAD CODE!"), false);
+
+  assert.equal(validation.isValidHttpsUrl("https://example.com/guide.pdf"), true);
+  assert.equal(validation.isValidHttpsUrl("http://example.com/guide.pdf"), false);
+  assert.equal(validation.isValidCloudinaryUrl("https://res.cloudinary.com/demo/image/upload/a.webp"), true);
+  assert.equal(validation.isValidCloudinaryUrl("https://example.com/a.webp"), false);
+  assert.equal(validation.isValidLinkUrl("/san-pham"), true);
+  assert.equal(validation.isValidLinkUrl("//evil.example"), false);
+
+  assert.equal(validation.isValidIsoDate("2026-02-28"), true);
+  assert.equal(validation.isValidIsoDate("2026-02-30"), false);
+  assert.equal(validation.isValidMonthDay(2, 29), true);
+  assert.equal(validation.isValidMonthDay(2, 31), false);
+  assert.equal(validation.isHcmProvince("TP. Hồ Chí Minh"), true);
+  assert.equal(validation.isHcmProvince("Hà Nội"), false);
+
+  assert.throws(() => validation.requireTrimmed("   ", "Required"), (err) => err.code === "VALIDATION_ERROR");
+  assert.equal(validation.requireTrimmed("  ok  ", "Required", 10), "ok");
+});

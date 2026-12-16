@@ -1,5 +1,6 @@
 import type { ISODate, Locale, Vnd } from './common.types';
 import type { StockMode } from './catalog.types';
+import type { UserProfile } from './auth.types';
 
 export type OrderStatus = 'PENDING_PAYMENT' | 'PENDING_RECONCILE' | 'PAID' | 'CONFIRMED' | 'WAITING_RESTOCK' | 'PACKING' | 'SHIPPING' | 'COMPLETED' | 'CANCELLED_EXPIRED' | 'CANCELLED_BY_USER' | 'CANCELLED_BY_ADMIN' | 'REFUNDED';
 export type PaymentStatus = 'UNPAID' | 'RECONCILING' | 'PAID' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
@@ -36,6 +37,8 @@ export interface OrderDetail extends Order { items: OrderItem[]; guestOrderToken
 export interface CreatedOrder extends OrderDetail { qrUrl: string; warnings: string[]; message: string }
 export interface GuestOrderLookup { orderCode: string; contact: string }
 export interface CancelOrderRequest { contact?: string; guestOrderToken?: string }
+export interface ClaimAccountRequest { password: string; guestOrderToken?: string }
+export interface ClaimAccountResponse { user: UserProfile; accessToken: string; order: Order & { items: OrderItem[] }; pointsAwarded: number; estimatedPoints: number }
 export interface CloudCartItem { id: string; userId: string; variantId: string | null; comboId: string | null; quantity: number; updatedAt: ISODate }
 export interface CloudCart { items: CloudCartItem[] }
 export interface CartWriteRequest { items: BasketItem[] }

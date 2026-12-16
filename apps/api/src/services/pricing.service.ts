@@ -108,10 +108,10 @@ export async function quoteOrder(tx: Prisma.TransactionClient, input: BasketInpu
   const perBenefitCap = percentMoney(subtotal, 5);
   const candidates: { amount: number; source: string; voucherId?: string }[] = [];
   const discounted = (base: number, offer: { discountType: string; discountValue: number; maxDiscount?: number | null }) => Math.min(base, offer.discountType === 'PERCENT' ? Math.min(percentMoney(base, offer.discountValue), offer.maxDiscount ?? 0) : offer.discountValue, cap, perBenefitCap);
-  if (lock && codes.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "Voucher" WHERE code IN (${Prisma.join(codes)}) ORDER BY id FOR UPDATE`);
-  const vouchers = await tx.voucher.findMany({ where: { code: { in: codes } } });
+  if (lock && codes.length) await tx.$queryRaw(Prisma.sql`SELECT id FROM "Voucher" WHERE LOWER(code) IN (${Prisma.join(codes.map(c => c.toLowerCase()))}) ORDER BY id FOR UPDATE`);
+  const vouchers = codes.length ? await tx.voucher.findMany({ where: { OR: codes.map(code => ({ code: { equals: code, mode: 'insensitive' } })) } }) : [];
   for (const code of codes) {
-    const voucher = vouchers.find(v => v.code === code);
+    const voucher = vouchers.find(v => v.code.toLowerCase() === code.toLowerCase());
     if (!voucher || !voucher.isActive || voucher.startAt > now || voucher.endAt <= now || voucher.usageLimit !== null && voucher.usedCount >= voucher.usageLimit) throw new AppError(400, 'VOUCHER_INVALID_OR_EXPIRED', 'Voucher không còn hiệu lực.');
     const targets = Array.isArray(voucher.scopeTargetIds) ? voucher.scopeTargetIds : [];
     const base = sumMoney(eligibleItems.filter(i => voucher.scope === 'ALL' || targets.includes(voucher.scope === 'PRODUCT' ? i.productId : i.categoryId)).map(i => multiplyMoney(i.unitPrice, i.quantity)));

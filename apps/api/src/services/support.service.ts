@@ -140,6 +140,49 @@ export async function staffMessages(id: string, query: z.infer<typeof messageQue
   if (!await prisma.supportConversation.findUnique({ where: { id } })) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
   return messages(id, query);
 }
+export async function conversationContext(id: string) {
+  const conversation = await prisma.supportConversation.findUnique({
+    where: { id },
+    include: {
+      customer: { select: { id: true, fullName: true, email: true, phone: true, tier: true, availablePoints: true, lifetimePoints: true, createdAt: true } },
+      order: { select: { id: true, orderCode: true, customerEmail: true, customerPhone: true } },
+    },
+  });
+  if (!conversation) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+  const orderWhere = conversation.userId
+    ? { userId: conversation.userId }
+    : conversation.orderId || conversation.guestContact
+      ? {
+          OR: [
+            ...(conversation.orderId ? [{ id: conversation.orderId }] : []),
+            ...(conversation.guestContact ? [{ customerPhone: conversation.guestContact }, { customerEmail: { equals: conversation.guestContact, mode: 'insensitive' as const } }] : []),
+            ...(conversation.order?.customerPhone ? [{ customerPhone: conversation.order.customerPhone }] : []),
+          ],
+        }
+      : null;
+  const allOrders = orderWhere
+    ? await prisma.order.findMany({
+        where: orderWhere,
+        select: { id: true, orderCode: true, status: true, paymentStatus: true, finalAmount: true, trackingCode: true, shippingMethod: true, createdAt: true, completedAt: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 50,
+      })
+    : [];
+  const paidOrders = allOrders.filter(o => ['PAID', 'PARTIALLY_REFUNDED'].includes(o.paymentStatus));
+  const totalSpent = paidOrders.reduce((sum, o) => sum + o.finalAmount, 0);
+  return {
+    conversationId: conversation.id,
+    participantType: conversation.userId ? 'MEMBER' as const : 'GUEST' as const,
+    customer: conversation.customer,
+    guestContact: conversation.guestContact ?? conversation.order?.customerPhone ?? conversation.order?.customerEmail ?? null,
+    totalOrders: allOrders.length,
+    totalSpent,
+    recentOrders: allOrders.slice(0, 3).map(o => ({
+      ...o,
+      isTicketWindowOpen: ticketWindowOpen(o),
+    })),
+  };
+}
 export async function reply(id: string, input: z.infer<typeof messageSchema>, actor: User) {
   const message = await appendMessage(id, input, 'STAFF', actor);
   const conversation = await prisma.supportConversation.findUniqueOrThrow({ where: { id }, include: { order: true, customer: true } });

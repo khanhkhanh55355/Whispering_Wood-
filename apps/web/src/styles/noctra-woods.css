@@ -45,11 +45,16 @@
   --accent-error: #D1838E;       /* Terracotta-Rose — Lỗi / SEPay chưa khớp / Quá ETA */
 
   /* Translucent Glass & Pill Helpers */
-  --surface-glass: rgba(16, 22, 28, 0.62);
+  --surface-glass: rgba(16, 22, 28, 0.56);
+  --surface-glass-control: rgba(22, 28, 34, 0.40);
   --pill-gold-bg: rgba(214, 188, 131, 0.13);
   --pill-rose-bg: rgba(201, 141, 164, 0.14);
   --pill-celestial-bg: rgba(136, 178, 201, 0.14);
   --pill-error-bg: rgba(209, 131, 142, 0.15);
+
+  /* Shared Motion Curves (Noctra Woods Editorial) */
+  --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-subtle: cubic-bezier(0.4, 0, 0.2, 1);
 
   /* ForestBackground Atmospheric Tokens (Dark) */
   --forest-far: #1B2A36;
@@ -78,60 +83,67 @@
 [data-theme="light"] {
   color-scheme: light;
 
-  /* 2. LIGHT MODE — Sương Mai Rừng Thưa (Warm Parchment kiểu GAZU × NOCTRA) */
-  --bg-canvas: #ECE8DF;          /* Warm Parchment Stone */
-  --bg-surface: #F5F2EB;         /* Soft Alabaster Paper */
-  --bg-elevated: #E2DDD2;        /* Warm Sand Elevated */
-  --bg-hover: #E2DDD2;
-  --bg-active: #D8D2C5;
+  /* 2. LIGHT MODE — Sương Mai Rừng Thưa (Option 3: Warm Oat / Giấy Cát Ấm Trầm — dịu mắt, kính trong hơn) */
+  --bg-canvas: #D2CBBF;          /* Muted Oat Sand */
+  --bg-surface: #DBD4C6;         /* Warm Sand Paper */
+  --bg-elevated: #CCC4B4;        /* Warm Oat Elevated */
+  --bg-hover: #CCC4B4;
+  --bg-active: #C0B7A5;
 
   /* Khung ảnh bộ bài & 4 cổng vòm VẪN giữ nền tối trầm ở Light Mode */
   --card-media-bg: #11181F;
   --card-media-bg-end: #1B2630;
 
-  --border-subtle: #CFC9BC;
-  --card-shadow: 0 10px 26px rgba(20, 25, 31, 0.10);
+  --border-subtle: #ABA18E;
+  --card-shadow: 0 10px 26px rgba(20, 25, 31, 0.12);
 
   --text-primary: #14191F;       /* Deep Charcoal-Pine Ink */
-  --text-secondary: #464A4F;
-  --text-muted: #75726B;
+  --text-secondary: #3B3F44;
+  --text-muted: #5F5B53;
 
   --cta-bg: #14191F;             /* Charcoal Editorial CTA */
   --cta-hover: #242C35;
-  --cta-text: #F5F2EB;
+  --cta-text: #EAE4D7;
 
   --accent-gold: #8A6A28;
   --accent-rose: #8F4A66;
   --accent-celestial: #2B5E7B;
   --accent-error: #A64454;
 
-  /* Translucent Glass & Pill Helpers */
-  --surface-glass: rgba(245, 242, 235, 0.72);
-  --pill-gold-bg: rgba(138, 106, 40, 0.10);
-  --pill-rose-bg: rgba(143, 74, 102, 0.11);
-  --pill-celestial-bg: rgba(43, 94, 123, 0.11);
-  --pill-error-bg: rgba(166, 68, 84, 0.11);
+  /* Translucent Glass & Pill Helpers (tăng độ trong suốt nhẹ để nền rừng & nắng xuyên rõ hơn) */
+  --surface-glass: rgba(219, 212, 198, 0.52);
+  --surface-glass-control: rgba(219, 212, 198, 0.36);
+  --pill-gold-bg: rgba(138, 106, 40, 0.14);
+  --pill-rose-bg: rgba(143, 74, 102, 0.13);
+  --pill-celestial-bg: rgba(43, 94, 123, 0.13);
+  --pill-error-bg: rgba(166, 68, 84, 0.13);
 
-  /* ForestBackground Atmospheric Tokens (Light) */
-  --forest-far: #D2D9D6;
-  --forest-mid-bark: #705D4F;
-  --forest-near-bark: #5D4B3D;
-  --forest-bark-shadow: #423429;
-  --forest-bark-rim: #988371;
-  --forest-moss: #547A6A;
-  --forest-leaf-far: #C3D2CC;
-  --forest-leaf-emerald: #3E6858;
-  --forest-leaf-moss: #507B66;
-  --forest-leaf-sage: #67917A;
-  --forest-leaf-olive: #7D8B5E;
-  --forest-leaf-rim: #E2DDD2;
-  --meadow-ground: #D9DFD8;
-  --grass-back: #A4BCB1;
-  --grass-mid: #749B8C;
-  --grass-front: #4A7A6B;
-  --deer-body: #6E5340;
-  --deer-belly: #BDA892;
-  --deer-rim: #ECE8DF;
-  --deer-antler: #543F30;
-  --moon-halo: rgba(138, 106, 40, 0.10);
+  /* ForestBackground Atmospheric Tokens (Light — Shaded Woodland Dawn + Clear Sunlight) */
+  --forest-sky-shade: #8C9B94;
+  --forest-sky-mid: #A8B3AA;
+  --forest-sky-horizon: #B9BDB1;
+  --forest-sun-core: #FBF1D2;
+  --forest-sun-glow: #E2BA6A;
+  --forest-sun-beam: #F0D48C;
+  --forest-far: #7D9189;
+  --forest-mid-bark: #58473B;
+  --forest-near-bark: #44362C;
+  --forest-bark-shadow: #2D231B;
+  --forest-bark-rim: #D9BF8B;
+  --forest-moss: #426859;
+  --forest-leaf-far: #7F968C;
+  --forest-leaf-emerald: #2D5446;
+  --forest-leaf-moss: #3F6854;
+  --forest-leaf-sage: #547D67;
+  --forest-leaf-olive: #6C7C4E;
+  --forest-leaf-rim: #F2DFAC;
+  --meadow-ground: #8F9E94;
+  --grass-back: #708B7F;
+  --grass-mid: #4B7465;
+  --grass-front: #315A4C;
+  --deer-body: #624836;
+  --deer-belly: #BDA58B;
+  --deer-rim: #F6E5B6;
+  --deer-antler: #4A3729;
+  --moon-halo: rgba(226, 186, 106, 0.42);
 }

@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-const boxes = 'button, .ww-button, .ww-input, select, textarea, .ww-panel, .ww-section-head, .ww-deck, .ww-filter, .ww-pdp-layout, .ww-trust, .ww-ticker, .ww-modal, .ww-stock, .ww-sale, .ww-vip, .ww-badge, .ww-thumbnail, .ww-riffle-card, .ww-notice, .ww-chat-panel, .erp-panel, .erp-table-wrap';
+const boxes = 'button, .ww-button, .ww-input, select, textarea, .ww-qty-stepper, .ww-panel, .ww-section-head, .ww-deck, .ww-filter, .ww-pdp-layout, .ww-trust, .ww-ticker, .ww-modal, .ww-stock, .ww-sale, .ww-vip, .ww-badge, .ww-thumbnail, .ww-riffle-card, .ww-notice, .ww-chat-panel, .erp-panel, .erp-table-wrap';
 
 export async function assertPolish(page: Page, hover = false) {
   await page.mouse.move(0, 0);
@@ -12,6 +12,12 @@ export async function assertPolish(page: Page, hover = false) {
     for (const element of elements) {
       if (!element.getClientRects().length) continue;
       const style = getComputedStyle(element);
+      const openSurface = !!element.closest('.ww-shell') && element.matches('.ww-home .ww-section-head, .ww-pdp-discovery .ww-section-head, .ww-pdp-sheet .ww-reviews .ww-section-head, .ww-header-icon, .ww-nav-trigger, .ww-view-btn, .ww-header-account button, .ww-locale, .ww-accordion-trigger, .ww-qty-btn');
+      if (openSurface) {
+        if (style.borderTopWidth !== '0px') failures.push(`open surface border ${element.className}`);
+        if (element.matches('.ww-section-head, .ww-trust') && style.backdropFilter !== 'none') failures.push(`open surface blur ${element.className}`);
+        continue;
+      }
       if (element.matches('.ww-panel, .ww-section-head, .ww-deck, .ww-filter, .ww-pdp-layout, .ww-trust, .ww-ticker, .ww-modal') && style.backdropFilter !== 'blur(10px)') failures.push(`glass ${element.className}: ${style.backdropFilter}`);
       const name = `${element.tagName}.${element.className}: ${element.textContent?.slice(0, 50)}`;
       if ([style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomLeftRadius, style.borderBottomRightRadius].some(radius => radius !== '0px')) failures.push(`radius ${name}`);
@@ -32,11 +38,12 @@ export async function assertPolish(page: Page, hover = false) {
       const style = getComputedStyle(node), probe = document.createElement('span');
       probe.style.color = style.getPropertyValue('--accent-gold');
       document.body.append(probe);
-      const result = { actual: style.borderTopColor, expected: getComputedStyle(probe).color };
+      const borderless = !!node.closest('.ww-shell') && node.matches('.ww-header-icon, .ww-nav-trigger, .ww-view-btn, .ww-header-account button, .ww-locale, .ww-text-link, .ww-accordion-trigger, .ww-qty-btn');
+      const result = { property: borderless ? 'color' : 'border-top-color', expected: getComputedStyle(probe).color };
       probe.remove();
       return result;
     });
-    await expect(element).toHaveCSS('border-top-color', colors.expected);
+    await expect(element).toHaveCSS(colors.property, colors.expected);
   }
   await page.mouse.move(0, 0);
   await page.evaluate(() => {

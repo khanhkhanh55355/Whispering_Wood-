@@ -6,7 +6,7 @@ export type TarotSystem = 'RWS' | 'THOTH' | 'MARSEILLE' | 'OTHER';
 export type SkillLevel = 'BEGINNER' | 'INTERMEDIATE' | 'COLLECTOR';
 export type StockMode = 'IN_STOCK' | 'ORDER' | 'PRE_ORDER' | 'OUT_OF_STOCK';
 export type GuidebookType = 'PRINTED' | 'QR_PDF' | 'NONE';
-export interface Category { id: string; code: CategoryCode; slug: string; sortOrder: number }
+export interface Category { id: string; code: CategoryCode; slug: string; imageUrl: string | null; sortOrder: number }
 export interface ProductTranslation { id: string; productId: string; locale: Locale; title: string; shortSummary: string | null; storyMarkdown: string | null }
 export interface ProductVariant {
   id: string; productId: string; sku: string; slug: string; nameVi: string; nameEn: string | null;
@@ -28,12 +28,15 @@ export interface Product {
   title: string; shortSummary: string | null; storyMarkdown: string | null; contentLocale: Locale;
 }
 export interface PublicReview { id: string; authorName: string; rating: number; comment: string; mediaUrls: string[] | null; isVerified: boolean; createdAt: ISODate }
-export interface ProductDetail extends Product { reviews: PublicReview[] }
+export interface ProductDetail extends Product { reviews: PublicReview[]; relatedProducts?: Product[]; relatedCombos?: Combo[] }
+export interface WishlistProduct extends Product { addedAt: ISODate }
+export interface BackInStockRequest { email: string; locale?: Locale }
+export interface BackInStockResponse { id: string; variantId: string; email: string; subscribed: true }
 export interface AdminReview extends PublicReview { productId: string; userId: string | null; isVisible: boolean }
 export interface ReviewInput { rating: number; comment: string; mediaUrls?: string[] }
 export interface ReviewSubmission extends PublicReview { isVisible: boolean }
 export interface CatalogFilters {
-  q?: string; category?: string; originCountry?: OriginCountry; isOwnBrand?: boolean; system?: TarotSystem; level?: SkillLevel; tags?: string[];
+  q?: string; category?: string; originCountry?: OriginCountry; isOwnBrand?: boolean; onSale?: boolean; hasEdgeFinish?: boolean; system?: TarotSystem; level?: SkillLevel; tags?: string[];
   publisher?: string; author?: string; illustrator?: string; stockMode?: StockMode; minPrice?: Vnd; maxPrice?: Vnd;
   sort?: 'newest' | 'bestselling' | 'price_asc' | 'price_desc'; locale?: Locale; page?: number; limit?: number;
 }
@@ -50,7 +53,12 @@ export interface Combo {
   isPublished: boolean; createdAt: ISODate; items: ComboItem[]; effectiveStock: number; effectiveStockMode: StockMode; showBuySeparately: boolean;
 }
 export interface ComboInput { slug: string; titleVi: string; titleEn?: string | null; description?: string | null; comboPrice: Vnd; coverUrl?: string | null; isPublished?: boolean; items: { variantId: string; quantity: number }[] }
-export interface Banner { id: string; title: string; imageUrl: string; mobileUrl: string | null; linkUrl: string | null; sortOrder: number; isActive: boolean }
+export interface BannerLocaleContent { title?: string; description?: string }
+export type BannerTranslations = Partial<Record<'en' | 'zh' | 'ko', BannerLocaleContent>>;
+export interface Banner {
+  id: string; title: string; description: string | null; translations: BannerTranslations | null;
+  imageUrl: string; mobileUrl: string | null; linkUrl: string | null; sortOrder: number; isActive: boolean;
+}
 export type BannerInput = Pick<Banner, 'title' | 'imageUrl'> & Partial<Omit<Banner, 'id' | 'title' | 'imageUrl'>>;
 export type TagInput = Pick<Tag, 'slug' | 'nameVi'> & Partial<Pick<Tag, 'nameEn' | 'nameZh' | 'nameKo'>>;
 export interface PolicyTranslation { id: string; policyPageId: string; locale: Locale; title: string; bodyMarkdown: string }

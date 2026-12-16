@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 import { parseSpreadsheet, buildSpreadsheet } from '../lib/excel';
 import { int, slug, validateVariant, variantFields } from '../validators/admin.schema';
+import { notifyBackInStock } from './catalog.service';
 
 const columns = ['sku', 'stockQuantity', 'price', 'lowStockThreshold', 'productId', 'productSlug', 'titleVi', 'titleEn', 'categoryCode', 'variantSlug', 'nameVi', 'allowOrder', 'isPreOrder', 'etaText'] as const;
 const numberCell = z.union([z.number(), z.string().regex(/^\d+$/).transform(Number)]).pipe(int);
@@ -64,6 +65,7 @@ export async function importInventory(actor: User, buffer: Buffer, format: 'xlsx
       return { dryRun, errors, changes, imported: 0 };
     }
     const batchId = randomUUID();
+    const restockedIds: string[] = [];
     for (const { data } of parsed) {
       const before = variants.get(data.sku);
       const values = { stockQuantity: data.stockQuantity ?? before?.stockQuantity ?? 0, price: data.price ?? before!.price,
@@ -78,11 +80,18 @@ export async function importInventory(actor: User, buffer: Buffer, format: 'xlsx
         }
         after = await tx.productVariant.create({ data: { ...values, productId: product.id, sku: data.sku, slug: data.variantSlug!, nameVi: data.nameVi! } });
       }
+      if ((before?.stockQuantity ?? 0) <= 0 && after.stockQuantity > 0) restockedIds.push(after.id);
       await tx.inventoryLog.create({ data: { variantId: after.id, delta: after.stockQuantity - (before?.stockQuantity ?? 0), afterStock: after.stockQuantity, reason: 'EXCEL_SYNC', referenceId: batchId, actorId: actor.id } });
     }
     await tx.auditLog.create({ data: { actorId: actor.id, actorRole: actor.role, action: 'INVENTORY_IMPORT', entityType: 'InventoryBatch', entityId: batchId, afterJson: changes, reason: 'EXCEL_SYNC' } });
-    return { dryRun: false, errors: [], changes, imported: parsed.length };
-  }, { timeout: 60000 }).catch((e: unknown) => {
+    return { dryRun: false, errors: [], changes, imported: parsed.length, restockedIds };
+  }, { timeout: 60000 }).then(async result => {
+    if ('restockedIds' in result && result.restockedIds?.length) {
+      await notifyBackInStock(result.restockedIds);
+    }
+    const { restockedIds: _restockedIds, ...payload } = result as typeof result & { restockedIds?: string[] };
+    return payload;
+  }).catch((e: unknown) => {
     if (e instanceof Prisma.PrismaClientKnownRequestError && (e.code === 'P2002' || e.code === 'P2003')) throw new AppError(409, 'EXCEL_CONFLICT', 'Catalog vừa thay đổi; hãy chạy lại dry-run. Không ghi dữ liệu.');
     throw e;
   });
@@ -92,7 +101,7 @@ export async function exportInventory(format: 'xlsx' | 'csv') {
   return buildSpreadsheet(columns, variants.map(v => ({ sku: v.sku, stockQuantity: v.stockQuantity, price: v.price, lowStockThreshold: v.lowStockThreshold, productId: v.productId, productSlug: v.product.slug, titleVi: v.product.titleVi, titleEn: v.product.titleEn, categoryCode: v.product.category.code, variantSlug: v.slug, nameVi: v.nameVi, allowOrder: v.allowOrder, isPreOrder: v.isPreOrder, etaText: v.etaText })), format);
 }
 export async function adjustInventory(actor: User, variantId: string, delta: number, reason: string) {
-  return prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE id = ${variantId}::uuid FOR UPDATE`;
     const before = await tx.productVariant.findUnique({ where: { id: variantId } });
     if (!before) throw new AppError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy SKU.');
@@ -101,8 +110,10 @@ export async function adjustInventory(actor: User, variantId: string, delta: num
     const variant = await tx.productVariant.update({ where: { id: variantId }, data: { stockQuantity: stock } });
     await tx.inventoryLog.create({ data: { variantId, delta, afterStock: stock, reason, actorId: actor.id } });
     await tx.auditLog.create({ data: { actorId: actor.id, actorRole: actor.role, action: 'INVENTORY_ADJUST', entityType: 'ProductVariant', entityId: variantId, beforeJson: { stockQuantity: before.stockQuantity }, afterJson: { stockQuantity: stock }, reason } });
-    return variant;
+    return { variant, restocked: before.stockQuantity <= 0 && stock > 0 };
   });
+  if (result.restocked) await notifyBackInStock([variantId]);
+  return result.variant;
 }
 
 export async function reserveInventory(tx: Prisma.TransactionClient, items: { variantId: string; quantity: number }[], referenceId: string, actorId?: string) {

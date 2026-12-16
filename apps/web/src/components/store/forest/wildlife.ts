@@ -721,6 +721,27 @@ export function drawFireflies(
     }
 
     const pulse = 0.32 + 0.68 * (0.5 + 0.5 * Math.sin(time * 2.5 + ff.phase));
+
+    if (!state.isDarkTheme) {
+      // Shimmering warm golden sunlit dust motes that brighten inside the diagonal sunbeam corridor
+      const sunX = width * 0.8;
+      const sunY = height * 0.165;
+      const beamAngle = Math.atan2(ff.y - sunY, ff.x - sunX);
+      const inBeam = clamp(1 - Math.abs(beamAngle - 2.14) / 0.44, 0, 1);
+      const moteAlpha = pulse * (0.42 + inBeam * 0.56);
+      const glowR = ff.r * (3.8 + inBeam * 2.8);
+      if (assets.glowSprites.sunMote) {
+        ctx.globalAlpha = moteAlpha * 0.86;
+        ctx.drawImage(assets.glowSprites.sunMote, ff.x - glowR, ff.y - glowR, glowR * 2, glowR * 2);
+      }
+      ctx.globalAlpha = moteAlpha;
+      ctx.fillStyle = ff.tone === "gold" ? palette.sunCore : palette.sunBeam;
+      ctx.beginPath();
+      ctx.arc(ff.x, ff.y, ff.r * (0.7 + inBeam * 0.34), 0, Math.PI * 2);
+      ctx.fill();
+      continue;
+    }
+
     const col = ff.tone === "gold" ? palette.gold : palette.teal;
 
     if (ff.trail.length > 1) {

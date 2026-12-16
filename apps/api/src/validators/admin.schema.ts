@@ -1,9 +1,44 @@
-﻿import { z } from 'zod';
-import { registerSchema, profileSchema, passwordSchema } from './auth.schema';
+import { z } from 'zod';
+export const analyticsQuerySchema = z.object({
+  range: z.enum(['7d', '30d', '90d', '12m']).optional(),
+  year: z.union([z.number().int(), z.string().regex(/^\d{4}$/).transform(Number)]).refine(y => y >= 2000 && y <= 2100, 'Năm hợp lệ từ 2000 đến 2100').optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+}).strict().superRefine((v, ctx) => {
+  const hasRange = v.range !== undefined;
+  const hasYear = v.year !== undefined;
+  const hasFrom = v.from !== undefined;
+  const hasTo = v.to !== undefined;
+  const hasCustom = hasFrom || hasTo;
+  if ([hasRange, hasYear, hasCustom].filter(Boolean).length > 1) {
+    ctx.addIssue({ code: 'custom', path: ['range'], message: 'Chỉ chọn một chế độ: mốc nhanh, theo năm hoặc khoảng ngày.' });
+    return;
+  }
+  if (hasCustom && (!hasFrom || !hasTo)) {
+    ctx.addIssue({ code: 'custom', path: [hasFrom ? 'to' : 'from'], message: 'Cần chọn đủ Từ ngày và Đến ngày.' });
+    return;
+  }
+  if (v.from && v.to) {
+    if (v.from > v.to) {
+      ctx.addIssue({ code: 'custom', path: ['from'], message: 'Từ ngày không được sau Đến ngày.' });
+      return;
+    }
+    const diffDays = Math.round((Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`)) / 86400000) + 1;
+    if (diffDays > 1826) {
+      ctx.addIssue({ code: 'custom', path: ['to'], message: 'Khoảng thời gian tối đa 5 năm.' });
+    }
+  }
+});
+import { emailSchema, registerSchema, profileSchema, passwordSchema, localeSchema, paginationSchema } from './auth.schema';
 import { cloudinaryUrl } from './catalog.schema';
-import { localeSchema } from './auth.schema';
+export const adminOrderQuery = paginationSchema.extend({
+  q: z.string().trim().max(255).optional(),
+  overdueEta: z.union([z.boolean(), z.enum(['true', 'false']).transform(v => v === 'true')]).optional(),
+  from: z.string().date().optional(),
+  to: z.string().date().optional(),
+}).refine(v => !v.from || !v.to || v.from <= v.to, { path: ['to'], message: 'Đến ngày phải sau hoặc bằng Từ ngày.' });
 export const accountCreateSchema = registerSchema.extend({ role: z.enum(['STAFF', 'ADMIN']).optional() });
-export const accountPatchSchema = profileSchema.extend({ email: z.string().trim().email().transform(v => v.toLowerCase()).optional(), role: z.enum(['STAFF', 'ADMIN']).optional(), isSuspended: z.boolean().optional(), password: passwordSchema.optional(), pointsAdjustment: z.number().int().min(-2147483647).max(2147483647).optional(), reason: z.string().trim().min(1).max(1000) }).strict();
+export const accountPatchSchema = profileSchema.extend({ email: emailSchema.optional(), role: z.enum(['STAFF', 'ADMIN']).optional(), isSuspended: z.boolean().optional(), password: passwordSchema.optional(), pointsAdjustment: z.number().int().min(-2147483647).max(2147483647).optional(), reason: z.string().trim().min(1).max(1000) }).strict();
 export const reasonSchema = z.object({ reason: z.string().trim().min(1).max(1000) }).strict();
 
 export const int = z.number().int().min(0).max(2147483647);
@@ -44,22 +79,65 @@ export const productVariantParams = z.object({ id: z.string().uuid(), variantId:
 export const translationParams = z.object({ id: z.string().uuid(), locale: localeSchema });
 export const tagSchema = z.object({ slug, nameVi: text, nameEn: text.nullable().optional(), nameZh: text.nullable().optional(), nameKo: text.nullable().optional() }).strict();
 export const tagPatchSchema = tagSchema.partial();
-export const categorySchema = z.object({ code: z.enum(['TAROT', 'ORACLE', 'LENORMAND', 'ACCESSORY', 'OTHER']), slug, sortOrder: int.optional() }).strict();
+export const categorySchema = z.object({ code: z.enum(['TAROT', 'ORACLE', 'LENORMAND', 'ACCESSORY', 'OTHER']), slug, imageUrl: cloudinaryUrl.nullable().optional(), sortOrder: int.optional() }).strict();
 export const categoryPatchSchema = categorySchema.omit({ code: true }).partial();
 export const comboItemSchema = z.object({ variantId: z.string().uuid(), quantity: int.min(1) }).strict();
 export const comboFields = z.object({ slug, titleVi: text, titleEn: text.nullable().optional(), description: z.string().max(10000).nullable().optional(), comboPrice: int.min(1), coverUrl: cloudinaryUrl.nullable().optional(), isPublished: z.boolean().optional() }).strict();
 export const comboCreateSchema = comboFields.extend({ items: z.array(comboItemSchema).min(1).max(100) }).refine(v => new Set(v.items.map(i => i.variantId)).size === v.items.length, { path: ['items'], message: 'Biến thể bị trùng.' });
 export const comboPatchSchema = comboFields.partial().extend({ items: z.array(comboItemSchema).min(1).max(100).optional() }).refine(v => !v.items || new Set(v.items.map(i => i.variantId)).size === v.items.length, { path: ['items'], message: 'Biến thể bị trùng.' });
-export const bannerSchema = z.object({ title: text, imageUrl: cloudinaryUrl, mobileUrl: cloudinaryUrl.nullable().optional(), linkUrl: linkUrl.nullable().optional(), sortOrder: int.optional(), isActive: z.boolean().optional() }).strict();
+const bannerLocaleTranslationSchema = z.object({
+  title: z.string().trim().max(255).optional(),
+  description: z.string().trim().max(1000).optional(),
+}).strict().transform(v => {
+  const out: { title?: string; description?: string } = {};
+  if (v.title) out.title = v.title;
+  if (v.description) out.description = v.description;
+  return Object.keys(out).length ? out : undefined;
+});
+const bannerTranslationsSchema = z.object({
+  en: bannerLocaleTranslationSchema.optional(),
+  zh: bannerLocaleTranslationSchema.optional(),
+  ko: bannerLocaleTranslationSchema.optional(),
+}).strict().transform(v => {
+  const out: Partial<Record<'en' | 'zh' | 'ko', { title?: string; description?: string }>> = {};
+  for (const loc of ['en', 'zh', 'ko'] as const) if (v[loc]) out[loc] = v[loc];
+  return Object.keys(out).length ? out : null;
+});
+export const bannerSchema = z.object({
+  title: text,
+  description: z.string().trim().max(1000).nullable().optional().transform(v => v === '' ? null : v),
+  translations: bannerTranslationsSchema.nullable().optional(),
+  imageUrl: cloudinaryUrl,
+  mobileUrl: cloudinaryUrl.nullable().optional(),
+  linkUrl: linkUrl.nullable().optional(),
+  sortOrder: int.optional(),
+  isActive: z.boolean().optional(),
+}).strict();
 export const bannerPatchSchema = bannerSchema.partial();
-export const policySchema = z.object({ translations: z.array(z.object({ locale: localeSchema, title: text, bodyMarkdown: z.string().max(200000) }).strict()).min(1).max(4) }).strict().refine(v => new Set(v.translations.map(t => t.locale)).size === v.translations.length, 'Ngôn ngữ bị trùng.');
+export const adminMediaSignSchema = z.object({
+  mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']),
+  sizeBytes: z.number().int().positive().max(2147483647),
+  scope: z.enum(['product', 'banner', 'category']).default('product'),
+  productId: z.string().uuid().optional(),
+}).strict().superRefine((v, ctx) => {
+  if (v.scope !== 'product' && v.productId) ctx.addIssue({ code: 'custom', path: ['productId'], message: 'productId chỉ áp dụng cho scope product.' });
+  if (v.scope !== 'product' && v.mimeType.startsWith('video/')) ctx.addIssue({ code: 'custom', path: ['mimeType'], message: 'Banner và danh mục chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.' });
+});
+export const policySlugParams = z.object({ slug });
+export const policySchema = z.object({ translations: z.array(z.object({ locale: localeSchema, title: text, bodyMarkdown: z.string().trim().min(1).max(200000) }).strict()).min(1).max(4) }).strict().refine(v => new Set(v.translations.map(t => t.locale)).size === v.translations.length, 'Ngôn ngữ bị trùng.');
 const offerFields = z.object({ discountType: z.enum(['PERCENT', 'FIXED']), discountValue: int.min(1), maxDiscount: int.min(1).nullable().optional(), minOrderValue: int });
 function offerRules(v: z.infer<typeof offerFields>, ctx: z.RefinementCtx) {
   if (v.discountType === 'PERCENT' && (v.discountValue > 100 || !v.maxDiscount)) ctx.addIssue({ code: 'custom', path: ['discountValue'], message: 'Phần trăm phải từ 1–100 và có maxDiscount.' });
 }
 export const birthdayOfferSchema = offerFields.extend({ daysBefore: z.number().int().min(0).max(366), daysAfter: z.number().int().min(0).max(366) }).strict().superRefine(offerRules);
+const voucherCodeSchema = z.string().trim().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/, 'Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới.').transform(v => v.toUpperCase());
+const hotlineSchema = z.string().trim().min(1).max(30).refine(v => {
+  const digits = v.replace(/[\s.-]/g, '');
+  return /^(?:0[35789][0-9]{8}|1[89]00[0-9]{4,6})$/.test(digits);
+}, 'Hotline phải là số điện thoại VN hợp lệ (10 số hoặc đầu số 1800/1900).');
 export const voucherFields = offerFields.extend({
-  code: text, minOrderValue: int.optional(), scope: z.enum(['ALL', 'CATEGORY', 'PRODUCT']).optional(), scopeTargetIds: z.array(z.string().uuid()).min(1).max(1000).nullable().optional(),
+  code: voucherCodeSchema, minOrderValue: int.optional(), scope: z.enum(['ALL', 'CATEGORY', 'PRODUCT']).optional(),
+  scopeTargetIds: z.array(z.string().uuid()).max(1000).nullable().optional().transform(v => (v && v.length === 0 ? null : v)),
   excludeSaleItems: z.literal(true).optional(), usageLimit: int.min(1).nullable().optional(), perUserLimit: int.min(1).optional(), startAt: dateTime, endAt: dateTime, isActive: z.boolean().optional(),
 }).strict();
 export function validateVoucher(v: z.infer<typeof voucherFields>) {
@@ -71,9 +149,9 @@ export function validateVoucher(v: z.infer<typeof voucherFields>) {
 export const voucherCreateSchema = voucherFields.superRefine((v, ctx) => { try { validateVoucher(v); } catch (e) { if (e instanceof z.ZodError) e.issues.forEach(i => ctx.addIssue(i)); else throw e; } });
 export const voucherPatchSchema = voucherFields.partial();
 export const settingsSchema = z.object({
-  reservationMinutes: z.number().int().min(5).max(20).optional(), isMaintenanceMode: z.boolean().optional(), maintenanceMessage: z.string().max(2000).nullable().optional(),
-  holidayDates: z.array(z.string().date()).max(366).nullable().optional(), shopBirthdayMonth: z.number().int().min(1).max(12).optional(), shopBirthdayDay: z.number().int().min(1).max(31).optional(),
-  birthdayUserOffer: birthdayOfferSchema.nullable().optional(), birthdayShopOffer: birthdayOfferSchema.nullable().optional(), messengerPageUrl: httpsUrl.nullable().optional(), b2bHotline: text.nullable().optional(),
+  reservationMinutes: z.number().int().min(5).max(20).optional(), isMaintenanceMode: z.boolean().optional(), maintenanceMessage: z.string().trim().max(2000).nullable().optional(),
+  holidayDates: z.array(z.string().date()).max(366).refine(v => new Set(v).size === v.length, 'Ngày nghỉ lễ bị trùng.').nullable().optional(), shopBirthdayMonth: z.number().int().min(1).max(12).optional(), shopBirthdayDay: z.number().int().min(1).max(31).optional(),
+  birthdayUserOffer: birthdayOfferSchema.nullable().optional(), birthdayShopOffer: birthdayOfferSchema.nullable().optional(), messengerPageUrl: httpsUrl.nullable().optional(), b2bHotline: hotlineSchema.nullable().optional(),
   maxOrderDiscountPercent: z.number().int().min(0).max(99).nullable().optional(),
 }).strict();
 export const inventoryAdjustSchema = z.object({ variantId: z.string().uuid(), delta: z.number().int().min(-2147483647).max(2147483647).refine(v => v !== 0), reason: z.string().trim().min(1).max(1000) }).strict();

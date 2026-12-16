@@ -18,8 +18,11 @@ function accounts(group: 'customers' | 'staff') {
   };
 }
 export const adminApi = {
+  analytics: (query: S.AnalyticsRange | S.AnalyticsQuery = '30d') =>
+    get<S.AdminAnalytics>('/admin/analytics', typeof query === 'string' ? { range: query } : query),
   dashboard: () => get<S.AdminDashboard>('/admin/dashboard'),
-  orders: (query?: Pick<S.StaffOrderQuery, 'page' | 'limit' | 'status'>) => get<S.StaffOrder[]>('/admin/orders', query),
+  orders: (query?: S.StaffOrderQuery) => get<S.StaffOrder[]>('/admin/orders', query),
+  exportOrders: (query?: S.StaffOrderQuery) => api('/admin/orders/export', { query, binary: true }),
   order: (id: string) => get<S.StaffOrder>(`/admin/orders/${segment(id)}`),
   cancel: (id: string, body: A.ReasonRequest) => post<O.Order>(`/admin/orders/${segment(id)}/cancel`, body),
   refund: (id: string, body: O.RefundRequest) => post<O.RefundRecord>(`/admin/orders/${segment(id)}/refund`, body),
@@ -53,8 +56,8 @@ export const adminApi = {
   createTag: (body: C.TagInput) => post<C.Tag>('/admin/tags', body),
   updateTag: (id: string, body: Partial<C.TagInput>) => patch<C.Tag>(`/admin/tags/${segment(id)}`, body),
   deleteTag: (id: string) => remove(`/admin/tags/${segment(id)}`),
-  createCategory: (body: Pick<C.Category, 'code' | 'slug'> & { sortOrder?: number }) => post<C.Category>('/admin/categories', body),
-  updateCategory: (id: string, body: Partial<Pick<C.Category, 'slug' | 'sortOrder'>>) => patch<C.Category>(`/admin/categories/${segment(id)}`, body),
+  createCategory: (body: Pick<C.Category, 'code' | 'slug'> & { imageUrl?: string | null; sortOrder?: number }) => post<C.Category>('/admin/categories', body),
+  updateCategory: (id: string, body: Partial<Pick<C.Category, 'slug' | 'imageUrl' | 'sortOrder'>>) => patch<C.Category>(`/admin/categories/${segment(id)}`, body),
   deleteCategory: (id: string) => remove(`/admin/categories/${segment(id)}`),
   savePolicy: (slug: string, body: C.PolicyInput) => put<C.PolicyPage>(`/admin/policies/${segment(slug)}`, body),
   deletePolicy: (id: string) => remove(`/admin/policies/${segment(id)}`),

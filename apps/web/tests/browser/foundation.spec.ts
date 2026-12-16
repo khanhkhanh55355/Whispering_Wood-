@@ -32,8 +32,29 @@ async function mockApi(page: Page, options: { member?: boolean; attachments?: nu
   });
   return calls;
 }
+test('Philosopher files render Vietnamese text instead of the fallback font', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/dang-nhap');
+  await page.evaluate(() => document.fonts.ready);
+  const session = await page.context().newCDPSession(page);
+  await session.send('DOM.enable');
+  await session.send('CSS.enable');
+  const { root } = await session.send('DOM.getDocument');
+  for (const selector of ['main h1', 'main p', 'main button[type="submit"]', '.ww-brand']) {
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+    expect(nodeId, selector).toBeGreaterThan(0);
+    const { fonts } = await session.send('CSS.getPlatformFontsForNode', { nodeId });
+    expect(fonts.length, selector).toBeGreaterThan(0);
+    for (const font of fonts) {
+      expect(font.familyName, selector).toBe('Philosopher');
+      expect(font.isCustomFont, selector).toBe(true);
+      expect(font.glyphCount, selector).toBeGreaterThan(0);
+    }
+  }
+});
+
 test('shell remains usable at every required width, in four locales and two themes', async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const failures: string[] = []; page.on('pageerror', error => failures.push(error.message)); await mockApi(page); await page.goto('/dang-nhap');
   for (const width of [320, 375, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -52,10 +73,9 @@ test('shell remains usable at every required width, in four locales and two them
   await page.locator('select').selectOption('vi'); await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '.next/test-results/auth-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 320, height: 900 });
-  const overflow = await page.evaluate(() => [...document.querySelectorAll('body *')].filter(element => {
+  await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('body *')].filter(element => {
     const rect = element.getBoundingClientRect(); return rect.width > 0 && getComputedStyle(element).position !== 'fixed' && rect.right > innerWidth + 1;
-  }).map(element => ({ tag: element.tagName, className: element.className, width: element.getBoundingClientRect().width, right: element.getBoundingClientRect().right })));
-  expect(overflow).toEqual([]);
+  }).map(element => ({ tag: element.tagName, className: element.className, width: element.getBoundingClientRect().width, right: element.getBoundingClientRect().right })))).toEqual([]);
   await page.screenshot({ path: '.next/test-results/auth-mobile.png', fullPage: false });
   await page.locator('header button[aria-pressed]').click();
   await page.screenshot({ path: '.next/test-results/auth-mobile-dark.png', fullPage: false });

@@ -1,10 +1,19 @@
 "use client";
 import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
-import { ErpState, Pager } from "@/components/admin/ErpUi";
+import { validPassword } from "@/features/account/useAuthForm";
+import { MAX_INT, PHONE_PATTERN, failValidation, isValidEmail, isValidPhone, optionalTrimmed, requireTrimmed } from "@/lib/validation";
+import {
+  ErpHeading,
+  ErpState,
+  ErpTabs,
+  Pager,
+  StatusBadge,
+} from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -13,6 +22,44 @@ import type {
   AdminCreateAccountRequest,
   AdminUpdateAccountRequest,
 } from "@/types/auth.types";
+
+type AccountsTab = "customers" | "staff";
+const ACCOUNTS_TABS: AccountsTab[] = ["customers", "staff"];
+
+export function AccountsPage() {
+  const { t: copy } = useLocale();
+  const params = useSearchParams();
+  const router = useRouter();
+  const path = usePathname();
+  const tabParam = params.get("tab");
+  const activeTab: AccountsTab =
+    tabParam && ACCOUNTS_TABS.includes(tabParam as AccountsTab)
+      ? (tabParam as AccountsTab)
+      : "customers";
+  const selectTab = (nextTab: AccountsTab) => {
+    const next = new URLSearchParams(params.toString());
+    if (nextTab === "customers") next.delete("tab");
+    else next.set("tab", nextTab);
+    const qs = next.toString();
+    router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
+  };
+  return (
+    <>
+      <ErpHeading title={copy("erpAccountsTitle")} />
+      <ErpTabs
+        label={copy("erpTabAria")}
+        active={activeTab}
+        onSelect={selectTab}
+        tabs={[
+          { key: "customers", label: copy("erpPromoTabMembers") },
+          { key: "staff", label: copy("erpSettingsTabStaff") },
+        ]}
+      />
+      <AccountsEditor key={activeTab} group={activeTab} />
+    </>
+  );
+}
+
 export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
   const { t: copy, label } = useLocale();
   const [page, setPage] = useState(1);
@@ -39,9 +86,9 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
               <thead>
                 <tr>
                   <th>{copy("erp84")}</th>
-                  <th>{copy("erp85")}</th>
+                  <th>{group === "staff" ? copy("erp101") : copy("erp85")}</th>
                   <th>{copy("erp74")}</th>
-                  <th>{copy("erp86")}</th>
+                  {group === "customers" && <th>{copy("erp86")}</th>}
                   <th>{copy("erp75")}</th>
                 </tr>
               </thead>
@@ -54,19 +101,37 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                       {u.email}
                     </td>
                     <td>
-                      {label(u.role)} · {label(u.tier)}
+                      {group === "customers"
+                        ? `${label(u.role)} · ${label(u.tier)}`
+                        : label(u.role)}
                     </td>
                     <td>
-                      {u.isDeleted
-                        ? copy("erp87")
-                        : u.isSuspended
-                          ? copy("erp88")
-                          : copy("erp89")}
-                      {u.mustChangePassword && copy("erp90")}
+                      <div className="erp-status-stack">
+                        <StatusBadge
+                          tone={
+                            u.isDeleted || u.isSuspended
+                              ? "error"
+                              : "celestial"
+                          }
+                        >
+                          {u.isDeleted
+                            ? copy("erp87")
+                            : u.isSuspended
+                              ? copy("erp88")
+                              : copy("erp89")}
+                        </StatusBadge>
+                        {u.mustChangePassword && (
+                          <StatusBadge tone="gold">
+                            {copy("erpMustChangePassword")}
+                          </StatusBadge>
+                        )}
+                      </div>
                     </td>
-                    <td>
-                      {u.availablePoints} / {u.lifetimePoints}
-                    </td>
+                    {group === "customers" && (
+                      <td>
+                        {u.availablePoints} / {u.lifetimePoints}
+                      </td>
+                    )}
                     <td>
                       <Button
                         variant="secondary"
@@ -133,33 +198,53 @@ function AccountForm({
           const d = new FormData(e.currentTarget);
           void form.run(async () => {
             if (!u) {
+              const email = requireTrimmed(d.get("email"), "Vui lòng nhập email.", 254).toLowerCase();
+              if (!isValidEmail(email)) failValidation("Email không đúng định dạng.");
+              const fullName = requireTrimmed(d.get("name"), "Vui lòng nhập họ và tên.", 255);
+              const password = String(d.get("password") ?? "");
+              if (!validPassword(password)) failValidation(copy("passwordInvalid"));
+              const phone = optionalTrimmed(d.get("phone"));
+              if (phone && !isValidPhone(phone)) failValidation("Số điện thoại VN phải gồm 10 số (03/05/07/08/09).");
               const body: AdminCreateAccountRequest = {
-                email: String(d.get("email")),
-                fullName: String(d.get("name")),
-                password: String(d.get("password")),
-                ...(d.get("phone") ? { phone: String(d.get("phone")) } : {}),
+                email,
+                fullName,
+                password,
+                ...(phone ? { phone } : {}),
                 ...(group === "staff"
                   ? { role: d.get("role") as "STAFF" | "ADMIN" }
                   : {}),
               };
               await adminApi[group].create(body);
             } else {
-              const reason = String(d.get("reason"));
+              const reason = requireTrimmed(d.get("reason"), "Vui lòng nhập lý do thao tác.", 1000);
               if (remove) await adminApi[group].delete(u.id, { reason });
               else {
+                const email = requireTrimmed(d.get("email"), "Vui lòng nhập email.", 254).toLowerCase();
+                if (!isValidEmail(email)) failValidation("Email không đúng định dạng.");
+                const fullName = requireTrimmed(d.get("name"), "Vui lòng nhập họ và tên.", 255);
+                const phone = optionalTrimmed(d.get("phone"));
+                if (phone && !isValidPhone(phone)) failValidation("Số điện thoại VN phải gồm 10 số (03/05/07/08/09).");
+                const password = String(d.get("password") ?? "");
+                if (password && !validPassword(password)) failValidation(copy("passwordInvalid"));
+                const rawPoints = String(d.get("points") ?? "").trim();
+                const pointsAdjustment = rawPoints ? Number(rawPoints) : undefined;
+                if (pointsAdjustment !== undefined) {
+                  const nextPoints = u.availablePoints + pointsAdjustment;
+                  if (!Number.isInteger(pointsAdjustment) || nextPoints < 0 || nextPoints > MAX_INT) {
+                    failValidation(`Điều chỉnh điểm phải giữ số dư trong khoảng 0–${MAX_INT}.`);
+                  }
+                }
                 const body: AdminUpdateAccountRequest = {
-                  email: String(d.get("email")),
-                  fullName: String(d.get("name")),
-                  phone: String(d.get("phone")) || null,
+                  email,
+                  fullName,
+                  phone,
                   isSuspended: d.has("suspended"),
                   reason,
-                  ...(d.get("password")
-                    ? { password: String(d.get("password")) }
-                    : {}),
+                  ...(password ? { password } : {}),
                   ...(group === "staff"
                     ? { role: d.get("role") as "STAFF" | "ADMIN" }
-                    : d.get("points")
-                      ? { pointsAdjustment: Number(d.get("points")) }
+                    : pointsAdjustment !== undefined
+                      ? { pointsAdjustment }
                       : {}),
                 };
                 await adminApi[group].update(u.id, body);
@@ -170,12 +255,13 @@ function AccountForm({
         }}
       >
         <ErpState error={form.error} />
-        <Input label={copy("erp96")} name="name" defaultValue={u?.fullName} required />
+        <Input label={copy("erp96")} name="name" defaultValue={u?.fullName} maxLength={255} required />
         <Input
           label={copy('email')}
           name="email"
           type="email"
           defaultValue={u?.email}
+          maxLength={254}
           required
         />
         <Input
@@ -183,13 +269,15 @@ function AccountForm({
           name="phone"
           type="tel"
           defaultValue={u?.phone ?? ""}
-          pattern="0[35789][0-9]{8}"
+          pattern={PHONE_PATTERN}
+          maxLength={10}
         />
         <Input
           label={u ? copy("erp98") : copy("erp99")}
           name="password"
           type="password"
           autoComplete="new-password"
+          maxLength={72}
           required={!u}
           hint={copy("erp100")}
         />
@@ -221,6 +309,8 @@ function AccountForm({
                 label={copy("erp105")}
                 name="points"
                 type="number"
+                min={-u.availablePoints}
+                max={MAX_INT - u.availablePoints}
                 step={1}
               />
             )}

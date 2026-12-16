@@ -1,19 +1,34 @@
-﻿import type { Request, Response } from 'express';
+import type { Request, Response } from 'express';
 import * as service from '../services/admin.service';
+import { analytics as readAnalytics } from '../services/analytics.service';
+import { analyticsQuerySchema, adminOrderQuery, exportQuerySchema } from '../validators/admin.schema';
+export async function analytics(req: Request, res: Response) { res.json({ success: true, data: await readAnalytics(analyticsQuerySchema.parse(req.query)) }); }
 import { paginationSchema } from '../validators/auth.schema';
 import { catalogPagination } from '../validators/catalog.schema';
-import { exportQuerySchema } from '../validators/admin.schema';
 import * as inventory from '../services/inventory.service';
 import * as payments from '../services/sepay.service';
 import { signMediaUpload } from '../integrations/cloudinary.adapter';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 export async function dashboard(_req: Request, res: Response) { res.json({ success: true, data: await service.dashboard() }); }
-export async function readOrders(req: Request, res: Response) { res.json({ success: true, ...await service.readOrders(paginationSchema.parse(req.query)) }); }
+export async function readOrders(req: Request, res: Response) { res.json({ success: true, ...await service.readOrders(adminOrderQuery.parse(req.query)) }); }
+export async function exportOrders(req: Request, res: Response) {
+  const buffer = await service.exportOrdersCsv(adminOrderQuery.parse(req.query));
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="whispering-orders.csv"');
+  res.send(buffer);
+}
 export async function readOrder(req: Request, res: Response) { res.json({ success: true, data: await service.readOrder(String(req.params.id)) }); }
 export async function signMedia(req: Request, res: Response) {
-  if (req.body.productId && !await prisma.product.findUnique({ where: { id: req.body.productId } })) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
-  res.json({ success: true, data: signMediaUpload(`whispering/products${req.body.productId ? `/${req.body.productId}` : ''}`, req.body.mimeType, req.body.sizeBytes) });
+  const scope = (req.body.scope ?? 'product') as 'product' | 'banner' | 'category';
+  let folder: string;
+  if (scope === 'banner') folder = 'whispering/banners';
+  else if (scope === 'category') folder = 'whispering/categories';
+  else {
+    if (req.body.productId && !await prisma.product.findUnique({ where: { id: req.body.productId } })) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+    folder = `whispering/products${req.body.productId ? `/${req.body.productId}` : ''}`;
+  }
+  res.json({ success: true, data: signMediaUpload(folder, req.body.mimeType, req.body.sizeBytes) });
 }
 export async function unmatchedPayments(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.listUnmatched(q.page, q.limit) }); }
 export async function paymentJournal(req: Request, res: Response) { const q = paginationSchema.parse(req.query); res.json({ success: true, ...await payments.paymentJournal(q.page, q.limit) }); }

@@ -1,11 +1,13 @@
 import type * as S from '@/types/support.types';
 import type { Order } from '@/types/orders.types';
-import { get, post, patch, segment } from './client';
+import { api, get, post, patch, segment } from './client';
 const order = (id: string) => `/staff/orders/${segment(id)}`;
 const conversation = (id: string) => `/staff/support/conversations/${segment(id)}`;
 export const staffApi = {
   dashboard: () => get<S.StaffDashboard>('/staff/dashboard'),
   orders: (query?: S.StaffOrderQuery) => get<S.StaffOrder[]>('/staff/orders', query),
+  exportOrders: (query?: S.StaffOrderQuery) => api('/staff/orders/export', { query, binary: true }),
+  bulkConfirm: (orderIds: string[]) => post<S.BulkConfirmResult>('/staff/orders/bulk-confirm', { orderIds }),
   order: (id: string) => get<S.StaffOrder>(order(id)),
   confirm: (id: string) => post<S.StaffOrder>(`${order(id)}/confirm`, {}),
   pack: (id: string) => post<S.StaffOrder>(`${order(id)}/pack`, {}),
@@ -21,6 +23,7 @@ export const staffApi = {
   updateCustomer: (id: string, body: S.StaffCustomerPatchRequest) => patch<S.StaffCustomer>(`/staff/customers/${segment(id)}`, body),
   conversations: (query?: S.InboxQuery) => get<S.StaffConversation[]>('/staff/support/conversations', query),
   messages: (id: string, query?: S.MessageQuery) => get<S.SupportMessage[]>(`${conversation(id)}/messages`, query),
+  conversationContext: (id: string) => get<S.ConversationContext>(`${conversation(id)}/context`),
   reply: (id: string, body: S.SupportMessageRequest) => post<S.SupportMessage>(`${conversation(id)}/messages`, body),
   updateConversation: (id: string, body: S.ConversationPatchRequest) => patch<S.SupportConversation>(conversation(id), body),
   replyAlias: (body: S.SupportMessageRequest & { conversationId: string }) => post<S.SupportMessage>('/staff/support/conversations', body),

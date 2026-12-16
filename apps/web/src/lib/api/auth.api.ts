@@ -1,4 +1,6 @@
 import type * as A from '@/types/auth.types';
+import type { WishlistProduct } from '@/types/catalog.types';
+import type { Locale } from '@/types/common.types';
 import type { Order, OrderItem, OrderStatus } from '@/types/orders.types';
 import { get, post, patch, remove, segment } from './client';
 export const authApi = {
@@ -19,4 +21,7 @@ export const authApi = {
   deleteAddress: (id: string) => remove(`/me/addresses/${segment(id)}`),
   orders: (query?: { page?: number; limit?: number; status?: OrderStatus }) => get<(Order & { items: OrderItem[] })[]>('/me/orders', query),
   points: (query?: { page?: number; limit?: number }) => get<A.MyPoints>('/me/points', query),
+  wishlist: (locale: Locale = 'vi') => get<WishlistProduct[]>('/me/wishlist', { locale }),
+  addWishlist: (productId: string) => post<{ id: string; productId: string; createdAt: string }>('/me/wishlist', { productId }),
+  removeWishlist: (productId: string) => remove(`/me/wishlist/${segment(productId)}`),
 };

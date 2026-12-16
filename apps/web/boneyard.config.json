@@ -1,0 +1,15 @@
+{
+  "breakpoints": [375, 768, 1280],
+  "out": "./src/bones",
+  "wait": 1000,
+  "animate": "shimmer",
+  "color": "var(--bg-elevated)",
+  "darkColor": "var(--bg-elevated)",
+  "shimmerColor": "var(--bg-hover)",
+  "darkShimmerColor": "var(--bg-hover)",
+  "speed": "1.7s",
+  "shimmerAngle": 110,
+  "transition": 240,
+  "boneClass": "ww-bone",
+  "select": "viewport"
+}

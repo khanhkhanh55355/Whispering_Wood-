@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { Moon, Sun } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 
@@ -9,8 +10,13 @@ export interface ThemeToggleProps {
   className?: string;
 }
 
+type ViewTransitionDocument = Document & {
+  startViewTransition?: (updateCallback: () => void) => { finished: Promise<void> };
+};
+
 /**
  * Chuyển đổi Dark/Light Mode đồng bộ với `data-theme` trên `<html>` và `localStorage`.
+ * Dùng View Transitions API (crossfade mềm) khi trình duyệt hỗ trợ và người dùng không bật reduced-motion.
  */
 export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProps) {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -27,9 +33,21 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
 
   const toggle = () => {
     const next = theme === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', next);
-    try { window.localStorage.setItem('ww-theme', next); } catch { /* Theme still works for this visit. */ }
-    setTheme(next);
+    const commitTheme = () => {
+      document.documentElement.setAttribute('data-theme', next);
+      try { window.localStorage.setItem('ww-theme', next); } catch { /* Theme still works for this visit. */ }
+      setTheme(next);
+    };
+
+    const doc = document as ViewTransitionDocument;
+    const reducedMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (!reducedMotion && typeof doc.startViewTransition === 'function') {
+      doc.startViewTransition(() => {
+        flushSync(commitTheme);
+      });
+    } else {
+      commitTheme();
+    }
   };
 
   return (

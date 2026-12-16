@@ -2,7 +2,6 @@
 
 import { useEffect, useRef } from "react";
 import "./ForestBackground.css";
-import { mountForestBackground } from "./forest/engine";
 import type { ForestEngineHandle } from "./forest/types";
 
 export interface ForestBackgroundProps {
@@ -36,11 +35,34 @@ export function ForestBackground({
     const canvas = canvasRef.current;
     if (!stage || !canvas) return;
 
-    const handle = mountForestBackground(canvas, stage, { sensitivity: sensitivityRef.current, seed });
-    engineRef.current = handle;
+    let cancelled = false;
+    let idleId: number | null = null;
+    let rafId = 0;
+
+    const mount = async () => {
+      const { mountForestBackground } = await import("./forest/engine");
+      if (cancelled) return;
+      const handle = mountForestBackground(canvas, stage, { sensitivity: sensitivityRef.current, seed });
+      engineRef.current = handle;
+    };
+
+    // Defer canvas setup until after first paint so Hero text & LCP render unobstructed.
+    rafId = window.requestAnimationFrame(() => {
+      if (cancelled) return;
+      if (typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(() => { void mount(); }, { timeout: 1200 });
+      } else {
+        void mount();
+      }
+    });
 
     return () => {
-      handle.destroy();
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      if (idleId !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      engineRef.current?.destroy();
       engineRef.current = null;
     };
   }, [seed]);

@@ -9,6 +9,13 @@ export const allowFields = (fields: string[]): RequestHandler => (req, _res, nex
 };
 export async function dashboard(_req: Request, res: Response) { res.json({ success: true, data: await service.dashboard() }); }
 export async function orders(req: Request, res: Response) { res.json({ success: true, ...await service.orders(staffOrderQuery.parse(req.query)) }); }
+export async function exportOrders(req: Request, res: Response) {
+  const buffer = await service.exportOrdersCsv(staffOrderQuery.parse(req.query));
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', 'attachment; filename="whispering-orders.csv"');
+  res.send(buffer);
+}
+export async function bulkConfirm(req: Request, res: Response) { res.json({ success: true, data: await service.bulkConfirm(req.body.orderIds, req.user!) }); }
 export async function order(req: Request, res: Response) { res.json({ success: true, data: await service.orderDetail(String(req.params.id)) }); }
 export async function confirm(req: Request, res: Response) { res.json({ success: true, data: await service.confirm(String(req.params.id), req.user!) }); }
 export async function pack(req: Request, res: Response) { res.json({ success: true, data: await service.pack(String(req.params.id), req.user!) }); }

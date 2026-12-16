@@ -49,8 +49,11 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
         event.preventDefault(); if (busy || attachments.uploading) return; const element = event.currentTarget; const data = new FormData(element); setBusy(true); setError(null);
         try {
           const body = String(data.get('body')).trim();
+          if (!body) throw new AppError('VALIDATION_ERROR', 'Vui lòng nhập nội dung tin nhắn.');
           if (!ticket) {
-            const result = await supportApi.createTicket({ ...access, orderCode: order.orderCode, subject: String(data.get('subject')).trim(), body });
+            const subject = String(data.get('subject')).trim();
+            if (!subject) throw new AppError('VALIDATION_ERROR', 'Vui lòng nhập tiêu đề yêu cầu hỗ trợ.');
+            const result = await supportApi.createTicket({ ...access, orderCode: order.orderCode, subject, body });
             if (result.data.ticketCode) { setTicket({ code: result.data.ticketCode, id: result.data.id }); setHistoryLoaded(false); }
           } else {
             const result = await supportApi.sendTicket(ticket.code, { ...access, body, attachments: attachments.files.map(file => file.url) });

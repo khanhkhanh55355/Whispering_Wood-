@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { emailSchema } from './auth.schema';
 import { cloudinaryUrl } from './catalog.schema';
 const text = z.string().trim().min(1).max(255);
-export const sessionSchema = z.object({ contextProductId: z.string().uuid().optional(), guestContact: z.string().email().max(254).optional() }).strict();
+export const sessionSchema = z.object({ contextProductId: z.string().uuid().optional(), guestContact: emailSchema.optional() }).strict();
 const attachments = z.unknown().refine(v => v === undefined || Array.isArray(v) && v.length <= 5, 'Tối đa 5 tệp đính kèm').pipe(z.array(cloudinaryUrl).max(5).optional());
 export const messageFields = { body: z.string().trim().min(1).max(5000), attachments };
 export const messageSchema = z.object(messageFields).strict();

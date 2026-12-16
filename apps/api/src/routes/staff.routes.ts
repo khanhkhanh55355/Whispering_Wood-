@@ -13,6 +13,8 @@ staffRouter.use(requireAuth, requireRole('STAFF'));
 const empty = z.object({}).strict();
 staffRouter.get('/dashboard', asyncHandler(controller.dashboard));
 staffRouter.get('/orders', validate(schema.staffOrderQuery, 'query'), asyncHandler(controller.orders));
+staffRouter.get('/orders/export', validate(schema.staffOrderQuery, 'query'), asyncHandler(controller.exportOrders));
+staffRouter.post('/orders/bulk-confirm', validate(schema.bulkConfirmSchema), asyncHandler(controller.bulkConfirm));
 staffRouter.get('/orders/:id', validate(idParams, 'params'), asyncHandler(controller.order));
 staffRouter.post('/orders/:id/confirm', validate(idParams, 'params'), validate(empty), asyncHandler(controller.confirm));
 staffRouter.post('/orders/:id/pack', validate(idParams, 'params'), validate(empty), asyncHandler(controller.pack));
@@ -30,5 +32,6 @@ staffRouter.get('/support/conversations', validate(supportSchema.inboxQuerySchem
 staffRouter.post('/support/conversations', validate(supportSchema.messageSchema.extend({ conversationId: z.string().uuid() })), asyncHandler(support.reply));
 staffRouter.patch('/support/conversations', validate(z.object({ conversationId: z.string().uuid(), status: z.enum(['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED']).optional(), assignedStaffId: z.string().uuid().nullable().optional() }).strict()), asyncHandler(support.updateConversation));
 staffRouter.get('/support/conversations/:id/messages', validate(idParams, 'params'), validate(supportSchema.messageQuerySchema, 'query'), asyncHandler(support.staffMessages));
+staffRouter.get('/support/conversations/:id/context', validate(idParams, 'params'), asyncHandler(support.conversationContext));
 staffRouter.post('/support/conversations/:id/messages', validate(idParams, 'params'), validate(supportSchema.messageSchema), asyncHandler(support.reply));
 staffRouter.patch('/support/conversations/:id', validate(idParams, 'params'), validate(supportSchema.conversationPatchSchema), asyncHandler(support.updateConversation));

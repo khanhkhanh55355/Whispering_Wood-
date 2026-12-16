@@ -16,3 +16,6 @@ meRouter.patch('/addresses/:id', validate(schema.idParams, 'params'), validate(s
 meRouter.delete('/addresses/:id', validate(schema.idParams, 'params'), asyncHandler(controller.removeAddress));
 meRouter.get('/orders', validate(schema.paginationSchema, 'query'), asyncHandler(controller.orders));
 meRouter.get('/points', validate(schema.paginationSchema, 'query'), asyncHandler(controller.points));
+meRouter.get('/wishlist', validate(schema.wishlistQuerySchema, 'query'), asyncHandler(controller.wishlist));
+meRouter.post('/wishlist', validate(schema.wishlistBodySchema), asyncHandler(controller.addWishlist));
+meRouter.delete('/wishlist/:id', validate(schema.idParams, 'params'), asyncHandler(controller.removeWishlist));
