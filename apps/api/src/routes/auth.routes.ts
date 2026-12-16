@@ -9,8 +9,25 @@ authRouter.use(authRateLimit);
 authRouter.post('/register', validate(schema.registerSchema), asyncHandler(controller.register));
 authRouter.post('/login', validate(schema.loginSchema), asyncHandler(controller.login));
 authRouter.post('/google', validate(schema.googleSchema), asyncHandler(controller.google));
-authRouter.post('/verify-email', validate(schema.tokenSchema), asyncHandler(controller.verifyEmail));
-authRouter.post('/forgot-password', validate(schema.emailRequestSchema), asyncHandler(controller.forgotPassword));
-authRouter.post('/reset-password', validate(schema.resetSchema), asyncHandler(controller.resetPassword));
-authRouter.post('/change-password', requireAuth, validate(schema.changePasswordSchema), asyncHandler(controller.changePassword));
+authRouter.post(
+  '/verify-email',
+  validate(schema.tokenSchema),
+  asyncHandler(controller.verifyEmail),
+);
+authRouter.post(
+  '/forgot-password',
+  validate(schema.emailRequestSchema),
+  asyncHandler(controller.forgotPassword),
+);
+authRouter.post(
+  '/reset-password',
+  validate(schema.resetSchema),
+  asyncHandler(controller.resetPassword),
+);
+authRouter.post(
+  '/change-password',
+  requireAuth,
+  validate(schema.changePasswordSchema),
+  asyncHandler(controller.changePassword),
+);
 authRouter.post('/logout', requireAuth, asyncHandler(controller.logout));

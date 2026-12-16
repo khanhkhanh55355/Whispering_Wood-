@@ -11,63 +11,289 @@ import { mediaSignRateLimit } from '../middlewares/rateLimit.middleware';
 import { manualMatchSchema, refundSchema } from '../validators/orders.schema';
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole('ADMIN'));
-adminRouter.get('/analytics', validate(schema.analyticsQuerySchema, 'query'), asyncHandler(controller.analytics));
+adminRouter.get(
+  '/analytics',
+  validate(schema.analyticsQuerySchema, 'query'),
+  asyncHandler(controller.analytics),
+);
 adminRouter.get('/dashboard', asyncHandler(controller.dashboard));
-adminRouter.get('/orders', validate(schema.adminOrderQuery, 'query'), asyncHandler(controller.readOrders));
-adminRouter.get('/orders/export', validate(schema.adminOrderQuery, 'query'), asyncHandler(controller.exportOrders));
+adminRouter.get(
+  '/orders',
+  validate(schema.adminOrderQuery, 'query'),
+  asyncHandler(controller.readOrders),
+);
+adminRouter.get(
+  '/orders/export',
+  validate(schema.adminOrderQuery, 'query'),
+  asyncHandler(controller.exportOrders),
+);
 adminRouter.get('/orders/:id', validate(idParams, 'params'), asyncHandler(controller.readOrder));
-adminRouter.post('/media/sign', mediaSignRateLimit, validate(schema.adminMediaSignSchema), asyncHandler(controller.signMedia));
-adminRouter.get('/sepay/unmatched', validate(paginationSchema, 'query'), asyncHandler(controller.unmatchedPayments));
-adminRouter.get('/sepay/transactions', validate(paginationSchema, 'query'), asyncHandler(controller.paymentJournal));
-adminRouter.get('/refunds', validate(paginationSchema, 'query'), asyncHandler(controller.refundJournal));
-adminRouter.get('/orders/:id/finance', validate(idParams, 'params'), asyncHandler(controller.orderFinance));
-adminRouter.post('/sepay/unmatched', validate(manualMatchSchema), asyncHandler(controller.matchPayment));
-adminRouter.post('/orders/:id/refund', validate(idParams, 'params'), validate(refundSchema), asyncHandler(controller.refundOrder));
-adminRouter.post('/orders/:id/cancel', validate(idParams, 'params'), validate(schema.reasonSchema), asyncHandler(controller.cancelOrder));
+adminRouter.post(
+  '/media/sign',
+  mediaSignRateLimit,
+  validate(schema.adminMediaSignSchema),
+  asyncHandler(controller.signMedia),
+);
+adminRouter.get(
+  '/sepay/unmatched',
+  validate(paginationSchema, 'query'),
+  asyncHandler(controller.unmatchedPayments),
+);
+adminRouter.get(
+  '/sepay/transactions',
+  validate(paginationSchema, 'query'),
+  asyncHandler(controller.paymentJournal),
+);
+adminRouter.get(
+  '/refunds',
+  validate(paginationSchema, 'query'),
+  asyncHandler(controller.refundJournal),
+);
+adminRouter.get(
+  '/orders/:id/finance',
+  validate(idParams, 'params'),
+  asyncHandler(controller.orderFinance),
+);
+adminRouter.post(
+  '/sepay/unmatched',
+  validate(manualMatchSchema),
+  asyncHandler(controller.matchPayment),
+);
+adminRouter.post(
+  '/orders/:id/refund',
+  validate(idParams, 'params'),
+  validate(refundSchema),
+  asyncHandler(controller.refundOrder),
+);
+adminRouter.post(
+  '/orders/:id/cancel',
+  validate(idParams, 'params'),
+  validate(schema.reasonSchema),
+  asyncHandler(controller.cancelOrder),
+);
 for (const group of ['customers', 'staff']) {
- adminRouter.get(`/${group}`, validate(paginationSchema, 'query'), asyncHandler(controller.accounts));
- adminRouter.get(`/${group}/:id`, validate(idParams, 'params'), asyncHandler(controller.account));
- adminRouter.post(`/${group}`, validate(schema.accountCreateSchema), asyncHandler(controller.createAccount));
- adminRouter.patch(`/${group}/:id`, validate(idParams, 'params'), validate(schema.accountPatchSchema), asyncHandler(controller.changeAccount));
- adminRouter.delete(`/${group}/:id`, validate(idParams, 'params'), validate(schema.reasonSchema), asyncHandler(controller.removeAccount));
+  adminRouter.get(
+    `/${group}`,
+    validate(paginationSchema, 'query'),
+    asyncHandler(controller.accounts),
+  );
+  adminRouter.get(`/${group}/:id`, validate(idParams, 'params'), asyncHandler(controller.account));
+  adminRouter.post(
+    `/${group}`,
+    validate(schema.accountCreateSchema),
+    asyncHandler(controller.createAccount),
+  );
+  adminRouter.patch(
+    `/${group}/:id`,
+    validate(idParams, 'params'),
+    validate(schema.accountPatchSchema),
+    asyncHandler(controller.changeAccount),
+  );
+  adminRouter.delete(
+    `/${group}/:id`,
+    validate(idParams, 'params'),
+    validate(schema.reasonSchema),
+    asyncHandler(controller.removeAccount),
+  );
 }
-adminRouter.post('/products', validate(schema.productCreateSchema), asyncHandler(controller.createProduct));
-adminRouter.patch('/products/:id', validate(idParams, 'params'), validate(schema.productPatchSchema), asyncHandler(controller.changeProduct));
-adminRouter.delete('/products/:id', validate(idParams, 'params'), asyncHandler(controller.deleteProduct));
-adminRouter.post('/products/:id/variants', validate(idParams, 'params'), validate(schema.variantCreateSchema), asyncHandler(controller.createVariant));
-adminRouter.patch('/products/:id/variants/:variantId', validate(schema.productVariantParams, 'params'), validate(schema.variantPatchSchema), asyncHandler(controller.changeVariant));
-adminRouter.delete('/products/:id/variants/:variantId', validate(schema.productVariantParams, 'params'), asyncHandler(controller.deleteVariant));
-adminRouter.put('/products/:id/translations/:locale', validate(schema.translationParams, 'params'), validate(schema.translationSchema), asyncHandler(controller.putTranslation));
-adminRouter.delete('/products/:id/translations/:locale', validate(schema.translationParams, 'params'), asyncHandler(controller.deleteTranslation));
-adminRouter.put('/products/:id/media', validate(idParams, 'params'), validate(schema.replaceMediaSchema), asyncHandler(controller.replaceMedia));
-adminRouter.put('/products/:id/tags', validate(idParams, 'params'), validate(schema.replaceTagsSchema), asyncHandler(controller.replaceTags));
-adminRouter.post('/combos', validate(schema.comboCreateSchema), asyncHandler(controller.createCombo));
-adminRouter.patch('/combos/:id', validate(idParams, 'params'), validate(schema.comboPatchSchema), asyncHandler(controller.changeCombo));
-adminRouter.delete('/combos/:id', validate(idParams, 'params'), asyncHandler(controller.deleteCombo));
-adminRouter.post('/vouchers', validate(schema.voucherCreateSchema), asyncHandler(controller.createVoucher));
-adminRouter.patch('/vouchers/:id', validate(idParams, 'params'), validate(schema.voucherPatchSchema), asyncHandler(controller.changeVoucher));
-adminRouter.delete('/vouchers/:id', validate(idParams, 'params'), asyncHandler(controller.deleteVoucher));
+adminRouter.post(
+  '/products',
+  validate(schema.productCreateSchema),
+  asyncHandler(controller.createProduct),
+);
+adminRouter.patch(
+  '/products/:id',
+  validate(idParams, 'params'),
+  validate(schema.productPatchSchema),
+  asyncHandler(controller.changeProduct),
+);
+adminRouter.delete(
+  '/products/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteProduct),
+);
+adminRouter.post(
+  '/products/:id/variants',
+  validate(idParams, 'params'),
+  validate(schema.variantCreateSchema),
+  asyncHandler(controller.createVariant),
+);
+adminRouter.patch(
+  '/products/:id/variants/:variantId',
+  validate(schema.productVariantParams, 'params'),
+  validate(schema.variantPatchSchema),
+  asyncHandler(controller.changeVariant),
+);
+adminRouter.delete(
+  '/products/:id/variants/:variantId',
+  validate(schema.productVariantParams, 'params'),
+  asyncHandler(controller.deleteVariant),
+);
+adminRouter.put(
+  '/products/:id/translations/:locale',
+  validate(schema.translationParams, 'params'),
+  validate(schema.translationSchema),
+  asyncHandler(controller.putTranslation),
+);
+adminRouter.delete(
+  '/products/:id/translations/:locale',
+  validate(schema.translationParams, 'params'),
+  asyncHandler(controller.deleteTranslation),
+);
+adminRouter.put(
+  '/products/:id/media',
+  validate(idParams, 'params'),
+  validate(schema.replaceMediaSchema),
+  asyncHandler(controller.replaceMedia),
+);
+adminRouter.put(
+  '/products/:id/tags',
+  validate(idParams, 'params'),
+  validate(schema.replaceTagsSchema),
+  asyncHandler(controller.replaceTags),
+);
+adminRouter.post(
+  '/combos',
+  validate(schema.comboCreateSchema),
+  asyncHandler(controller.createCombo),
+);
+adminRouter.patch(
+  '/combos/:id',
+  validate(idParams, 'params'),
+  validate(schema.comboPatchSchema),
+  asyncHandler(controller.changeCombo),
+);
+adminRouter.delete(
+  '/combos/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteCombo),
+);
+adminRouter.post(
+  '/vouchers',
+  validate(schema.voucherCreateSchema),
+  asyncHandler(controller.createVoucher),
+);
+adminRouter.patch(
+  '/vouchers/:id',
+  validate(idParams, 'params'),
+  validate(schema.voucherPatchSchema),
+  asyncHandler(controller.changeVoucher),
+);
+adminRouter.delete(
+  '/vouchers/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteVoucher),
+);
 adminRouter.post('/banners', validate(schema.bannerSchema), asyncHandler(controller.createBanner));
-adminRouter.patch('/banners/:id', validate(idParams, 'params'), validate(schema.bannerPatchSchema), asyncHandler(controller.changeBanner));
-adminRouter.delete('/banners/:id', validate(idParams, 'params'), asyncHandler(controller.deleteBanner));
+adminRouter.patch(
+  '/banners/:id',
+  validate(idParams, 'params'),
+  validate(schema.bannerPatchSchema),
+  asyncHandler(controller.changeBanner),
+);
+adminRouter.delete(
+  '/banners/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteBanner),
+);
 adminRouter.post('/tags', validate(schema.tagSchema), asyncHandler(controller.createTag));
-adminRouter.patch('/tags/:id', validate(idParams, 'params'), validate(schema.tagPatchSchema), asyncHandler(controller.changeTag));
+adminRouter.patch(
+  '/tags/:id',
+  validate(idParams, 'params'),
+  validate(schema.tagPatchSchema),
+  asyncHandler(controller.changeTag),
+);
 adminRouter.delete('/tags/:id', validate(idParams, 'params'), asyncHandler(controller.deleteTag));
-adminRouter.post('/categories', validate(schema.categorySchema), asyncHandler(controller.createCategory));
-adminRouter.patch('/categories/:id', validate(idParams, 'params'), validate(schema.categoryPatchSchema), asyncHandler(controller.changeCategory));
-adminRouter.delete('/categories/:id', validate(idParams, 'params'), asyncHandler(controller.deleteCategory));
-adminRouter.put('/policies/:slug', validate(schema.policySlugParams, 'params'), validate(schema.policySchema), asyncHandler(controller.savePolicy));
-adminRouter.delete('/policies/:id', validate(idParams, 'params'), asyncHandler(controller.deletePolicy));
-adminRouter.patch('/reviews/:id', validate(idParams, 'params'), validate(schema.reviewModerationSchema), asyncHandler(controller.moderateReview));
-adminRouter.delete('/reviews/:id', validate(idParams, 'params'), asyncHandler(controller.deleteReview));
-adminRouter.put('/settings', validate(schema.settingsSchema), asyncHandler(controller.saveSettings));
-adminRouter.post('/inventory/adjust', validate(schema.inventoryAdjustSchema), asyncHandler(controller.adjustInventory));
-for (const resource of ['products', 'combos', 'vouchers', 'banners', 'tags', 'categories', 'policies', 'reviews'] as const) {
-  adminRouter.get(`/${resource}`, validate(catalogPagination, 'query'), asyncHandler(controller.listCatalog(resource)));
-  adminRouter.get(`/${resource}/:id`, validate(idParams, 'params'), asyncHandler(controller.getCatalog(resource)));
+adminRouter.post(
+  '/categories',
+  validate(schema.categorySchema),
+  asyncHandler(controller.createCategory),
+);
+adminRouter.patch(
+  '/categories/:id',
+  validate(idParams, 'params'),
+  validate(schema.categoryPatchSchema),
+  asyncHandler(controller.changeCategory),
+);
+adminRouter.delete(
+  '/categories/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteCategory),
+);
+adminRouter.put(
+  '/policies/:slug',
+  validate(schema.policySlugParams, 'params'),
+  validate(schema.policySchema),
+  asyncHandler(controller.savePolicy),
+);
+adminRouter.delete(
+  '/policies/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deletePolicy),
+);
+adminRouter.patch(
+  '/reviews/:id',
+  validate(idParams, 'params'),
+  validate(schema.reviewModerationSchema),
+  asyncHandler(controller.moderateReview),
+);
+adminRouter.delete(
+  '/reviews/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteReview),
+);
+adminRouter.put(
+  '/settings',
+  validate(schema.settingsSchema),
+  asyncHandler(controller.saveSettings),
+);
+adminRouter.post(
+  '/inventory/adjust',
+  validate(schema.inventoryAdjustSchema),
+  asyncHandler(controller.adjustInventory),
+);
+for (const resource of [
+  'products',
+  'combos',
+  'vouchers',
+  'banners',
+  'tags',
+  'categories',
+  'policies',
+  'reviews',
+] as const) {
+  adminRouter.get(
+    `/${resource}`,
+    validate(catalogPagination, 'query'),
+    asyncHandler(controller.listCatalog(resource)),
+  );
+  adminRouter.get(
+    `/${resource}/:id`,
+    validate(idParams, 'params'),
+    asyncHandler(controller.getCatalog(resource)),
+  );
 }
 adminRouter.get('/settings', asyncHandler(controller.settings));
-adminRouter.get('/audit-logs', validate(catalogPagination, 'query'), asyncHandler(controller.auditLogs));
-adminRouter.post('/inventory/import-excel', validate(schema.importQuerySchema, 'query'), raw({ type: ['text/csv', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/octet-stream'], limit: '5mb' }), asyncHandler(controller.importExcel));
-adminRouter.get('/inventory/export-excel', validate(schema.exportQuerySchema, 'query'), asyncHandler(controller.exportExcel));
-
+adminRouter.get(
+  '/audit-logs',
+  validate(catalogPagination, 'query'),
+  asyncHandler(controller.auditLogs),
+);
+adminRouter.post(
+  '/inventory/import-excel',
+  validate(schema.importQuerySchema, 'query'),
+  raw({
+    type: [
+      'text/csv',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/octet-stream',
+    ],
+    limit: '5mb',
+  }),
+  asyncHandler(controller.importExcel),
+);
+adminRouter.get(
+  '/inventory/export-excel',
+  validate(schema.exportQuerySchema, 'query'),
+  asyncHandler(controller.exportExcel),
+);

@@ -6,7 +6,13 @@ import { requireRole } from '../middlewares/rbac.middleware';
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
 import { memberOrGuest } from './orders.routes';
 export const cartRouter = Router();
-cartRouter.post('/validate', optionalAuth, memberOrGuest, validate(schema.basketSchema), asyncHandler(controller.validateCart));
+cartRouter.post(
+  '/validate',
+  optionalAuth,
+  memberOrGuest,
+  validate(schema.basketSchema),
+  asyncHandler(controller.validateCart),
+);
 cartRouter.use(requireAuth, requireRole('MEMBER'));
 cartRouter.get('/', asyncHandler(controller.read));
 cartRouter.post('/', validate(schema.cartWriteSchema), asyncHandler(controller.write));

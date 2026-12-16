@@ -6,76 +6,152 @@ import { verifyPassword } from '../lib/crypto';
 import { publicUser } from './auth.service';
 import { productInclude, productView } from './catalog.service';
 import type { z } from 'zod';
-import type { addressSchema, addressPatchSchema, profileSchema, paginationSchema } from '../validators/auth.schema';
-export async function updateProfile(userId: string, data: z.infer<typeof profileSchema>) { return publicUser(await prisma.user.update({ where: { id: userId }, data })); }
+import type {
+  addressSchema,
+  addressPatchSchema,
+  profileSchema,
+  paginationSchema,
+} from '../validators/auth.schema';
+export async function updateProfile(userId: string, data: z.infer<typeof profileSchema>) {
+  return publicUser(await prisma.user.update({ where: { id: userId }, data }));
+}
 export async function deleteAccount(user: User, password: string) {
- if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash))) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu xác nhận không đúng.');
- await prisma.$transaction(async tx => {
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
-  const updated = await tx.user.updateMany({ where: { id: user.id, role: 'MEMBER', tokenVersion: user.tokenVersion }, data: { email: `deleted-${user.id}@anonymized.invalid`, fullName: 'Tài khoản đã xóa', phone: null, birthday: null, googleId: null, passwordHash: null, emailVerifiedAt: null, isDeleted: true, deletedAt: new Date(), tokenVersion: { increment: 1 } } });
-  if (!updated.count) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
-  await tx.address.deleteMany({ where: { userId: user.id } });
-  await tx.authToken.deleteMany({ where: { userId: user.id } });
-  await tx.cartItem.deleteMany({ where: { userId: user.id } });
- });
+  if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash)))
+    throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu xác nhận không đúng.');
+  await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const updated = await tx.user.updateMany({
+      where: { id: user.id, role: 'MEMBER', tokenVersion: user.tokenVersion },
+      data: {
+        email: `deleted-${user.id}@anonymized.invalid`,
+        fullName: 'Tài khoản đã xóa',
+        phone: null,
+        birthday: null,
+        googleId: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        isDeleted: true,
+        deletedAt: new Date(),
+        tokenVersion: { increment: 1 },
+      },
+    });
+    if (!updated.count)
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    await tx.address.deleteMany({ where: { userId: user.id } });
+    await tx.authToken.deleteMany({ where: { userId: user.id } });
+    await tx.cartItem.deleteMany({ where: { userId: user.id } });
+  });
 }
-export const listAddresses = (userId: string) => prisma.address.findMany({ where: { userId }, orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }] });
+export const listAddresses = (userId: string) =>
+  prisma.address.findMany({
+    where: { userId },
+    orderBy: [{ isDefault: 'desc' }, { createdAt: 'asc' }],
+  });
 export async function saveAddress(userId: string, input: z.infer<typeof addressSchema>) {
- return prisma.$transaction(tx => saveAddressInTransaction(tx, userId, input));
+  return prisma.$transaction((tx) => saveAddressInTransaction(tx, userId, input));
 }
-export async function saveAddressInTransaction(tx: Prisma.TransactionClient, userId: string, input: z.infer<typeof addressSchema>) {
+export async function saveAddressInTransaction(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  input: z.infer<typeof addressSchema>,
+) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
   const { replaceAddressId, ...data } = input;
   if (replaceAddressId) {
-   const removed = await tx.address.deleteMany({ where: { id: replaceAddressId, userId } });
-   if (!removed.count) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ thay thế không tồn tại.');
+    const removed = await tx.address.deleteMany({ where: { id: replaceAddressId, userId } });
+    if (!removed.count)
+      throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ thay thế không tồn tại.');
   }
   const count = await tx.address.count({ where: { userId } });
-  if (count >= 3) throw new AppError(400, 'ADDRESS_LIMIT_REACHED', 'Sổ địa chỉ đã đủ 3 mục; vui lòng chọn địa chỉ thay thế.');
-  if (data.isDefault) await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
-  return tx.address.create({ data: { ...data, userId, isDefault: count === 0 || data.isDefault === true } });
+  if (count >= 3)
+    throw new AppError(
+      400,
+      'ADDRESS_LIMIT_REACHED',
+      'Sổ địa chỉ đã đủ 3 mục; vui lòng chọn địa chỉ thay thế.',
+    );
+  if (data.isDefault)
+    await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
+  return tx.address.create({
+    data: { ...data, userId, isDefault: count === 0 || data.isDefault === true },
+  });
 }
-export async function editAddress(userId: string, id: string, data: z.infer<typeof addressPatchSchema>) {
- return prisma.$transaction(async tx => {
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
-  if (!await tx.address.findFirst({ where: { id, userId } })) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ không tồn tại.');
-  if (data.isDefault) await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
-  return tx.address.update({ where: { id }, data });
- });
+export async function editAddress(
+  userId: string,
+  id: string,
+  data: z.infer<typeof addressPatchSchema>,
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+    if (!(await tx.address.findFirst({ where: { id, userId } })))
+      throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ không tồn tại.');
+    if (data.isDefault)
+      await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
+    return tx.address.update({ where: { id }, data });
+  });
 }
 export async function removeAddress(userId: string, id: string) {
- const result = await prisma.address.deleteMany({ where: { id, userId } });
- if (!result.count) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ không tồn tại.');
+  const result = await prisma.address.deleteMany({ where: { id, userId } });
+  if (!result.count) throw new AppError(404, 'ADDRESS_NOT_FOUND', 'Địa chỉ không tồn tại.');
 }
 export async function listMyOrders(userId: string, query: z.infer<typeof paginationSchema>) {
- const { page, limit, status } = query;
- const where = { userId, ...(status ? { status } : {}) };
- const [orders, total] = await prisma.$transaction([prisma.order.findMany({ where, include: { items: true }, orderBy: { createdAt: 'desc' }, skip: (page - 1) * limit, take: limit }), prisma.order.count({ where })]);
- return { data: orders.map(order => ({ ...order, isTicketWindowOpen: order.completedAt ? Date.now() - order.completedAt.getTime() <= 48 * 3600_000 : order.status !== 'COMPLETED' })), meta: { page, limit, total } };
+  const { page, limit, status } = query;
+  const where = { userId, ...(status ? { status } : {}) };
+  const [orders, total] = await prisma.$transaction([
+    prisma.order.findMany({
+      where,
+      include: { items: true },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.order.count({ where }),
+  ]);
+  return {
+    data: orders.map((order) => ({
+      ...order,
+      isTicketWindowOpen: order.completedAt
+        ? Date.now() - order.completedAt.getTime() <= 48 * 3600_000
+        : order.status !== 'COMPLETED',
+    })),
+    meta: { page, limit, total },
+  };
 }
 export async function myPoints(userId: string, query: z.infer<typeof paginationSchema>) {
- const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
- const transactions = await prisma.pointTransaction.findMany({ where: { userId }, orderBy: { createdAt: 'desc' }, skip: (query.page - 1) * query.limit, take: query.limit });
- return { availablePoints: user.availablePoints, lifetimePoints: user.lifetimePoints, tier: user.tier, transactions };
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+  const transactions = await prisma.pointTransaction.findMany({
+    where: { userId },
+    orderBy: { createdAt: 'desc' },
+    skip: (query.page - 1) * query.limit,
+    take: query.limit,
+  });
+  return {
+    availablePoints: user.availablePoints,
+    lifetimePoints: user.lifetimePoints,
+    tier: user.tier,
+    transactions,
+  };
 }
 export async function listWishlist(userId: string, locale: Locale = 'vi') {
- const rows = await prisma.wishlistItem.findMany({
-  where: { userId, product: { isPublished: true } },
-  include: { product: { include: productInclude } },
-  orderBy: { createdAt: 'desc' },
- });
- return rows.map(row => ({ ...productView(row.product, locale), addedAt: row.createdAt }));
+  const rows = await prisma.wishlistItem.findMany({
+    where: { userId, product: { isPublished: true } },
+    include: { product: { include: productInclude } },
+    orderBy: { createdAt: 'desc' },
+  });
+  return rows.map((row) => ({ ...productView(row.product, locale), addedAt: row.createdAt }));
 }
 export async function addWishlist(userId: string, productId: string) {
- const product = await prisma.product.findFirst({ where: { id: productId, isPublished: true }, select: { id: true } });
- if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
- const item = await prisma.wishlistItem.upsert({
-  where: { userId_productId: { userId, productId } },
-  create: { userId, productId },
-  update: {},
- });
- return { id: item.id, productId: item.productId, createdAt: item.createdAt };
+  const product = await prisma.product.findFirst({
+    where: { id: productId, isPublished: true },
+    select: { id: true },
+  });
+  if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+  const item = await prisma.wishlistItem.upsert({
+    where: { userId_productId: { userId, productId } },
+    create: { userId, productId },
+    update: {},
+  });
+  return { id: item.id, productId: item.productId, createdAt: item.createdAt };
 }
 export async function removeWishlist(userId: string, productId: string) {
- await prisma.wishlistItem.deleteMany({ where: { userId, productId } });
+  await prisma.wishlistItem.deleteMany({ where: { userId, productId } });
 }

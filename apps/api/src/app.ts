@@ -8,7 +8,9 @@ import { errorMiddleware } from './middlewares/error.middleware';
 
 export function createApp() {
   const app = express();
-  const allowedOrigins = env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean);
+  const allowedOrigins = env.CORS_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
 
   app.use(helmet());
   app.use(

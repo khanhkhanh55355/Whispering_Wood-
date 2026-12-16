@@ -8,7 +8,9 @@ import { env } from '../src/config/env';
 
 const app = createApp();
 const suffix = randomUUID().slice(0, 8);
-const auth = (id: string) => ({ Authorization: `Bearer ${jwt.sign({ sub: id, tokenVersion: 0 }, env.JWT_ACCESS_SECRET)}` });
+const auth = (id: string) => ({
+  Authorization: `Bearer ${jwt.sign({ sub: id, tokenVersion: 0 }, env.JWT_ACCESS_SECRET)}`,
+});
 
 const createdUserIds: string[] = [];
 const createdProductIds: string[] = [];
@@ -29,16 +31,34 @@ let relatedProductId = '';
 
 beforeAll(async () => {
   const [admin, staff, member] = await Promise.all([
-    prisma.user.create({ data: { email: `upg-admin-${suffix}@example.test`, fullName: 'Admin Upg', role: 'ADMIN' } }),
-    prisma.user.create({ data: { email: `upg-staff-${suffix}@example.test`, fullName: 'Staff Upg', role: 'STAFF' } }),
-    prisma.user.create({ data: { email: `upg-member-${suffix}@example.test`, fullName: 'Member Upg', phone: '0901234567', role: 'MEMBER', tier: 'VIP', availablePoints: 120, lifetimePoints: 12000 } }),
+    prisma.user.create({
+      data: { email: `upg-admin-${suffix}@example.test`, fullName: 'Admin Upg', role: 'ADMIN' },
+    }),
+    prisma.user.create({
+      data: { email: `upg-staff-${suffix}@example.test`, fullName: 'Staff Upg', role: 'STAFF' },
+    }),
+    prisma.user.create({
+      data: {
+        email: `upg-member-${suffix}@example.test`,
+        fullName: 'Member Upg',
+        phone: '0901234567',
+        role: 'MEMBER',
+        tier: 'VIP',
+        availablePoints: 120,
+        lifetimePoints: 12000,
+      },
+    }),
   ]);
   adminId = admin.id;
   staffId = staff.id;
   memberId = member.id;
   createdUserIds.push(adminId, staffId, memberId);
 
-  const cat = await prisma.category.upsert({ where: { code: 'TAROT' }, create: { code: 'TAROT', slug: `tarot-upg-${suffix}` }, update: {} });
+  const cat = await prisma.category.upsert({
+    where: { code: 'TAROT' },
+    create: { code: 'TAROT', slug: `tarot-upg-${suffix}` },
+    update: {},
+  });
   categoryId = cat.id;
 
   const p1 = await prisma.product.create({
@@ -79,8 +99,8 @@ beforeAll(async () => {
   });
   saleGildedProductId = p1.id;
   saleGildedSlug = p1.slug;
-  inStockVariantId = p1.variants.find(v => v.slug === 'standard')!.id;
-  outOfStockVariantId = p1.variants.find(v => v.slug === 'collector')!.id;
+  inStockVariantId = p1.variants.find((v) => v.slug === 'standard')!.id;
+  outOfStockVariantId = p1.variants.find((v) => v.slug === 'collector')!.id;
   createdProductIds.push(p1.id);
 
   const p2 = await prisma.product.create({
@@ -93,7 +113,16 @@ beforeAll(async () => {
       skillLevel: 'COLLECTOR',
       isPublished: true,
       variants: {
-        create: [{ sku: `UPG-REL-${suffix}`, slug: 'standard', nameVi: 'Bản Chuẩn', price: 550000, stockQuantity: 5, lowStockThreshold: 2 }],
+        create: [
+          {
+            sku: `UPG-REL-${suffix}`,
+            slug: 'standard',
+            nameVi: 'Bản Chuẩn',
+            price: 550000,
+            stockQuantity: 5,
+            lowStockThreshold: 2,
+          },
+        ],
       },
     },
     include: { variants: true },
@@ -108,14 +137,21 @@ beforeAll(async () => {
       titleEn: `Moon Combo ${suffix}`,
       comboPrice: 950000,
       isPublished: true,
-      items: { create: [{ variantId: inStockVariantId, quantity: 1 }, { variantId: p2.variants[0]!.id, quantity: 1 }] },
+      items: {
+        create: [
+          { variantId: inStockVariantId, quantity: 1 },
+          { variantId: p2.variants[0]!.id, quantity: 1 },
+        ],
+      },
     },
   });
   createdComboIds.push(combo.id);
 });
 
 afterAll(async () => {
-  await prisma.backInStockSubscription.deleteMany({ where: { variantId: { in: [outOfStockVariantId, inStockVariantId] } } });
+  await prisma.backInStockSubscription.deleteMany({
+    where: { variantId: { in: [outOfStockVariantId, inStockVariantId] } },
+  });
   await prisma.wishlistItem.deleteMany({ where: { userId: { in: createdUserIds } } });
   await prisma.supportConversation.deleteMany({ where: { id: { in: createdConversationIds } } });
   await prisma.auditLog.deleteMany({ where: { actorId: { in: createdUserIds } } });
@@ -132,28 +168,41 @@ afterAll(async () => {
 
 describe('Storefront upgrades (#1, #5, #6, #8)', () => {
   it('filters catalog by onSale and hasEdgeFinish and returns relatedProducts + relatedCombos on PDP', async () => {
-    const listRes = await request(app).get(`/api/v1/products?q=${suffix}&onSale=true&hasEdgeFinish=true`);
+    const listRes = await request(app).get(
+      `/api/v1/products?q=${suffix}&onSale=true&hasEdgeFinish=true`,
+    );
     expect(listRes.status).toBe(200);
     expect(listRes.body.data.map((p: { id: string }) => p.id)).toEqual([saleGildedProductId]);
 
     const pdpRes = await request(app).get(`/api/v1/products/${saleGildedSlug}?locale=vi`);
     expect(pdpRes.status).toBe(200);
-    expect(pdpRes.body.data.relatedProducts.some((p: { id: string }) => p.id === relatedProductId)).toBe(true);
-    expect(pdpRes.body.data.relatedCombos.some((c: { slug: string }) => c.slug === `combo-upg-${suffix}`)).toBe(true);
+    expect(
+      pdpRes.body.data.relatedProducts.some((p: { id: string }) => p.id === relatedProductId),
+    ).toBe(true);
+    expect(
+      pdpRes.body.data.relatedCombos.some(
+        (c: { slug: string }) => c.slug === `combo-upg-${suffix}`,
+      ),
+    ).toBe(true);
   });
 
   it('supports Member wishlist CRUD and rejects non-member roles', async () => {
     expect((await request(app).get('/api/v1/me/wishlist')).status).toBe(401);
     expect((await request(app).get('/api/v1/me/wishlist').set(auth(staffId))).status).toBe(403);
 
-    const add = await request(app).post('/api/v1/me/wishlist').set(auth(memberId)).send({ productId: saleGildedProductId });
+    const add = await request(app)
+      .post('/api/v1/me/wishlist')
+      .set(auth(memberId))
+      .send({ productId: saleGildedProductId });
     expect(add.status).toBe(201);
 
     const list = await request(app).get('/api/v1/me/wishlist?locale=vi').set(auth(memberId));
     expect(list.status).toBe(200);
     expect(list.body.data.some((p: { id: string }) => p.id === saleGildedProductId)).toBe(true);
 
-    const del = await request(app).delete(`/api/v1/me/wishlist/${saleGildedProductId}`).set(auth(memberId));
+    const del = await request(app)
+      .delete(`/api/v1/me/wishlist/${saleGildedProductId}`)
+      .set(auth(memberId));
     expect(del.status).toBe(200);
 
     const after = await request(app).get('/api/v1/me/wishlist?locale=vi').set(auth(memberId));
@@ -161,23 +210,36 @@ describe('Storefront upgrades (#1, #5, #6, #8)', () => {
   });
 
   it('registers Back-in-Stock alerts, shows demand in Admin Restock Queue, and marks notified on restock', async () => {
-    const bad = await request(app).post(`/api/v1/products/variants/${inStockVariantId}/back-in-stock`).send({ email: `wait-${suffix}@example.test` });
+    const bad = await request(app)
+      .post(`/api/v1/products/variants/${inStockVariantId}/back-in-stock`)
+      .send({ email: `wait-${suffix}@example.test` });
     expect(bad.status).toBe(400);
 
-    const sub = await request(app).post(`/api/v1/products/variants/${outOfStockVariantId}/back-in-stock`).send({ email: `wait-${suffix}@example.test`, locale: 'vi' });
+    const sub = await request(app)
+      .post(`/api/v1/products/variants/${outOfStockVariantId}/back-in-stock`)
+      .send({ email: `wait-${suffix}@example.test`, locale: 'vi' });
     expect(sub.status).toBe(201);
     expect(sub.body.data.subscribed).toBe(true);
 
     const dashBefore = await request(app).get('/api/v1/admin/dashboard').set(auth(adminId));
     expect(dashBefore.status).toBe(200);
-    const queued = dashBefore.body.data.restockQueue.find((v: { id: string }) => v.id === outOfStockVariantId);
+    const queued = dashBefore.body.data.restockQueue.find(
+      (v: { id: string }) => v.id === outOfStockVariantId,
+    );
     expect(queued).toBeDefined();
     expect(queued.backInStockWaitlistCount).toBeGreaterThanOrEqual(1);
 
-    const adj = await request(app).post('/api/v1/admin/inventory/adjust').set(auth(adminId)).send({ variantId: outOfStockVariantId, delta: 4, reason: 'Restock test' });
+    const adj = await request(app)
+      .post('/api/v1/admin/inventory/adjust')
+      .set(auth(adminId))
+      .send({ variantId: outOfStockVariantId, delta: 4, reason: 'Restock test' });
     expect(adj.status).toBe(200);
 
-    const record = await prisma.backInStockSubscription.findUniqueOrThrow({ where: { variantId_email: { variantId: outOfStockVariantId, email: `wait-${suffix}@example.test` } } });
+    const record = await prisma.backInStockSubscription.findUniqueOrThrow({
+      where: {
+        variantId_email: { variantId: outOfStockVariantId, email: `wait-${suffix}@example.test` },
+      },
+    });
     expect(record.notifiedAt).not.toBeNull();
   });
 
@@ -199,28 +261,58 @@ describe('Storefront upgrades (#1, #5, #6, #8)', () => {
         subtotal: 480000,
         finalAmount: 480000,
         expiresAt: new Date(Date.now() + 600_000),
-        items: { create: { variantId: inStockVariantId, productTitle: 'Deck', variantName: 'Std', unitPrice: 480000, quantity: 1, stockModeAtBuy: 'IN_STOCK' } },
+        items: {
+          create: {
+            variantId: inStockVariantId,
+            productTitle: 'Deck',
+            variantName: 'Std',
+            unitPrice: 480000,
+            quantity: 1,
+            stockModeAtBuy: 'IN_STOCK',
+          },
+        },
       },
     });
     createdOrderIds.push(order.id);
-    const token = jwt.sign({}, env.JWT_ACCESS_SECRET, { subject: order.id, audience: 'guest-order', algorithm: 'HS256', expiresIn: '1h' });
+    const token = jwt.sign({}, env.JWT_ACCESS_SECRET, {
+      subject: order.id,
+      audience: 'guest-order',
+      algorithm: 'HS256',
+      expiresIn: '1h',
+    });
 
-    const unpaid = await request(app).post(`/api/v1/orders/${order.orderCode}/claim-account`).set('x-guest-order-token', token).send({ password: 'Password123' });
+    const unpaid = await request(app)
+      .post(`/api/v1/orders/${order.orderCode}/claim-account`)
+      .set('x-guest-order-token', token)
+      .send({ password: 'Password123' });
     expect(unpaid.status).toBe(400);
 
-    await prisma.order.update({ where: { id: order.id }, data: { status: 'PAID', paymentStatus: 'PAID', paidAt: new Date() } });
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { status: 'PAID', paymentStatus: 'PAID', paidAt: new Date() },
+    });
 
-    const noToken = await request(app).post(`/api/v1/orders/${order.orderCode}/claim-account`).send({ password: 'Password123' });
+    const noToken = await request(app)
+      .post(`/api/v1/orders/${order.orderCode}/claim-account`)
+      .send({ password: 'Password123' });
     expect(noToken.status).toBe(401);
 
-    const claimed = await request(app).post(`/api/v1/orders/${order.orderCode}/claim-account`).set('x-guest-order-token', token).send({ password: 'Password123' });
+    const claimed = await request(app)
+      .post(`/api/v1/orders/${order.orderCode}/claim-account`)
+      .set('x-guest-order-token', token)
+      .send({ password: 'Password123' });
     expect(claimed.status).toBe(201);
     expect(claimed.body.data.user.email).toBe(guestEmail);
     expect(claimed.body.data.order.userId).toBe(claimed.body.data.user.id);
-    expect(claimed.headers['set-cookie']?.some((c: string) => c.startsWith('accessToken='))).toBe(true);
+    expect(claimed.headers['set-cookie']?.some((c: string) => c.startsWith('accessToken='))).toBe(
+      true,
+    );
     createdUserIds.push(claimed.body.data.user.id);
 
-    const dup = await request(app).post(`/api/v1/orders/${order.orderCode}/claim-account`).set('x-guest-order-token', token).send({ password: 'Password123' });
+    const dup = await request(app)
+      .post(`/api/v1/orders/${order.orderCode}/claim-account`)
+      .set('x-guest-order-token', token)
+      .send({ password: 'Password123' });
     expect(dup.status).toBe(409);
   });
 });
@@ -261,8 +353,25 @@ describe('Admin & Staff ERP upgrades (#2, #3 bulk-confirm, #6, #7, #8, #9)', () 
         paidAt: new Date(),
         expiresAt: new Date(Date.now() + 600_000),
         trackingCode: `SPXTRK${suffix.toUpperCase()}`,
-        items: { create: { variantId: inStockVariantId, productTitle: 'Deck', variantName: 'Std', unitPrice: 480000, quantity: 2, stockModeAtBuy: 'IN_STOCK' } },
-        payments: { create: { sepayTxId: `tx-b1-${suffix}`, amount: 940000, content: `WWBULK1${suffix.toUpperCase()}`, rawPayload: {}, paidAt: new Date() } },
+        items: {
+          create: {
+            variantId: inStockVariantId,
+            productTitle: 'Deck',
+            variantName: 'Std',
+            unitPrice: 480000,
+            quantity: 2,
+            stockModeAtBuy: 'IN_STOCK',
+          },
+        },
+        payments: {
+          create: {
+            sepayTxId: `tx-b1-${suffix}`,
+            amount: 940000,
+            content: `WWBULK1${suffix.toUpperCase()}`,
+            rawPayload: {},
+            paidAt: new Date(),
+          },
+        },
       },
     });
     const o2 = await prisma.order.create({
@@ -284,7 +393,16 @@ describe('Admin & Staff ERP upgrades (#2, #3 bulk-confirm, #6, #7, #8, #9)', () 
         finalAmount: 480000,
         paidAt: new Date(),
         expiresAt: new Date(Date.now() + 600_000),
-        items: { create: { variantId: inStockVariantId, productTitle: 'Deck', variantName: 'Std', unitPrice: 480000, quantity: 1, stockModeAtBuy: 'ORDER' } },
+        items: {
+          create: {
+            variantId: inStockVariantId,
+            productTitle: 'Deck',
+            variantName: 'Std',
+            unitPrice: 480000,
+            quantity: 1,
+            stockModeAtBuy: 'ORDER',
+          },
+        },
       },
     });
     const o3 = await prisma.order.create({
@@ -302,38 +420,65 @@ describe('Admin & Staff ERP upgrades (#2, #3 bulk-confirm, #6, #7, #8, #9)', () 
         subtotal: 480000,
         finalAmount: 480000,
         expiresAt: new Date(Date.now() - 600_000),
-        items: { create: { variantId: inStockVariantId, productTitle: 'Deck', variantName: 'Std', unitPrice: 480000, quantity: 1, stockModeAtBuy: 'IN_STOCK' } },
+        items: {
+          create: {
+            variantId: inStockVariantId,
+            productTitle: 'Deck',
+            variantName: 'Std',
+            unitPrice: 480000,
+            quantity: 1,
+            stockModeAtBuy: 'IN_STOCK',
+          },
+        },
       },
     });
     createdOrderIds.push(o1.id, o2.id, o3.id);
 
     // Search by email & trackingCode on both admin and staff
-    const byEmail = await request(app).get(`/api/v1/admin/orders?q=bulk-email-${suffix}`).set(auth(adminId));
+    const byEmail = await request(app)
+      .get(`/api/v1/admin/orders?q=bulk-email-${suffix}`)
+      .set(auth(adminId));
     expect(byEmail.status).toBe(200);
     expect(byEmail.body.data.map((o: { id: string }) => o.id)).toEqual([o1.id]);
     expect(byEmail.body.counts).toMatchObject({ all: 1, PAID: 1 });
 
-    const byTracking = await request(app).get(`/api/v1/staff/orders?q=SPXTRK${suffix.toUpperCase()}`).set(auth(staffId));
+    const byTracking = await request(app)
+      .get(`/api/v1/staff/orders?q=SPXTRK${suffix.toUpperCase()}`)
+      .set(auth(staffId));
     expect(byTracking.status).toBe(200);
     expect(byTracking.body.data.map((o: { id: string }) => o.id)).toEqual([o1.id]);
 
     // Overdue ETA filter
-    const overdue = await request(app).get(`/api/v1/staff/orders?overdueEta=true&q=${suffix.toUpperCase()}`).set(auth(staffId));
+    const overdue = await request(app)
+      .get(`/api/v1/staff/orders?overdueEta=true&q=${suffix.toUpperCase()}`)
+      .set(auth(staffId));
     expect(overdue.status).toBe(200);
     expect(overdue.body.data.some((o: { id: string }) => o.id === o2.id)).toBe(true);
 
     // Filtered CSV export
-    const csvRes = await request(app).get(`/api/v1/admin/orders/export?q=bulk-email-${suffix}`).set(auth(adminId));
+    const csvRes = await request(app)
+      .get(`/api/v1/admin/orders/export?q=bulk-email-${suffix}`)
+      .set(auth(adminId));
     expect(csvRes.status).toBe(200);
     expect(csvRes.headers['content-type']).toContain('text/csv');
     expect(csvRes.text).toContain(o1.orderCode);
     expect(csvRes.text).not.toContain(o3.orderCode);
 
     // RBAC: ADMIN cannot bulk-confirm
-    expect((await request(app).post('/api/v1/staff/orders/bulk-confirm').set(auth(adminId)).send({ orderIds: [o1.id] })).status).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post('/api/v1/staff/orders/bulk-confirm')
+          .set(auth(adminId))
+          .send({ orderIds: [o1.id] })
+      ).status,
+    ).toBe(403);
 
     // STAFF bulk-confirm: confirms o1 (-> CONFIRMED), o2 (-> WAITING_RESTOCK), skips o3 (CANCELLED_EXPIRED)
-    const bulkRes = await request(app).post('/api/v1/staff/orders/bulk-confirm').set(auth(staffId)).send({ orderIds: [o1.id, o2.id, o3.id] });
+    const bulkRes = await request(app)
+      .post('/api/v1/staff/orders/bulk-confirm')
+      .set(auth(staffId))
+      .send({ orderIds: [o1.id, o2.id, o3.id] });
     expect(bulkRes.status).toBe(200);
     expect(bulkRes.body.data.confirmedIds).toEqual([o1.id, o2.id]);
     expect(bulkRes.body.data.skipped).toHaveLength(1);
@@ -352,7 +497,9 @@ describe('Admin & Staff ERP upgrades (#2, #3 bulk-confirm, #6, #7, #8, #9)', () 
     });
     createdConversationIds.push(conv.id);
 
-    const ctxRes = await request(app).get(`/api/v1/staff/support/conversations/${conv.id}/context`).set(auth(staffId));
+    const ctxRes = await request(app)
+      .get(`/api/v1/staff/support/conversations/${conv.id}/context`)
+      .set(auth(staffId));
     expect(ctxRes.status).toBe(200);
     expect(ctxRes.body.data.customer.tier).toBe('VIP');
     expect(ctxRes.body.data.totalOrders).toBeGreaterThanOrEqual(2);
@@ -360,11 +507,17 @@ describe('Admin & Staff ERP upgrades (#2, #3 bulk-confirm, #6, #7, #8, #9)', () 
     expect(ctxRes.body.data.recentOrders.length).toBeGreaterThanOrEqual(2);
 
     // Analytics funnel, customerMetrics, promotionMetrics
-    const analyticsRes = await request(app).get('/api/v1/admin/analytics?range=7d').set(auth(adminId));
+    const analyticsRes = await request(app)
+      .get('/api/v1/admin/analytics?range=7d')
+      .set(auth(adminId));
     expect(analyticsRes.status).toBe(200);
     expect(analyticsRes.body.data.qrFunnel.expiredOrders).toBeGreaterThanOrEqual(1);
     expect(analyticsRes.body.data.customerMetrics.freeShipOrders).toBeGreaterThanOrEqual(1);
     expect(analyticsRes.body.data.promotionMetrics.voucherOrders).toBeGreaterThanOrEqual(1);
-    expect(analyticsRes.body.data.promotionMetrics.topVouchers.some((v: { code: string }) => v.code === `UPG${suffix.toUpperCase()}`)).toBe(true);
+    expect(
+      analyticsRes.body.data.promotionMetrics.topVouchers.some(
+        (v: { code: string }) => v.code === `UPG${suffix.toUpperCase()}`,
+      ),
+    ).toBe(true);
   });
 });
