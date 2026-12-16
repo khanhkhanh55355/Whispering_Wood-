@@ -1,0 +1,233 @@
+"use client";
+import { useLocale } from "@/features/account/AppProviders";
+import { useState } from "react";
+import { adminApi } from "@/lib/api/admin.api";
+import { useAuthForm } from "@/features/staff/useErp";
+import { ErpState } from "@/components/admin/ErpUi";
+import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { MAX_INT, failValidation } from "@/lib/validation";
+import type { BirthdayOffer, StoreSetting } from "@/types/catalog.types";
+
+export function DiscountFields({
+  offer,
+}: {
+  offer?: {
+    discountType: string;
+    discountValue: number;
+    maxDiscount?: number | null;
+  };
+}) {
+  const { t: copy } = useLocale();
+  const [discountType, setDiscountType] = useState(offer?.discountType ?? "PERCENT");
+  const isPercent = discountType === "PERCENT";
+  return (
+    <>
+      <label>
+        {copy("erp256")}
+        <select
+          className="ww-input"
+          name="type"
+          value={discountType}
+          onChange={(e) => setDiscountType(e.target.value)}
+        >
+          <option value="PERCENT">{copy("erp257")}</option>
+          <option value="FIXED">{copy("erp258")}</option>
+        </select>
+      </label>
+      <Input
+        label={copy("erp259")}
+        name="value"
+        type="number"
+        min={1}
+        max={isPercent ? 100 : MAX_INT}
+        step={1}
+        defaultValue={offer?.discountValue}
+        required
+      />
+      <Input
+        label={copy("erp260")}
+        name="max"
+        type="number"
+        min={1}
+        max={MAX_INT}
+        step={1}
+        defaultValue={offer?.maxDiscount ?? ""}
+        required={isPercent}
+      />
+    </>
+  );
+}
+
+export function OfferSettings({ settings, saved }: { settings: StoreSetting; saved: () => void }) {
+  const { t: copy } = useLocale();
+  const form = useAuthForm();
+  return (
+    <section className="erp-form">
+      <h2 className="text-2xl">{copy("erp261")}</h2>
+      <ErpState error={form.error} />
+      <form
+        className="erp-panel erp-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const d = new FormData(e.currentTarget);
+          void form.run(async () => {
+            await adminApi.updateSettings({
+              maxOrderDiscountPercent: d.get("cap") !== "" ? Number(d.get("cap")) : null,
+            });
+            saved();
+          });
+        }}
+      >
+        <Input
+          label={copy("erp262")}
+          name="cap"
+          type="number"
+          min={0}
+          max={99}
+          step={1}
+          defaultValue={settings.maxOrderDiscountPercent ?? ""}
+        />
+        <Button type="submit" disabled={form.busy}>
+          {copy("erp263")}
+        </Button>
+      </form>
+      <div className="erp-grid">
+        {(["birthdayUserOffer", "birthdayShopOffer"] as const).map((key, index) => (
+          <BirthdayForm
+            key={key}
+            name={index ? copy("erp264") : copy("erp265")}
+            offer={settings[key]}
+            saved={async (offer) => {
+              await adminApi.updateSettings({ [key]: offer });
+              saved();
+            }}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function BirthdayForm({
+  name,
+  offer,
+  saved,
+}: {
+  name: string;
+  offer: BirthdayOffer | null;
+  saved: (offer: BirthdayOffer | null) => Promise<void>;
+}) {
+  const { t: copy } = useLocale();
+  const form = useAuthForm();
+  const [enabled, setEnabled] = useState(!!offer);
+  return (
+    <form
+      className="erp-panel erp-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const d = new FormData(e.currentTarget);
+        void form.run(async () => {
+          if (!enabled) {
+            await saved(null);
+            return;
+          }
+          const discountType = d.get("type") as "PERCENT" | "FIXED";
+          const discountValue = Number(d.get("value"));
+          const maxDiscount = d.get("max") ? Number(d.get("max")) : null;
+          if (
+            !Number.isInteger(discountValue) ||
+            discountValue < 1 ||
+            discountValue > (discountType === "PERCENT" ? 100 : MAX_INT)
+          ) {
+            failValidation(
+              discountType === "PERCENT"
+                ? "Phần trăm giảm phải từ 1 đến 100."
+                : `Mức giảm phải từ 1 đến ${MAX_INT}.`,
+            );
+          }
+          if (
+            discountType === "PERCENT" &&
+            (!maxDiscount ||
+              !Number.isInteger(maxDiscount) ||
+              maxDiscount < 1 ||
+              maxDiscount > MAX_INT)
+          ) {
+            failValidation("Ưu đãi giảm theo % bắt buộc có mức giảm tối đa.");
+          }
+          const minOrderValue = Number(d.get("min"));
+          if (!Number.isInteger(minOrderValue) || minOrderValue < 0 || minOrderValue > MAX_INT)
+            failValidation("Giá trị đơn tối thiểu không hợp lệ.");
+          const daysBefore = Number(d.get("before"));
+          const daysAfter = Number(d.get("after"));
+          if (
+            !Number.isInteger(daysBefore) ||
+            daysBefore < 0 ||
+            daysBefore > 366 ||
+            !Number.isInteger(daysAfter) ||
+            daysAfter < 0 ||
+            daysAfter > 366
+          ) {
+            failValidation("Số ngày trước/sau sinh nhật phải từ 0 đến 366.");
+          }
+          await saved({
+            discountType,
+            discountValue,
+            maxDiscount,
+            minOrderValue,
+            daysBefore,
+            daysAfter,
+          });
+        });
+      }}
+    >
+      <h3 className="text-xl">{name}</h3>
+      <label>
+        <span>
+          <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />{" "}
+          {copy("erp266")}
+        </span>
+      </label>
+      {enabled && (
+        <>
+          <DiscountFields offer={offer ?? undefined} />
+          <Input
+            label={copy("erp236")}
+            name="min"
+            type="number"
+            min={0}
+            max={MAX_INT}
+            step={1}
+            defaultValue={offer?.minOrderValue}
+            required
+          />
+          <Input
+            label={copy("erp267")}
+            name="before"
+            type="number"
+            min={0}
+            max={366}
+            step={1}
+            defaultValue={offer?.daysBefore}
+            required
+          />
+          <Input
+            label={copy("erp268")}
+            name="after"
+            type="number"
+            min={0}
+            max={366}
+            step={1}
+            defaultValue={offer?.daysAfter}
+            required
+          />
+        </>
+      )}
+      <ErpState error={form.error} />
+      {form.success && <p role="status">{form.success}</p>}
+      <Button type="submit" state={form.busy ? "loading" : "default"}>
+        {copy("erp269")} {name}
+      </Button>
+    </form>
+  );
+}
