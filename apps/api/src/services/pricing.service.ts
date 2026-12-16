@@ -61,24 +61,24 @@ function birthdayWindow(month: number, day: number, before: number, after: numbe
   });
 }
 
-export async function quoteOrder(
-  tx: Prisma.TransactionClient,
-  input: BasketInput,
-  user: User | null,
-  settings: StoreSetting,
-  lock = false,
-  contact?: { customerEmail?: string; customerPhone?: string },
-): Promise<Quote> {
+export function groupBasketEntries(items: BasketInput['items']) {
   const grouped = new Map<
     string,
     { variantId?: string; comboId?: string; quantity: number; previousUnitPrice?: number }
   >();
-  for (const item of input.items) {
+  for (const item of items) {
     const key = item.variantId ? `variant:${item.variantId}` : `combo:${item.comboId}`;
     const existing = grouped.get(key);
     grouped.set(key, { ...item, quantity: (existing?.quantity ?? 0) + item.quantity });
   }
-  const entries = [...grouped.values()];
+  return [...grouped.values()];
+}
+
+export async function priceAndValidateItems(
+  tx: Prisma.TransactionClient,
+  entries: ReturnType<typeof groupBasketEntries>,
+  lock: boolean,
+) {
   const comboIds = entries.flatMap((i) => (i.comboId ? [i.comboId] : [])).sort();
   if (lock && comboIds.length)
     await tx.$queryRaw(
@@ -215,33 +215,33 @@ export async function quoteOrder(
   for (const [id, quantity] of required)
     if (variantMap.get(id)!.stockQuantity < quantity)
       throw new AppError(409, 'INSUFFICIENT_STOCK', 'Tổng số lượng vượt tồn kho.');
-  const subtotal = sumMoney(items.map((i) => multiplyMoney(i.unitPrice, i.quantity)));
-  const eligibleItems = items.filter((i) => !i.isSaleItem);
-  const eligibleSubtotal = sumMoney(
-    eligibleItems.map((i) => multiplyMoney(i.unitPrice, i.quantity)),
-  );
-  const codes = [
-    ...new Set([...(input.voucherCodes ?? []), ...(input.voucherCode ? [input.voucherCode] : [])]),
-  ].sort();
-  if ((codes.length || input.redeemPoints) && !eligibleSubtotal)
-    throw new AppError(400, 'VOUCHER_EXCLUDED_SALE_ITEM', 'Hàng Sale off không được giảm thêm.');
-  if ((codes.length || input.redeemPoints) && !settings.maxOrderDiscountPercent)
-    throw new AppError(400, 'DISCOUNT_LIMIT_NOT_CONFIGURED', 'Ưu đãi chưa được bật.');
-  const cap = percentMoney(eligibleSubtotal, settings.maxOrderDiscountPercent ?? 0);
-  const perBenefitCap = percentMoney(subtotal, 5);
-  const candidates: { amount: number; source: string; voucherId?: string }[] = [];
-  const discounted = (
-    base: number,
-    offer: { discountType: string; discountValue: number; maxDiscount?: number | null },
-  ) =>
-    Math.min(
-      base,
-      offer.discountType === 'PERCENT'
-        ? Math.min(percentMoney(base, offer.discountValue), offer.maxDiscount ?? 0)
-        : offer.discountValue,
-      cap,
-      perBenefitCap,
-    );
+  return { items, warnings, now, hasOrderItem, totalQuantity };
+}
+
+export interface Promotion {
+  amount: number;
+  source: string;
+  voucherId?: string;
+}
+type Offer = { discountType: string; discountValue: number; maxDiscount?: number | null };
+export interface PromotionContext {
+  tx: Prisma.TransactionClient;
+  codes: string[];
+  lock: boolean;
+  eligibleItems: PricedLine[];
+  eligibleSubtotal: number;
+  cap: number;
+  perBenefitCap: number;
+  now: Date;
+  user: User | null;
+  settings: StoreSetting;
+  contact?: { customerEmail?: string; customerPhone?: string };
+  discounted: (base: number, offer: Offer) => number;
+}
+export type PromotionStrategy = (ctx: PromotionContext) => Promise<Promotion[]> | Promotion[];
+export const voucherPromotionStrategy: PromotionStrategy = async (ctx) => {
+  const { tx, codes, lock, eligibleItems, now, user, contact, discounted } = ctx;
+  const candidates: Promotion[] = [];
   if (lock && codes.length)
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM "Voucher" WHERE LOWER(code) IN (${Prisma.join(codes.map((c) => c.toLowerCase()))}) ORDER BY id FOR UPDATE`,
@@ -310,6 +310,17 @@ export async function quoteOrder(
       voucherId: voucher.id,
     });
   }
+  return candidates;
+};
+function birthdayPromotion(
+  ctx: PromotionContext,
+  raw: unknown,
+  month: number,
+  day: number,
+  source: string,
+) {
+  const { eligibleSubtotal, now, discounted } = ctx;
+  const candidates: Promotion[] = [];
   const birthday = (raw: unknown, month: number, day: number, source: string) => {
     const parsed = birthdayOfferSchema.safeParse(raw);
     if (
@@ -319,23 +330,53 @@ export async function quoteOrder(
     )
       candidates.push({ amount: discounted(eligibleSubtotal, parsed.data), source });
   };
-  if (cap) {
-    if (user?.birthday)
-      birthday(
+  birthday(raw, month, day, source);
+  return candidates;
+}
+export const userBirthdayPromotionStrategy: PromotionStrategy = (ctx) => {
+  const { cap, user, settings } = ctx;
+  return cap && user?.birthday
+    ? birthdayPromotion(
+        ctx,
         settings.birthdayUserOffer,
         user.birthday.getUTCMonth() + 1,
         user.birthday.getUTCDate(),
         'BIRTHDAY_USER',
-      );
-    birthday(
-      settings.birthdayShopOffer,
-      settings.shopBirthdayMonth,
-      settings.shopBirthdayDay,
-      'BIRTHDAY_SHOP',
-    );
-  }
-  const best = candidates.sort((a, b) => b.amount - a.amount)[0];
-  const promotionAmount = money(best?.amount ?? 0);
+      )
+    : [];
+};
+export const shopBirthdayPromotionStrategy: PromotionStrategy = (ctx) => {
+  const { cap, settings } = ctx;
+  return cap
+    ? birthdayPromotion(
+        ctx,
+        settings.birthdayShopOffer,
+        settings.shopBirthdayMonth,
+        settings.shopBirthdayDay,
+        'BIRTHDAY_SHOP',
+      )
+    : [];
+};
+export const promotionStrategies: PromotionStrategy[] = [
+  voucherPromotionStrategy,
+  userBirthdayPromotionStrategy,
+  shopBirthdayPromotionStrategy,
+];
+export async function evaluatePromotions(
+  ctx: PromotionContext,
+  strategies: PromotionStrategy[] = promotionStrategies,
+) {
+  const candidates: Promotion[] = [];
+  for (const strategy of strategies) candidates.push(...(await strategy(ctx)));
+  return candidates.sort((a, b) => b.amount - a.amount)[0];
+}
+export function applyPointsRedemption(
+  ctx: Pick<PromotionContext, 'user' | 'perBenefitCap' | 'eligibleSubtotal' | 'cap'> & {
+    input: BasketInput;
+  },
+  promotionAmount: number,
+) {
+  const { input, user, perBenefitCap, eligibleSubtotal, cap } = ctx;
   let pointsUsed = 0;
   if (input.redeemPoints) {
     if (!user) throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Cần đăng nhập để đổi điểm.');
@@ -348,6 +389,68 @@ export async function quoteOrder(
       cap - promotionAmount,
     );
   }
+  return pointsUsed;
+}
+
+export async function quoteOrder(
+  tx: Prisma.TransactionClient,
+  input: BasketInput,
+  user: User | null,
+  settings: StoreSetting,
+  lock = false,
+  contact?: { customerEmail?: string; customerPhone?: string },
+): Promise<Quote> {
+  const entries = groupBasketEntries(input.items);
+  const { items, warnings, now, hasOrderItem, totalQuantity } = await priceAndValidateItems(
+    tx,
+    entries,
+    lock,
+  );
+  const subtotal = sumMoney(items.map((i) => multiplyMoney(i.unitPrice, i.quantity)));
+  const eligibleItems = items.filter((i) => !i.isSaleItem);
+  const eligibleSubtotal = sumMoney(
+    eligibleItems.map((i) => multiplyMoney(i.unitPrice, i.quantity)),
+  );
+  const codes = [
+    ...new Set([...(input.voucherCodes ?? []), ...(input.voucherCode ? [input.voucherCode] : [])]),
+  ].sort();
+  if ((codes.length || input.redeemPoints) && !eligibleSubtotal)
+    throw new AppError(400, 'VOUCHER_EXCLUDED_SALE_ITEM', 'Hàng Sale off không được giảm thêm.');
+  if ((codes.length || input.redeemPoints) && !settings.maxOrderDiscountPercent)
+    throw new AppError(400, 'DISCOUNT_LIMIT_NOT_CONFIGURED', 'Ưu đãi chưa được bật.');
+  const cap = percentMoney(eligibleSubtotal, settings.maxOrderDiscountPercent ?? 0);
+  const perBenefitCap = percentMoney(subtotal, 5);
+  const discounted = (
+    base: number,
+    offer: { discountType: string; discountValue: number; maxDiscount?: number | null },
+  ) =>
+    Math.min(
+      base,
+      offer.discountType === 'PERCENT'
+        ? Math.min(percentMoney(base, offer.discountValue), offer.maxDiscount ?? 0)
+        : offer.discountValue,
+      cap,
+      perBenefitCap,
+    );
+  const best = await evaluatePromotions({
+    tx,
+    codes,
+    lock,
+    eligibleItems,
+    eligibleSubtotal,
+    cap,
+    perBenefitCap,
+    now,
+    user,
+    settings,
+    contact,
+    discounted,
+  });
+  const promotionAmount = money(best?.amount ?? 0);
+  const pointsUsed = applyPointsRedemption(
+    { input, user, perBenefitCap, eligibleSubtotal, cap },
+    promotionAmount,
+  );
   const discountAmount = sumMoney([promotionAmount, pointsUsed]);
   const discountSource = promotionAmount
     ? pointsUsed
