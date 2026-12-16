@@ -1,0 +1,429 @@
+"use client";
+import { RecentlyViewedProducts } from "./pdp/RecentlyViewedProducts";
+import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Heart } from "lucide-react";
+import { useAccount, useLocale } from "@/features/account/AppProviders";
+import { useCart } from "@/features/cart/useCart";
+import { useResource } from "./useResource";
+import { useWishlist } from "./useWishlist";
+import {
+  readRecentlyViewed,
+  recordRecentlyViewed,
+  type RecentlyViewedItem,
+} from "./recentlyViewed";
+import { resolveCoverMedia } from "./luxuryHelpers";
+import { catalogApi } from "@/lib/api/catalog.api";
+import { formatMoney } from "@/lib/format";
+import type { ProductDetail } from "@/types/catalog.types";
+import { DeckCard, StockLabel } from "@/components/store/DeckCard";
+import { DeckCompareTable } from "@/components/store/DeckCompareTable";
+import { CountdownTimer } from "@/components/store/CountdownTimer";
+import { StoreStates } from "@/components/store/StoreStates";
+import { Button } from "@/components/ui/Button";
+import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
+import { PdpFixture } from "@/components/ui/SkeletonFixtures";
+import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
+import { useAuthForm } from "@/features/account/useAuthForm";
+import { MediaGallery } from "./pdp/MediaGallery";
+import { Reviews } from "./pdp/ProductReviews";
+import { BackInStockForm } from "./pdp/BackInStockForm";
+import { PdpAccordions } from "./pdp/PdpAccordions";
+import { buildProductStructuredData } from "./pdp/productStructuredData";
+import { ProductStory } from "./pdp/ProductStory";
+
+export function ProductPage({
+  slug,
+  initialProduct,
+}: {
+  slug: string;
+  initialProduct?: ProductDetail;
+}) {
+  const { locale, t, label, errorText } = useLocale();
+  const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const cart = useCart();
+  const wishlist = useWishlist();
+  const form = useAuthForm();
+  const { user } = useAccount();
+  const [stockRevision, setStockRevision] = useState(0);
+  const [recent, setRecent] = useState<RecentlyViewedItem[]>([]);
+  const [stickyVisible, setStickyVisible] = useState(false);
+  const ctaRef = useRef<HTMLDivElement>(null);
+
+  const resource = useResource(
+    () => catalogApi.product(slug, locale).then((r) => r.data),
+    `product:${slug}:${locale}:${stockRevision}`,
+    true,
+    { initialData: initialProduct },
+  );
+  const product = resource.data;
+  const selected =
+    product?.variants.find(
+      (v) => v.id === params.get("variant") || v.slug === params.get("variant"),
+    ) ?? product?.variants[0];
+  const media = useMemo(
+    () => product?.media.filter((m) => !m.variantId || m.variantId === selected?.id) ?? [],
+    [product, selected?.id],
+  );
+  const visibleRecent = useMemo(() => {
+    const relatedIds = new Set((product?.relatedProducts ?? []).map((item) => item.id));
+    return recent.filter((item) => !relatedIds.has(item.id));
+  }, [recent, product?.relatedProducts]);
+
+  useEffect(() => {
+    if (!product) return;
+    recordRecentlyViewed(product);
+    setRecent(readRecentlyViewed(product.id));
+  }, [product]);
+
+  useEffect(() => {
+    const node = ctaRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setStickyVisible(false);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        setStickyVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [product?.id, selected?.id]);
+  const { productJsonLd, breadcrumbJsonLd } = buildProductStructuredData(
+    product,
+    selected,
+    media,
+    t,
+  );
+
+  const isSaved = product ? wishlist.isSaved(product.id) : false;
+  const [heartPop, setHeartPop] = useState(false);
+  const popTimerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    },
+    [],
+  );
+
+  const triggerHeartPop = () => {
+    if (popTimerRef.current !== null) window.clearTimeout(popTimerRef.current);
+    setHeartPop(true);
+    popTimerRef.current = window.setTimeout(() => {
+      setHeartPop(false);
+      popTimerRef.current = null;
+    }, 360);
+  };
+
+  const handleBuyNow = () => {
+    if (!selected) return;
+    void form.run(async () => {
+      await cart.add({
+        variantId: selected.id,
+        quantity: 1,
+        previousUnitPrice: selected.effectivePrice,
+      });
+      router.push("/thanh-toan");
+    });
+  };
+
+  const handleAddToCart = () => {
+    if (!selected) return;
+    void form.run(async () => {
+      await cart.add({
+        variantId: selected.id,
+        quantity: 1,
+        previousUnitPrice: selected.effectivePrice,
+      });
+      form.setSuccess(t("addedToCart"));
+      window.dispatchEvent(new Event("ww:open-cart-drawer"));
+    });
+  };
+
+  return (
+    <main className="ww-store-page ww-stack ww-pdp-page">
+      {productJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
+        />
+      )}
+      {breadcrumbJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        />
+      )}
+      <Link className="ww-text-link" href="/san-pham">
+        ← {t("productsNav")}
+      </Link>
+      <StoreStates error={resource.error} retry={resource.retry} />
+      <BoneSkeleton name="store-pdp-detail" loading={resource.loading} fixture={<PdpFixture />}>
+        {product && selected && (
+          <>
+            <div className="ww-pdp-sheet ww-panel">
+              <div className="ww-pdp-hero">
+                <MediaGallery media={media} title={product.title} />
+                <section className="ww-stack">
+                  <p className="ww-eyebrow">
+                    {label(product.tarotSystem)} · {label(product.originCountry)}
+                  </p>
+                  <div className="ww-pdp-title-row">
+                    <h1>{product.title}</h1>
+                    <button
+                      type="button"
+                      className="ww-wishlist-btn ww-wishlist-btn--lg"
+                      aria-label={isSaved ? t("wishlistSaved") : t("wishlistAdd")}
+                      aria-pressed={isSaved}
+                      data-pop={heartPop ? "true" : undefined}
+                      disabled={wishlist.busyId === product.id}
+                      onClick={() => {
+                        if (!isSaved) triggerHeartPop();
+                        void wishlist.toggle(product.id);
+                      }}
+                    >
+                      <Heart
+                        size={18}
+                        fill={isSaved ? "currentColor" : "none"}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                  <p className="ww-muted">
+                    {product.titleEn} ·{" "}
+                    {[product.author, product.publisher, product.illustrator]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <StockLabel mode={selected.stockMode} eta={selected.etaText} />
+                  {selected.isLimited && <p className="ww-price">{t("erp222")}</p>}
+                  <div className="ww-price-row">
+                    <span
+                      key={selected.id}
+                      className="ww-price ww-price-large ww-price-pulse tabular-nums"
+                    >
+                      {formatMoney(selected.effectivePrice, locale)}
+                      {selected.isOnSale && <del>{formatMoney(selected.price, locale)}</del>}
+                    </span>
+                    <span className="ww-vip">
+                      +{Math.floor(selected.effectivePrice / 1000)} {t("estimatedPoints")}
+                    </span>
+                  </div>
+                  <p className="ww-muted">{t("pointsEstimateHint")}</p>
+                  {selected.isOnSale && selected.saleEndAt && (
+                    <p>
+                      {t("saleEnds")}{" "}
+                      <CountdownTimer
+                        until={selected.saleEndAt}
+                        onExpire={() => setStockRevision((n) => n + 1)}
+                      />
+                    </p>
+                  )}
+                  <div className="ww-actions" role="group" aria-label={t("variant")}>
+                    {product.variants.map((v) => (
+                      <Button
+                        key={v.id}
+                        variant="secondary"
+                        aria-pressed={v.id === selected.id}
+                        onClick={() => {
+                          const q = new URLSearchParams(params);
+                          q.set("variant", v.slug);
+                          router.replace(`${pathname}?${q}`, { scroll: false });
+                        }}
+                      >
+                        {locale === "en" ? v.nameEn || v.nameVi : v.nameVi}
+                      </Button>
+                    ))}
+                  </div>
+                  <p>{product.shortSummary}</p>
+                  <div ref={ctaRef} className="ww-actions">
+                    <Button
+                      disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
+                      state={form.busy ? "loading" : "default"}
+                      onClick={handleBuyNow}
+                    >
+                      {t("buyNow")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
+                      onClick={handleAddToCart}
+                    >
+                      {t("addToCart")}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent("ww:open-chat", {
+                            detail: {
+                              productId: product.id,
+                              productTitle: product.title,
+                              productSlug: product.slug,
+                            },
+                          }),
+                        )
+                      }
+                    >
+                      {t("askProduct")} ↗
+                    </Button>
+                  </div>
+                  {selected.stockMode === "OUT_OF_STOCK" && (
+                    <BackInStockForm variantId={selected.id} />
+                  )}
+                  {!user &&
+                    selected.stockMode !== "IN_STOCK" &&
+                    selected.stockMode !== "OUT_OF_STOCK" && (
+                      <Link href="/dang-nhap?next=/thanh-toan" className="ww-text-link">
+                        {t("orderLogin")}
+                      </Link>
+                    )}
+                  {form.error && (
+                    <p role="alert" className="ww-error">
+                      {errorText(form.error)}
+                    </p>
+                  )}
+                  {cart.error && <StoreStates error={cart.error} retry={cart.refresh} />}
+                  {form.success && <p role="status">{form.success}</p>}
+                  <PdpAccordions
+                    variant={selected}
+                    hasStory={Boolean(product.storyMarkdown || product.freeGuidebookUrl)}
+                  />
+                </section>
+              </div>
+
+              <DeckCompareTable
+                id="pdp-compare"
+                variants={product.variants}
+                selected={selected.id}
+              />
+
+              <ProductStory product={product} />
+
+              <Reviews reviews={product.reviews} />
+            </div>
+
+            {product.relatedCombos && product.relatedCombos.length > 0 && (
+              <section className="ww-stack ww-pdp-discovery">
+                <div className="ww-section-head">
+                  <h2>{t("relatedCombos")}</h2>
+                  <Link className="ww-text-link" href="/combo">
+                    {t("viewAll")} ↗
+                  </Link>
+                </div>
+                <div className="ww-product-grid">
+                  {product.relatedCombos.map((combo) => {
+                    const comboTitle =
+                      locale === "en" ? combo.titleEn || combo.titleVi : combo.titleVi;
+                    return (
+                      <article className="ww-deck" key={combo.id}>
+                        <Link
+                          data-theme="dark"
+                          className="ww-deck-media"
+                          href={`/combo/${combo.slug}`}
+                        >
+                          <ProgressiveImage
+                            src={combo.coverUrl || "/assets/placeholders/deck-placeholder.png"}
+                            cloudinaryWidth={640}
+                            alt={comboTitle}
+                            width={480}
+                            height={560}
+                            loading="lazy"
+                          />
+                          <StockLabel mode={combo.effectiveStockMode} />
+                        </Link>
+                        <div className="ww-deck-body">
+                          <h3>
+                            <Link href={`/combo/${combo.slug}`}>{comboTitle}</Link>
+                          </h3>
+                          <div className="ww-price-row">
+                            <span className="ww-price tabular-nums">
+                              {formatMoney(combo.comboPrice, locale)}
+                            </span>
+                            <Link className="ww-text-link" href={`/combo/${combo.slug}`}>
+                              {t("details")} ↗
+                            </Link>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            {product.relatedProducts && product.relatedProducts.length > 0 && (
+              <section className="ww-stack ww-pdp-discovery">
+                <div className="ww-section-head">
+                  <h2>{t("relatedDecks")}</h2>
+                  <Link className="ww-text-link" href="/san-pham">
+                    {t("viewAll")} ↗
+                  </Link>
+                </div>
+                <div className="ww-product-grid">
+                  {product.relatedProducts.map((item) => (
+                    <DeckCard key={item.id} product={item} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {visibleRecent.length > 0 && <RecentlyViewedProducts items={visibleRecent} />}
+
+            {stickyVisible && (
+              <div className="ww-pdp-sticky-bar" role="region" aria-label={product.title}>
+                <div className="ww-pdp-sticky-inner">
+                  <div className="ww-pdp-sticky-info">
+                    <span className="ww-pdp-sticky-thumb" data-theme="dark" aria-hidden="true">
+                      <ProgressiveImage
+                        src={resolveCoverMedia(media)}
+                        cloudinaryWidth={100}
+                        width={36}
+                        height={46}
+                        alt=""
+                        loading="lazy"
+                      />
+                    </span>
+                    <div className="ww-pdp-sticky-meta">
+                      <strong>{product.title}</strong>
+                      <span className="ww-muted">
+                        {locale === "en" ? selected.nameEn || selected.nameVi : selected.nameVi} ·{" "}
+                        <span className="ww-price tabular-nums">
+                          {formatMoney(selected.effectivePrice, locale)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                  <div className="ww-pdp-sticky-actions">
+                    <Button
+                      variant="secondary"
+                      disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
+                      onClick={handleAddToCart}
+                    >
+                      {t("addToCart")}
+                    </Button>
+                    <Button
+                      disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
+                      state={form.busy ? "loading" : "default"}
+                      onClick={handleBuyNow}
+                    >
+                      {t("buyNow")}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </BoneSkeleton>
+    </main>
+  );
+}
