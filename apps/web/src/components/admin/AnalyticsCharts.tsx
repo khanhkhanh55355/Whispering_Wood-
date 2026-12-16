@@ -6,7 +6,7 @@ import { useAdminResource } from '@/features/admin/useAdmin';
 import { csvCell } from '@/features/admin/FinancialJournal';
 import { adminApi } from '@/lib/api/admin.api';
 import { emitToast } from '@/lib/toast';
-import type { AdminAnalytics, AnalyticsQuery, AnalyticsSummary } from '@/types/support.types';
+import type { AdminAnalytics, AnalyticsQuery, AnalyticsSummary } from '@/types/admin.types';
 import type { MessageKey } from '@/lib/i18n';
 import { Button } from '@/components/ui/Button';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';

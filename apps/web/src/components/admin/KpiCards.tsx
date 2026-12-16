@@ -3,7 +3,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
 import type { StatusTone } from "./ErpUi";
-import type { StaffDashboard, AdminDashboard } from "@/types/support.types";
+import type { StaffDashboard } from '@/types/support.types';
+import type { AdminDashboard } from '@/types/admin.types';
 
 type KpiCell = {
   key: string;

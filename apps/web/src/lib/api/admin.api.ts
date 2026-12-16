@@ -2,6 +2,7 @@ import type * as C from '@/types/catalog.types';
 import type * as A from '@/types/auth.types';
 import type * as O from '@/types/orders.types';
 import type * as S from '@/types/support.types';
+import type * as AdminTypes from '@/types/admin.types';
 import type { Locale } from '@/types/common.types';
 import { api, get, post, patch, put, remove, segment } from './client';
 type PageQuery = { page?: number; limit?: number };
@@ -18,9 +19,9 @@ function accounts(group: 'customers' | 'staff') {
   };
 }
 export const adminApi = {
-  analytics: (query: S.AnalyticsRange | S.AnalyticsQuery = '30d') =>
-    get<S.AdminAnalytics>('/admin/analytics', typeof query === 'string' ? { range: query } : query),
-  dashboard: () => get<S.AdminDashboard>('/admin/dashboard'),
+  analytics: (query: AdminTypes.AnalyticsRange | AdminTypes.AnalyticsQuery = '30d') =>
+    get<AdminTypes.AdminAnalytics>('/admin/analytics', typeof query === 'string' ? { range: query } : query),
+  dashboard: () => get<AdminTypes.AdminDashboard>('/admin/dashboard'),
   orders: (query?: S.StaffOrderQuery) => get<S.StaffOrder[]>('/admin/orders', query),
   exportOrders: (query?: S.StaffOrderQuery) => api('/admin/orders/export', { query, binary: true }),
   order: (id: string) => get<S.StaffOrder>(`/admin/orders/${segment(id)}`),
@@ -69,5 +70,5 @@ export const adminApi = {
   adjustInventory: (body: C.InventoryAdjustment) => post<C.ProductVariant>('/admin/inventory/adjust', body),
   importInventory: (file: Blob, dryRun = true) => post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun }, headers: { 'Content-Type': file.type === 'text/csv' ? 'text/csv' : 'application/octet-stream' } }),
   exportInventory: (format: 'xlsx' | 'csv' = 'xlsx') => api('/admin/inventory/export-excel', { query: { format }, binary: true }),
-  signMedia: (body: S.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
+  signMedia: (body: AdminTypes.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
 };

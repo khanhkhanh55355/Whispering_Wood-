@@ -17,7 +17,7 @@ import {
 import { useAdminResource } from "./useAdmin";
 import type * as C from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
-import type { AdminMediaSignRequest } from "@/types/support.types";
+import type { AdminMediaSignRequest } from '@/types/admin.types';
 import { emitToast } from "@/lib/toast";
 import { HTTPS_URL_PATTERN, MAX_INT, SLUG_PATTERN, failValidation, isValidHttpsUrl, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
 

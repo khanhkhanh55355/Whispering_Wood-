@@ -1,5 +1,5 @@
 import { analyticsFixture } from './analytics.fixture';
-import type { AnalyticsRange } from '../../src/types/support.types';
+import type { AnalyticsRange } from '../../src/types/admin.types';
 import { assertPolish } from './polish.assertions';
 ﻿import { test, expect, type Page } from "@playwright/test";
 const order = {

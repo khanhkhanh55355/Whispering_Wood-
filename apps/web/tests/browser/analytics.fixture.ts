@@ -1,4 +1,4 @@
-import type { AdminAnalytics, AnalyticsQuery, AnalyticsRange } from '../../src/types/support.types';
+import type { AdminAnalytics, AnalyticsQuery, AnalyticsRange } from '../../src/types/admin.types';
 
 export function analyticsFixture(input: AnalyticsRange | AnalyticsQuery = '30d', empty = false): AdminAnalytics {
   const query: AnalyticsQuery = typeof input === 'string' ? { range: input } : input;

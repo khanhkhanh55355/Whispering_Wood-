@@ -19,7 +19,7 @@ import {
 } from "@/features/catalog/heroBanner";
 import type { Banner, BannerInput, Category } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
-import type { AdminMediaScope, AdminMediaSignRequest } from "@/types/support.types";
+import type { AdminMediaScope, AdminMediaSignRequest } from '@/types/admin.types';
 
 const ARCHWAY_ITEMS = [
   { code: "TAROT", Icon: Sun },
