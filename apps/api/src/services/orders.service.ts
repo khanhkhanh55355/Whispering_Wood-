@@ -1,3 +1,4 @@
+import { awardCompletedOrderPoints } from './loyalty-points';
 import { randomUUID } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Prisma, User, Order } from '@prisma/client';
@@ -154,14 +155,9 @@ export async function claimGuestOrderAccount(orderCode: string, password: string
     if (linked.status === 'COMPLETED') {
       const paid = (await tx.paymentTransaction.aggregate({ where: { orderId: linked.id }, _sum: { amount: true } }))._sum.amount ?? 0;
       const refunded = (await tx.refundRecord.aggregate({ where: { orderId: linked.id }, _sum: { amount: true } }))._sum.amount ?? 0;
-      pointsAwarded = earnedPoints(Math.max(0, Math.min(linked.finalAmount, paid - refunded)));
-      if (pointsAwarded > 0) {
-        userRecord = await tx.user.update({ where: { id: created.id }, data: { availablePoints: { increment: pointsAwarded }, lifetimePoints: { increment: pointsAwarded } } });
-        if (userRecord.lifetimePoints >= 10000 && userRecord.tier !== 'VIP') {
-          userRecord = await tx.user.update({ where: { id: created.id }, data: { tier: 'VIP' } });
-        }
-        await tx.pointTransaction.create({ data: { userId: created.id, orderId: linked.id, type: 'EARN_ORDER', points: pointsAwarded, note: 'GUEST_ORDER_CLAIMED_COMPLETED' } });
-      }
+      const award = await awardCompletedOrderPoints(tx, { userId: created.id, orderId: linked.id, finalAmount: linked.finalAmount, paidAmount: paid, refundedAmount: refunded, note: 'GUEST_ORDER_CLAIMED_COMPLETED' });
+      pointsAwarded = award.points;
+      userRecord = award.user ?? created;
     }
     return {
       ...session(userRecord),

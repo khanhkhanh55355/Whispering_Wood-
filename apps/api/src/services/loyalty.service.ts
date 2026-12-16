@@ -1,3 +1,4 @@
+import { awardCompletedOrderPoints } from './loyalty-points';
 import type { Prisma, User, Order } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
@@ -15,10 +16,7 @@ export async function completeOrder(orderId: string, actor: User) {
     if (paid < order.finalAmount) throw new AppError(400, 'ORDER_NOT_PAID', 'Đơn chưa được đối soát đủ tiền.');
     if (order.userId) {
       await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${order.userId}::uuid FOR UPDATE`;
-      const points = earnedPoints(Math.max(0, Math.min(order.finalAmount, paid - refunded)));
-      const user = await tx.user.update({ where: { id: order.userId }, data: { availablePoints: { increment: points }, lifetimePoints: { increment: points } } });
-      if (user.lifetimePoints >= 10000 && user.tier !== 'VIP') await tx.user.update({ where: { id: user.id }, data: { tier: 'VIP' } });
-      await tx.pointTransaction.create({ data: { userId: order.userId, orderId, type: 'EARN_ORDER', points, note: 'ORDER_COMPLETED' } });
+      await awardCompletedOrderPoints(tx, { userId: order.userId, orderId, finalAmount: order.finalAmount, paidAmount: paid, refundedAmount: refunded, note: 'ORDER_COMPLETED', recordZero: true });
     }
     for (const item of order.items) {
       const variant = await tx.productVariant.findUniqueOrThrow({ where: { id: item.variantId }, select: { productId: true } });

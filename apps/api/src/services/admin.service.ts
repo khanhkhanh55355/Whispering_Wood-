@@ -1,4 +1,5 @@
-﻿import { Prisma, type User, type Role } from '@prisma/client';
+import { signMediaUpload } from '../integrations/cloudinary.adapter';
+import { Prisma, type User, type Role } from '@prisma/client';
 import { z } from 'zod';
 import type { accountCreateSchema, accountPatchSchema } from '../validators/admin.schema';
 import { prisma } from '../lib/prisma';
@@ -398,3 +399,15 @@ export async function changeAccount(actor: User, group: 'customers' | 'staff', i
  }); } catch (e) { if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng.'); throw e; }
 }
 
+
+export async function signAdminMedia(input: { scope?: 'product' | 'banner' | 'category'; productId?: string; mimeType: string; sizeBytes: number }) {
+  const scope = input.scope ?? 'product';
+  let folder: string;
+  if (scope === 'banner') folder = 'whispering/banners';
+  else if (scope === 'category') folder = 'whispering/categories';
+  else {
+    if (input.productId && !await prisma.product.findUnique({ where: { id: input.productId } })) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+    folder = `whispering/products${input.productId ? `/${input.productId}` : ''}`;
+  }
+  return signMediaUpload(folder, input.mimeType, input.sizeBytes);
+}
