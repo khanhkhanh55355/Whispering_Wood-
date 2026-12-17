@@ -97,6 +97,12 @@ for (const group of ['customers', 'staff']) {
   );
 }
 adminRouter.post(
+  '/customers/:id/restore',
+  validate(idParams, 'params'),
+  validate(schema.reasonSchema),
+  asyncHandler(controller.restoreAccount),
+);
+adminRouter.post(
   '/products',
   validate(schema.productCreateSchema),
   asyncHandler(controller.createProduct),

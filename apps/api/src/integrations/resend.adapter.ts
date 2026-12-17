@@ -5,6 +5,7 @@ export type { EmailTemplate } from './ports';
 const titles: Record<EmailTemplate, string> = {
   AUTH_VERIFY: 'Xác thực tài khoản',
   AUTH_RESET: 'Đặt lại mật khẩu',
+  SECURITY_ALERT: 'Cảnh báo bảo mật tài khoản nội bộ',
   ORDER_PAID: 'Thanh toán thành công',
   ORDER_SHIPPED: 'Đơn hàng đã được gửi',
   ORDER_ETA_DELAYED: 'Cập nhật ngày giao hàng dự kiến',
@@ -13,6 +14,10 @@ const titles: Record<EmailTemplate, string> = {
 };
 type EmailTemplateBuilder = (data: Record<string, string | number | null | undefined>) => string[];
 export const emailTemplateBuilders: Record<EmailTemplate, EmailTemplateBuilder> = {
+  SECURITY_ALERT: (data) => [
+    String(data.event ?? 'Đã có hoạt động đăng nhập tài khoản nội bộ.'),
+    'Nếu không phải bạn, hãy đổi mật khẩu và liên hệ chủ shop ngay.',
+  ],
   AUTH_VERIFY: (data) => {
     const value = (key: string) => String(data[key] ?? '');
     return [

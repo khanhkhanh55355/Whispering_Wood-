@@ -1,0 +1,2 @@
+.ww-turnstile { margin: auto; max-width: calc(100vw - 24px); padding: 24px; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); font-family: inherit; }
+.ww-turnstile::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }

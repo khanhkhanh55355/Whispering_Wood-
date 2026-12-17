@@ -1,10 +1,13 @@
+import { selfCancel } from '../src/services/orders.service';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { env, envSchema } from '../src/config/env';
-import { lookupRateLimit } from '../src/middlewares/rateLimit.middleware';
+import { lookupRateLimit, authRateLimit } from '../src/middlewares/rateLimit.middleware';
+import { hashPassword } from '../src/lib/crypto';
 import { releaseExpiredOrders } from '../src/jobs/release-expired-orders.job';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { purgeScheduledAccountDeletions } from '../src/jobs/purge-deleted-accounts.job';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 
@@ -55,10 +58,22 @@ const checkout = (variantId: string, quantity = 1) => ({
   items: [{ variantId, quantity }],
 });
 describe('Pricing and discounts', () => {
+  beforeEach(async () => {
+    const pending = await prisma.order.findMany({
+      where: {
+        status: 'PENDING_PAYMENT',
+        items: { some: { variantId: { in: [standardId, saleId, orderedId].filter(Boolean) } } },
+      },
+    });
+    for (const order of pending) await selfCancel(order.orderCode, undefined, order.customerPhone);
+  });
   it('rejects development payment credentials and empty receiving accounts in production', () => {
     const base = {
       NODE_ENV: 'production',
-      DATABASE_URL: 'postgresql://localhost/unused',
+      DATABASE_URL: 'postgresql://localhost/unused?sslmode=require',
+      CORS_ORIGIN: 'https://shop.example.com',
+      TURNSTILE_SECRET_KEY: 'fixture-turnstile-secret',
+      CLOUDINARY_UPLOAD_PRESET: 'fixture-signed-preset',
       JWT_ACCESS_SECRET: 'test-only-strong-key-32-characters-long',
       SEPAY_WEBHOOK_SECRET: 'test-only-payment-key-32-characters',
       SEPAY_BANK_CODE: 'MBBank',
@@ -702,6 +717,174 @@ describe('Pricing and discounts', () => {
       await prisma.pointTransaction.deleteMany({ where: { userId: member.id } });
       await prisma.order.deleteMany({ where: { userId: member.id } });
       await prisma.user.delete({ where: { id: member.id } });
+    }
+  });
+  it('enforces voucher perUserLimit across account deletion/re-registration and member/guest switches', async () => {
+    const code = `ONCE-${suffix}`;
+    const email = `rejoin-${suffix}@example.com`;
+    const altEmail = `rejoin-alt-${suffix}@example.com`;
+    const guestFirstEmail = `guest-first-${suffix}@example.com`;
+    const phone = `09${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+    const otherPhone = `08${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+    const guestFirstPhone = `07${String(Math.floor(10000000 + Math.random() * 89999999))}`;
+    const password = 'Password123';
+    const createdUserIds: string[] = [];
+    const createdOrderCodes: string[] = [];
+    const resetAuthLimit = () => {
+      authRateLimit.resetKey('::ffff:127.0.0.1');
+      authRateLimit.resetKey('127.0.0.1');
+    };
+    const authHeader = (id: string) => ({
+      Authorization: `Bearer ${jwt.sign({ tokenVersion: 0 }, env.JWT_ACCESS_SECRET, { subject: id })}`,
+    });
+    await prisma.voucher.create({
+      data: {
+        code,
+        discountType: 'FIXED',
+        discountValue: 30000,
+        perUserLimit: 1,
+        startAt: new Date(Date.now() - 86400000),
+        endAt: new Date(Date.now() + 86400000),
+      },
+    });
+    resetAuthLimit();
+    try {
+      const original = await prisma.user.create({
+        data: {
+          email,
+          fullName: 'Original Member',
+          phone,
+          passwordHash: await hashPassword(password),
+        },
+      });
+      createdUserIds.push(original.id);
+
+      const firstOrder = await request(app)
+        .post('/api/v1/orders')
+        .set(authHeader(original.id))
+        .send({
+          ...checkout(standardId),
+          customerEmail: email,
+          customerPhone: phone,
+          voucherCode: code,
+        });
+      expect(firstOrder.status).toBe(201);
+      createdOrderCodes.push(firstOrder.body.data.orderCode);
+
+      // Member requests deletion (7-day queue reserves email until purged)
+      const deleted = await request(app)
+        .post('/api/v1/me/delete-account')
+        .set(authHeader(original.id))
+        .send({ password });
+      expect(deleted.status).toBe(200);
+      expect(
+        (
+          await request(app)
+            .post('/api/v1/auth/register')
+            .send({ email, password, fullName: 'Too Early', phone })
+        ).status,
+      ).toBe(409);
+
+      // After 7 days, purge job anonymizes PII and frees the email & phone
+      await purgeScheduledAccountDeletions(new Date(Date.now() + 8 * 86400_000));
+
+      // Re-register with the exact same email & phone
+      const reregistered = await request(app)
+        .post('/api/v1/auth/register')
+        .send({ email, password, fullName: 'Rejoined Member', phone });
+      expect(reregistered.status).toBe(201);
+      const rejoinedId = reregistered.body.data.id as string;
+      createdUserIds.push(rejoinedId);
+
+      // Blocked on preview AND checkout for the re-registered member
+      const previewSameEmail = await request(app)
+        .post('/api/v1/orders/preview')
+        .set(authHeader(rejoinedId))
+        .send({ items: [{ variantId: standardId, quantity: 1 }], voucherCode: code });
+      expect(previewSameEmail.status).toBe(400);
+      expect(previewSameEmail.body.error.code).toBe('VOUCHER_INVALID_OR_EXPIRED');
+
+      const orderSameEmail = await request(app)
+        .post('/api/v1/orders')
+        .set(authHeader(rejoinedId))
+        .send({
+          ...checkout(standardId),
+          customerEmail: email,
+          customerPhone: otherPhone,
+          voucherCode: code,
+        });
+      expect(orderSameEmail.status).toBe(400);
+      expect(orderSameEmail.body.error.code).toBe('VOUCHER_INVALID_OR_EXPIRED');
+
+      // Re-register with a brand new email, but reuse the old phone at checkout -> still blocked
+      const altMember = await prisma.user.create({
+        data: { email: altEmail, fullName: 'Alt Email Member' },
+      });
+      createdUserIds.push(altMember.id);
+      const orderSamePhone = await request(app)
+        .post('/api/v1/orders')
+        .set(authHeader(altMember.id))
+        .send({
+          ...checkout(standardId),
+          customerEmail: altEmail,
+          customerPhone: phone,
+          voucherCode: code,
+        });
+      expect(orderSamePhone.status).toBe(400);
+      expect(orderSamePhone.body.error.code).toBe('VOUCHER_INVALID_OR_EXPIRED');
+
+      // Checkout as Guest with the deleted member's email or phone -> still blocked
+      const guestReuseEmail = await request(app)
+        .post('/api/v1/orders')
+        .send({
+          ...checkout(standardId),
+          customerEmail: email,
+          customerPhone: otherPhone,
+          voucherCode: code,
+        });
+      expect(guestReuseEmail.status).toBe(400);
+      expect(guestReuseEmail.body.error.code).toBe('VOUCHER_INVALID_OR_EXPIRED');
+
+      // Guest uses voucher first, then registers as Member with same email -> blocked
+      const guestOrder = await request(app)
+        .post('/api/v1/orders')
+        .send({
+          ...checkout(standardId),
+          customerEmail: guestFirstEmail,
+          customerPhone: guestFirstPhone,
+          voucherCode: code,
+        });
+      expect(guestOrder.status).toBe(201);
+      createdOrderCodes.push(guestOrder.body.data.orderCode);
+
+      const newMemberAfterGuest = await prisma.user.create({
+        data: { email: guestFirstEmail, fullName: 'New Member After Guest' },
+      });
+      createdUserIds.push(newMemberAfterGuest.id);
+      const previewAfterGuest = await request(app)
+        .post('/api/v1/orders/preview')
+        .set(authHeader(newMemberAfterGuest.id))
+        .send({ items: [{ variantId: standardId, quantity: 1 }], voucherCode: code });
+      expect(previewAfterGuest.status).toBe(400);
+      expect(previewAfterGuest.body.error.code).toBe('VOUCHER_INVALID_OR_EXPIRED');
+    } finally {
+      resetAuthLimit();
+      if (createdOrderCodes.length) {
+        const orders = await prisma.order.findMany({
+          where: { orderCode: { in: createdOrderCodes } },
+          select: { id: true, orderCode: true, customerPhone: true, status: true },
+        });
+        for (const o of orders) {
+          if (o.status === 'PENDING_PAYMENT')
+            await selfCancel(o.orderCode, undefined, o.customerPhone);
+        }
+        await prisma.order.deleteMany({ where: { orderCode: { in: createdOrderCodes } } });
+      }
+      if (createdUserIds.length) {
+        await prisma.authToken.deleteMany({ where: { userId: { in: createdUserIds } } });
+        await prisma.user.deleteMany({ where: { id: { in: createdUserIds } } });
+      }
+      await prisma.voucher.deleteMany({ where: { code } });
     }
   });
 });

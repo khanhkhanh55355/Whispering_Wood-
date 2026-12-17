@@ -1,5 +1,5 @@
 import { awardCompletedOrderPoints } from './loyalty-points';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHmac } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import type { Prisma, User, Order } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -28,6 +28,7 @@ export async function lockedUser(tx: Prisma.TransactionClient, user?: User | nul
     !current ||
     current.isDeleted ||
     current.isSuspended ||
+    current.deletionScheduledAt ||
     current.tokenVersion !== user.tokenVersion
   )
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
@@ -63,7 +64,13 @@ export function canAccessOrder(order: Order, user?: User | null, contact?: strin
   }
   return false;
 }
-export const publicOrder = (order: Order & { items?: unknown[] }) => ({
+export const publicOrder = ({
+  checkoutKey: _key,
+  checkoutHash: _hash,
+  clientIpHash: _ip,
+  checkoutWarnings: _warnings,
+  ...order
+}: Order & { items?: unknown[] }) => ({
   ...order,
   exchangeRate: order.exchangeRate.toString(),
   isTicketWindowOpen: order.completedAt
@@ -81,10 +88,46 @@ export async function previewOrder(input: BasketInput, user?: User) {
     return quoteOrder(tx, input, current, settings);
   });
 }
-export async function createOrder(input: CheckoutInput, user?: User) {
+export async function createOrder(
+  input: CheckoutInput,
+  user?: User,
+  context: { ip?: string; key?: string } = {},
+) {
+  if (context.key && !/^[A-Za-z0-9_-]{16,128}$/.test(context.key))
+    throw new AppError(400, 'IDEMPOTENCY_KEY_INVALID', 'Khóa tạo đơn không hợp lệ.');
+  const digest = (value: string) =>
+    createHmac('sha256', env.JWT_ACCESS_SECRET).update(value).digest('hex');
+  const clientIpHash = context.ip ? digest(`ip:${context.ip}`) : undefined;
+  const checkoutKey = context.key
+    ? digest(`${user?.id ?? `guest:${input.customerEmail}:${input.customerPhone}`}:${context.key}`)
+    : undefined;
+  const checkoutHash = digest(JSON.stringify(input));
   return prisma.$transaction(
     async (tx) => {
+      // Serialize quota/key claims in PostgreSQL for this low-volume shop.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(48150401)::text`;
       const current = await lockedUser(tx, user);
+      if (checkoutKey) {
+        const prior = await tx.order.findUnique({
+          where: { checkoutKey },
+          include: { items: true },
+        });
+        if (prior) {
+          if (prior.checkoutHash !== checkoutHash)
+            throw new AppError(
+              409,
+              'IDEMPOTENCY_CONFLICT',
+              'Khóa tạo đơn đã dùng cho nội dung khác.',
+            );
+          return {
+            ...publicOrder(prior),
+            qrUrl: sepayQrUrl(prior.orderCode, prior.finalAmount),
+            guestOrderToken: current ? null : guestOrderToken(prior),
+            warnings: prior.checkoutWarnings,
+            message: 'Nhân viên CSKH sẽ liên hệ xác nhận đơn hàng trong thời gian sớm nhất.',
+          };
+        }
+      }
       const settings = await tx.storeSetting.upsert({
         where: { id: 'default' },
         create: {},
@@ -118,6 +161,23 @@ export async function createOrder(input: CheckoutInput, user?: User) {
       const customerEmail = input.customerEmail ?? current?.email;
       if (!current && !customerEmail)
         throw new AppError(400, 'VALIDATION_ERROR', 'Khách mua nhanh cần email xác nhận.');
+      const identities: Prisma.OrderWhereInput[] = [
+        { customerPhone: shipping.customerPhone },
+        ...(customerEmail ? [{ customerEmail }] : []),
+        ...(current ? [{ userId: current.id }] : []),
+        ...(clientIpHash ? [{ clientIpHash }] : []),
+      ];
+      for (const identity of identities) {
+        const pending = await tx.order.count({
+          where: { ...identity, status: 'PENDING_PAYMENT', expiresAt: { gt: new Date() } },
+        });
+        if (pending >= 5)
+          throw new AppError(
+            429,
+            'PENDING_ORDER_LIMIT',
+            'Bạn đang có 5 đơn chờ thanh toán. Vui lòng thanh toán hoặc hủy đơn trước.',
+          );
+      }
       const province = shipping.province
         .normalize('NFD')
         .replace(/\p{Diacritic}/gu, '')
@@ -184,6 +244,10 @@ export async function createOrder(input: CheckoutInput, user?: User) {
       const order = await tx.order.create({
         data: {
           orderCode,
+          checkoutKey,
+          checkoutHash,
+          clientIpHash,
+          checkoutWarnings: warnings,
           ...shipping,
           customerEmail,
           customerNote: input.customerNote,

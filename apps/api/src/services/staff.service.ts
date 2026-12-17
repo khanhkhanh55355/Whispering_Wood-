@@ -162,7 +162,7 @@ export async function orderSavedViewCounts(query: { q?: string; from?: string; t
 }
 function csvEscapeCell(value: unknown) {
   const raw = String(value ?? '');
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const safe = /^(?:\s*[=+@\-]|[\t\r\n])/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 export async function exportOrdersCsv(query: {
@@ -629,6 +629,12 @@ export async function updateCustomer(
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`;
     const before = await tx.user.findFirst({ where: { id, role: 'MEMBER', isDeleted: false } });
     if (!before) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'Không tìm thấy thành viên.');
+    if (before.deletionScheduledAt)
+      throw new AppError(
+        400,
+        'ACCOUNT_PENDING_DELETION',
+        'Tài khoản đang trong hàng chờ xóa; vui lòng nhờ Admin khôi phục trước khi chỉnh sửa.',
+      );
     const { address, addressId, addressPatch, reason, ...profile } = input;
     const user = await tx.user.update({ where: { id }, data: profile });
     if (address) await saveAddressInTransaction(tx, id, address);

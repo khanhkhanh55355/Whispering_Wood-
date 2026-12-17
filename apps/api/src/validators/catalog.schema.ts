@@ -62,6 +62,7 @@ export const reviewSchema = z
         (v) => v === undefined || (Array.isArray(v) && v.length <= 5),
         'Tối đa 5 tệp đánh giá',
       )
-      .pipe(z.array(cloudinaryUrl).max(5).optional()),
+      .pipe(z.array(cloudinaryUrl).max(5).optional())
+      .optional(),
   })
   .strict();

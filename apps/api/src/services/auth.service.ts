@@ -12,6 +12,7 @@ import {
 } from '../lib/crypto';
 import { verifyGoogleIdToken } from '../integrations/google-oauth.adapter';
 import { sendEmail } from '../integrations/resend.adapter';
+import { logger } from '../lib/logger';
 import type { z } from 'zod';
 import type { registerSchema } from '../validators/auth.schema';
 export const publicUser = (user: User) => ({
@@ -29,6 +30,7 @@ export const publicUser = (user: User) => ({
   mustChangePassword: user.mustChangePassword,
   isSuspended: user.isSuspended,
   isDeleted: user.isDeleted,
+  deletionScheduledAt: user.deletionScheduledAt,
   createdAt: user.createdAt,
 });
 export const session = (user: User) => ({
@@ -38,6 +40,12 @@ export const session = (user: User) => ({
 function checkAccount(user: User | null): asserts user is User {
   if (!user || user.isDeleted)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
+  if (user.deletionScheduledAt)
+    throw new AppError(
+      403,
+      'ACCOUNT_PENDING_DELETION',
+      'Tài khoản đang trong hàng chờ xóa (7 ngày). Vui lòng liên hệ CSKH để được hỗ trợ khôi phục.',
+    );
   if (user.isSuspended) throw new AppError(403, 'ACCOUNT_SUSPENDED', 'Tài khoản đã bị tạm khóa.');
 }
 export async function register(data: z.infer<typeof registerSchema>) {
@@ -72,7 +80,53 @@ export async function register(data: z.infer<typeof registerSchema>) {
 }
 export async function login(email: string, password: string) {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash)))
+  const valid = await verifyPassword(
+    password,
+    user?.passwordHash ?? '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
+  );
+  let accepted = Boolean(user?.passwordHash && valid);
+  if (user && user.role !== 'MEMBER' && !user.isDeleted) {
+    const outcome = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+      const current = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
+      if (current.loginLockedUntil && current.loginLockedUntil > new Date())
+        return { accepted: false, alert: false };
+      if (
+        valid &&
+        current.passwordHash === user.passwordHash &&
+        current.tokenVersion === user.tokenVersion
+      ) {
+        checkAccount(current);
+        await tx.user.update({
+          where: { id: user.id },
+          data: { failedLoginCount: 0, loginLockedUntil: null },
+        });
+        return { accepted: true, alert: true };
+      }
+      const failures = (current.loginLockedUntil ? 0 : current.failedLoginCount) + 1;
+      await tx.user.update({
+        where: { id: user.id },
+        data: {
+          failedLoginCount: failures,
+          loginLockedUntil: failures >= 5 ? new Date(Date.now() + 15 * 60000) : null,
+        },
+      });
+      return { accepted: false, alert: failures === 5 };
+    });
+    accepted = outcome.accepted;
+    if (outcome.alert) {
+      try {
+        await sendEmail('SECURITY_ALERT', user.email, {
+          event: accepted
+            ? 'Đăng nhập tài khoản nội bộ thành công.'
+            : 'Tài khoản tạm khóa 15 phút sau nhiều lần đăng nhập sai.',
+        });
+      } catch {
+        logger.error('security_email_failed');
+      }
+    }
+  }
+  if (!accepted)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
   checkAccount(user);
   return session(user);
@@ -94,6 +148,7 @@ export async function googleLogin(idToken: string) {
           role: 'MEMBER',
           isSuspended: false,
           isDeleted: false,
+          deletionScheduledAt: null,
           tokenVersion: existing.tokenVersion,
         },
         data: { googleId: google.googleId, emailVerifiedAt: new Date() },
@@ -129,7 +184,7 @@ export async function googleLogin(idToken: string) {
 }
 export async function forgotPassword(email: string) {
   const user = await prisma.user.findUnique({ where: { email } });
-  if (!user || user.isDeleted || user.isSuspended) return;
+  if (!user || user.isDeleted || user.isSuspended || user.deletionScheduledAt) return;
   const token = newAuthToken();
   const recipient = await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
@@ -138,6 +193,7 @@ export async function forgotPassword(email: string) {
       !current ||
       current.isDeleted ||
       current.isSuspended ||
+      current.deletionScheduledAt ||
       current.email !== email ||
       current.tokenVersion !== user.tokenVersion
     )
@@ -199,7 +255,13 @@ export async function changePassword(user: User, currentPassword: string, passwo
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
     const updated = await tx.user.updateMany({
-      where: { id: user.id, tokenVersion: user.tokenVersion, isDeleted: false, isSuspended: false },
+      where: {
+        id: user.id,
+        tokenVersion: user.tokenVersion,
+        isDeleted: false,
+        isSuspended: false,
+        deletionScheduledAt: null,
+      },
       data: { passwordHash, mustChangePassword: false, tokenVersion: { increment: 1 } },
     });
     if (!updated.count)

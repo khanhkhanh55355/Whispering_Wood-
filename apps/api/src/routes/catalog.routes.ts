@@ -4,7 +4,7 @@ import * as schema from '../validators/catalog.schema';
 import { idParams } from '../validators/auth.schema';
 import { requireAuth, optionalAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
-import { lookupRateLimit } from '../middlewares/rateLimit.middleware';
+import { lookupRateLimit, reviewRateLimit } from '../middlewares/rateLimit.middleware';
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
 export const catalogRouter = Router();
 catalogRouter.get('/store/config', asyncHandler(controller.config));
@@ -45,6 +45,7 @@ catalogRouter.get(
 );
 catalogRouter.post(
   '/products/:id/reviews',
+  reviewRateLimit,
   requireAuth,
   requireRole('MEMBER'),
   validate(idParams, 'params'),

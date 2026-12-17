@@ -292,6 +292,12 @@ export function ProfilePage() {
       )}
       <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title={t('deleteAccount')} closeLabel={t('close')}>
         <p>{t('deleteAccountHint')}</p>
+        <p className="ww-muted">
+          {t('deleteAccountGraceNote')}{' '}
+          <Link className="ww-text-link" href="/ho-tro" onClick={() => setConfirmDelete(false)}>
+            {t('support')} ↗
+          </Link>
+        </p>
         <form
           className="ww-stack"
           onSubmit={event => {

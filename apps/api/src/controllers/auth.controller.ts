@@ -1,14 +1,11 @@
-﻿import type { Request, Response } from 'express';
+import { logger } from '../lib/logger';
+import type { Request, Response } from 'express';
 import * as service from '../services/auth.service';
-import { env } from '../config/env';
-const cookieOptions = {
-  httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  path: '/',
-};
+import { cookieOptions, sessionCookieOptions } from '../lib/cookies';
 function respondSession(res: Response, data: ReturnType<typeof service.session>) {
-  res.cookie('accessToken', data.accessToken, cookieOptions).json({ success: true, data });
+  res
+    .cookie('accessToken', data.accessToken, sessionCookieOptions(data.accessToken))
+    .json({ success: true, data: { user: data.user } });
 }
 export async function register(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.register(req.body) });
@@ -23,7 +20,17 @@ export async function verifyEmail(req: Request, res: Response) {
   res.json({ success: true, data: await service.consumeToken(req.body.token, 'EMAIL_VERIFY') });
 }
 export async function forgotPassword(req: Request, res: Response) {
-  await service.forgotPassword(req.body.email);
+  // Acknowledge before account lookup/mail work so status and provider latency cannot enumerate email.
+  void service.forgotPassword(req.body.email).catch(() => {
+    logger.error('password_reset_failed', {
+      requestId: res.locals.requestId,
+      method: 'POST',
+      path: '/api/v1/auth/forgot-password',
+      statusCode: 200,
+      errorCode: 'PASSWORD_RESET_FAILED',
+      cause: 'background',
+    });
+  });
   res.json({
     success: true,
     data: { message: 'Nếu email tồn tại, hướng dẫn đặt lại mật khẩu sẽ được gửi.' },

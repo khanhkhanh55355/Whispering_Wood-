@@ -32,3 +32,15 @@ docs/
 design/
 AGENTS.md
 CLAUDE.md
+
+# Cloudflare generated output and local tooling state
+.open-next/
+.cloudflare-dryrun/
+.wrangler/
+.wrangler-config/
+
+# Local authorized security assessment plan
+pentest-plan.md
+
+# Local security scanner binaries/snapshots
+.audit-tools/

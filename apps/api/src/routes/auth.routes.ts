@@ -4,9 +4,15 @@ import * as schema from '../validators/auth.schema';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { authRateLimit } from '../middlewares/rateLimit.middleware';
+import { turnstile } from '../middlewares/turnstile.middleware';
 export const authRouter = Router();
 authRouter.use(authRateLimit);
-authRouter.post('/register', validate(schema.registerSchema), asyncHandler(controller.register));
+authRouter.post(
+  '/register',
+  turnstile('register'),
+  validate(schema.registerSchema),
+  asyncHandler(controller.register),
+);
 authRouter.post('/login', validate(schema.loginSchema), asyncHandler(controller.login));
 authRouter.post('/google', validate(schema.googleSchema), asyncHandler(controller.google));
 authRouter.post(
@@ -16,6 +22,7 @@ authRouter.post(
 );
 authRouter.post(
   '/forgot-password',
+  turnstile('forgot_password'),
   validate(schema.emailRequestSchema),
   asyncHandler(controller.forgotPassword),
 );

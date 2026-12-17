@@ -29,7 +29,7 @@ export const optionalAuth: RequestHandler = asyncHandler(async (req, _res, next)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập không hợp lệ.');
   }
   const user = await prisma.user.findUnique({ where: { id: claims.id } });
-  if (!user || user.isDeleted)
+  if (!user || user.isDeleted || user.deletionScheduledAt)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập không hợp lệ.');
   if (user.isSuspended) throw new AppError(403, 'ACCOUNT_SUSPENDED', 'Tài khoản đã bị tạm khóa.');
   if (user.tokenVersion !== claims.tokenVersion)

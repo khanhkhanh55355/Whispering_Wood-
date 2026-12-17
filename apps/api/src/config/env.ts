@@ -8,11 +8,19 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
-    CLIENT_IP_SOURCE: z.enum(['socket', 'railway']).default('socket'),
+    CLIENT_IP_SOURCE: z.enum(['socket', 'railway', 'proxy']).default('socket'),
+    COOKIE_DOMAIN: z
+      .string()
+      .regex(/^\.?[a-z0-9]+(?:[.-][a-z0-9]+)*$/i)
+      .optional(),
+    TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     TEST_DATABASE_URL: z.string().optional(),
     JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
-    JWT_ACCESS_EXPIRES_IN: z.string().default('7d'),
+    JWT_ACCESS_EXPIRES_IN: z
+      .string()
+      .regex(/^\d+[smhd]$/)
+      .default('7d'),
     SEPAY_WEBHOOK_SECRET: z.string().default('dev-sepay-secret'),
     SEPAY_BANK_CODE: z.string().default('MBBank'),
     SEPAY_ACCOUNT_NUMBER: z.string().default(''),
@@ -27,6 +35,34 @@ export const envSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.NODE_ENV !== 'production') return;
+    const issue = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    if (
+      !v.CORS_ORIGIN.split(',').every((origin) => {
+        try {
+          const url = new URL(origin.trim());
+          return url.protocol === 'https:' && url.origin === origin.trim();
+        } catch {
+          return false;
+        }
+      })
+    )
+      issue('CORS_ORIGIN', 'Production requires explicit HTTPS origins.');
+    try {
+      const database = new URL(v.DATABASE_URL);
+      if (
+        !['postgres:', 'postgresql:'].includes(database.protocol) ||
+        !['require', 'verify-ca', 'verify-full'].includes(
+          database.searchParams.get('sslmode') ?? '',
+        )
+      )
+        issue('DATABASE_URL', 'Production database requires SSL.');
+    } catch {
+      issue('DATABASE_URL', 'Invalid database URL.');
+    }
+    if (!v.TURNSTILE_SECRET_KEY) issue('TURNSTILE_SECRET_KEY', 'Production requires Turnstile.');
+    if (!v.CLOUDINARY_UPLOAD_PRESET)
+      issue('CLOUDINARY_UPLOAD_PRESET', 'Production requires a restricted signed upload preset.');
     if (
       v.SEPAY_WEBHOOK_SECRET.length < 24 ||
       v.SEPAY_WEBHOOK_SECRET === 'dev-sepay-secret' ||

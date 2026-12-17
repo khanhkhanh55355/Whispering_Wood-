@@ -38,7 +38,7 @@ export interface CreatedOrder extends OrderDetail { qrUrl: string; warnings: str
 export interface GuestOrderLookup { orderCode: string; contact: string }
 export interface CancelOrderRequest { contact?: string; guestOrderToken?: string }
 export interface ClaimAccountRequest { password: string; guestOrderToken?: string }
-export interface ClaimAccountResponse { user: UserProfile; accessToken: string; order: Order & { items: OrderItem[] }; pointsAwarded: number; estimatedPoints: number }
+export interface ClaimAccountResponse { user: UserProfile; order: Order & { items: OrderItem[] }; pointsAwarded: number; estimatedPoints: number }
 export interface CloudCartItem { id: string; userId: string; variantId: string | null; comboId: string | null; quantity: number; updatedAt: ISODate }
 export interface CloudCart { items: CloudCartItem[] }
 export interface CartWriteRequest { items: BasketItem[] }

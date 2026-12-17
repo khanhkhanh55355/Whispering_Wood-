@@ -5,6 +5,9 @@ import cookieParser from 'cookie-parser';
 import { env } from './config/env';
 import { apiRouter } from './routes';
 import { errorMiddleware } from './middlewares/error.middleware';
+import { requestId, csrfProtection } from './middlewares/security.middleware';
+import { AppError } from './lib/errors';
+import { globalRateLimit } from './middlewares/rateLimit.middleware';
 
 export function createApp() {
   const app = express();
@@ -12,6 +15,7 @@ export function createApp() {
     .map((o) => o.trim())
     .filter(Boolean);
 
+  app.use(requestId);
   app.use(helmet());
   app.use(
     cors({
@@ -20,13 +24,15 @@ export function createApp() {
           callback(null, true);
           return;
         }
-        callback(new Error('Not allowed by CORS'));
+        callback(new AppError(403, 'CORS_ORIGIN_REJECTED', 'Nguồn yêu cầu không hợp lệ.'));
       },
       credentials: true,
     }),
   );
+  app.use('/api/v1', globalRateLimit);
   app.use(express.json({ limit: '2mb' }));
   app.use(cookieParser());
+  app.use(csrfProtection);
 
   app.use('/api/v1', apiRouter);
 

@@ -1,8 +1,9 @@
 "use client";
 import { useLocale } from "@/features/account/AppProviders";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
+import { formatDate } from "@/lib/format";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { validPassword } from "@/features/account/useAuthForm";
@@ -61,7 +62,7 @@ export function AccountsPage() {
 }
 
 export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
-  const { t: copy, label } = useLocale();
+  const { t: copy, label, locale } = useLocale();
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<UserProfile | "new" | null>(null);
   const api = adminApi[group];
@@ -111,14 +112,18 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                           tone={
                             u.isDeleted || u.isSuspended
                               ? "error"
-                              : "celestial"
+                              : u.deletionScheduledAt
+                                ? "gold"
+                                : "celestial"
                           }
                         >
                           {u.isDeleted
                             ? copy("erp87")
-                            : u.isSuspended
-                              ? copy("erp88")
-                              : copy("erp89")}
+                            : u.deletionScheduledAt
+                              ? `${copy("erpPendingDeletion")} · ${formatDate(u.deletionScheduledAt, locale)}`
+                              : u.isSuspended
+                                ? copy("erp88")
+                                : copy("erp89")}
                         </StatusBadge>
                         {u.mustChangePassword && (
                           <StatusBadge tone="gold">
@@ -179,10 +184,20 @@ function AccountForm({
   close: () => void;
   saved: () => void;
 }) {
-  const { t: copy } = useLocale();
+  const { t: copy, locale } = useLocale();
   const u = account === "new" ? undefined : account;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const handleRestore = () => {
+    if (!u || group !== "customers") return;
+    const rawReason = formRef.current ? new FormData(formRef.current).get("reason") : "";
+    void form.run(async () => {
+      const reason = requireTrimmed(rawReason, "Vui lòng nhập lý do thao tác.", 1000);
+      await adminApi.customers.restore(u.id, { reason });
+      saved();
+    });
+  };
   return (
     <Modal
       open
@@ -192,6 +207,7 @@ function AccountForm({
       }}
     >
       <form
+        ref={formRef}
         className="erp-form"
         onSubmit={(e) => {
           e.preventDefault();
@@ -320,6 +336,24 @@ function AccountForm({
               required
               maxLength={1000}
             />
+            {group === "customers" && u.deletionScheduledAt && (
+              <div className="erp-panel">
+                <p>
+                  {copy("erpRestoreHint").replace(
+                    "{date}",
+                    formatDate(u.deletionScheduledAt, locale),
+                  )}
+                </p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  state={form.busy ? "loading" : "default"}
+                  onClick={handleRestore}
+                >
+                  {copy("erpRestoreAccount")}
+                </Button>
+              </div>
+            )}
             <p>
               {copy("erp107")}</p>
             <label>

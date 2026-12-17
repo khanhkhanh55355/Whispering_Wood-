@@ -66,7 +66,7 @@ export async function buildSpreadsheet(
       headers.map((header) => {
         const value = row[header] ?? '';
         // CSV readers may execute text beginning with formula operators.
-        return format === 'csv' && typeof value === 'string' && /^[=+@\-\t\r\n]/.test(value)
+        return typeof value === 'string' && /^(?:\s*[=+@\-]|[\t\r\n])/.test(value)
           ? `'${value}`
           : value;
       }),

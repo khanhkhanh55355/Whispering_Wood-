@@ -101,6 +101,12 @@ export async function removeAccount(req: Request, res: Response) {
     data: await service.changeAccount(req.user!, group(req), String(req.params.id), req.body, true),
   });
 }
+export async function restoreAccount(req: Request, res: Response) {
+  res.json({
+    success: true,
+    data: await service.restoreAccount(req.user!, String(req.params.id), req.body.reason),
+  });
+}
 export async function createProduct(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.createProduct(req.user!, req.body) });
 }

@@ -55,3 +55,10 @@ test("FE validation mirrors BE rules for phone, hotline, slug, voucher, URLs, ca
   assert.throws(() => validation.requireTrimmed("   ", "Required"), (err) => err.code === "VALIDATION_ERROR");
   assert.equal(validation.requireTrimmed("  ok  ", "Required", 10), "ok");
 });
+
+test('voucher HTML pattern works with Unicode sets used by browsers', () => {
+  const htmlPattern = new RegExp(`^(?:${validation.VOUCHER_CODE_PATTERN})$`, 'v');
+  assert.equal(htmlPattern.test('MOON-05'), true);
+  assert.equal(htmlPattern.test('MOON_05'), true);
+  assert.equal(htmlPattern.test('BAD CODE!'), false);
+});

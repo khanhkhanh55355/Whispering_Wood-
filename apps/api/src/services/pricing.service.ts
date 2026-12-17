@@ -239,6 +239,33 @@ export interface PromotionContext {
   discounted: (base: number, offer: Offer) => number;
 }
 export type PromotionStrategy = (ctx: PromotionContext) => Promise<Promotion[]> | Promotion[];
+export function voucherUsageIdentity(
+  user: Pick<User, 'id' | 'email' | 'phone'> | null,
+  contact?: { customerEmail?: string; customerPhone?: string },
+): Prisma.OrderWhereInput | null {
+  const emails = [
+    ...new Set(
+      [user?.email, contact?.customerEmail]
+        .map((value) => value?.trim().toLowerCase())
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ];
+  const phones = [
+    ...new Set(
+      [user?.phone, contact?.customerPhone]
+        .map((value) => value?.trim())
+        .filter((value): value is string => Boolean(value)),
+    ),
+  ];
+  const clauses: Prisma.OrderWhereInput[] = [
+    ...(user ? [{ userId: user.id }] : []),
+    ...emails.map((email) => ({
+      customerEmail: { equals: email, mode: 'insensitive' as const },
+    })),
+    ...phones.map((phone) => ({ customerPhone: phone })),
+  ];
+  return clauses.length ? { OR: clauses } : null;
+}
 export const voucherPromotionStrategy: PromotionStrategy = async (ctx) => {
   const { tx, codes, lock, eligibleItems, now, user, contact, discounted } = ctx;
   const candidates: Promotion[] = [];
@@ -277,17 +304,7 @@ export const voucherPromotionStrategy: PromotionStrategy = async (ctx) => {
         'VOUCHER_INVALID_OR_EXPIRED',
         'Đơn không đạt phạm vi hoặc giá trị tối thiểu.',
       );
-    const identity: Prisma.OrderWhereInput | null = user
-      ? { userId: user.id }
-      : contact?.customerEmail || contact?.customerPhone
-        ? {
-            userId: null,
-            OR: [
-              ...(contact.customerEmail ? [{ customerEmail: contact.customerEmail }] : []),
-              ...(contact.customerPhone ? [{ customerPhone: contact.customerPhone }] : []),
-            ],
-          }
-        : null;
+    const identity = voucherUsageIdentity(user, contact);
     if (identity) {
       const used = await tx.order.count({
         where: {

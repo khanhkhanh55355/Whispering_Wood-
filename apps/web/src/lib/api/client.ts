@@ -1,3 +1,4 @@
+import { requestTurnstile } from '../turnstile';
 import type { ApiSuccess, ApiFailure } from '@/types/common.types';
 
 export class AppError extends Error {
@@ -11,7 +12,7 @@ export type Query = object;
 const inFlightGets = new Map<string, Promise<ApiSuccess<unknown>>>();
 export interface ApiOptions extends Omit<RequestInit, 'body'> {
   body?: unknown; query?: Query; guestChatToken?: string | null; guestOrderToken?: string | null;
-  quiet?: boolean; binary?: boolean;
+  quiet?: boolean; binary?: boolean; antiBot?: string;
 }
 export function queryString(query?: Query) {
   const params = new URLSearchParams();
@@ -31,10 +32,15 @@ export async function api(path: string, options: ApiOptions & { binary: true }):
 export async function api<T>(path: string, options?: ApiOptions): Promise<ApiSuccess<T>>;
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiSuccess<T> | Blob> {
   if (options.method && options.method !== 'GET') inFlightGets.clear();
-  const { body, query, guestChatToken, guestOrderToken, quiet, binary, ...init } = options;
+  const { body, query, guestChatToken, guestOrderToken, quiet, binary, antiBot, ...init } = options;
   const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
   if (!base) throw report(new AppError('API_NOT_CONFIGURED', 'Chưa cấu hình kết nối cửa hàng.'), quiet);
   const headers = new Headers(init.headers);
+  const action = antiBot ?? ({ '/auth/register': 'register', '/auth/forgot-password': 'forgot_password', '/support/live-chat/session': 'live_chat' } as Record<string, string>)[path];
+  if (action && init.method === 'POST') {
+    try { const token = await requestTurnstile(action); if (token) headers.set('x-turnstile-token', token); }
+    catch { throw report(new AppError('TURNSTILE_REJECTED', 'Vui lòng hoàn tất xác minh để tiếp tục.'), quiet); }
+  }
   if (guestChatToken) headers.set('x-guest-chat-token', guestChatToken);
   if (guestOrderToken) headers.set('x-guest-order-token', guestOrderToken);
   const raw = body instanceof Blob || body instanceof FormData || typeof body === 'string';

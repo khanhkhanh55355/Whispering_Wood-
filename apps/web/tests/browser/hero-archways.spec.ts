@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './security.fixture';
 import { assertPolish } from './polish.assertions';
 
 const CORS = {
@@ -192,6 +192,8 @@ test('Storefront Hero hides navigation for 1 slide and falls back to default ban
 
 test('Admin creates/toggles Hero slide with translations and updates/clears Category Archway image in /admin/cai-dat', async ({ page }) => {
   test.setTimeout(120000);
+  // These synthetic upload URLs have no provider asset; serve the existing local fixture as CDN content.
+  await page.route(url => [cloudBannerUrl, cloudCategoryUrl].includes(url.href), route => route.fulfill({ path: 'public/assets/placeholders/deck-placeholder.png', contentType: 'image/png' }));
   const calls: { path: string; method: string; body: Record<string, unknown> }[] = [];
   let banners: MockBanner[] = [];
   let categories: MockCategory[] = [

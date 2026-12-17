@@ -1,6 +1,7 @@
 import type { PaymentGateway } from './ports';
 import { timingSafeEqual } from 'node:crypto';
 import { env } from '../config/env';
+import { logger } from '../lib/logger';
 import { AppError } from '../lib/errors';
 import type { SepayPayload } from '../validators/orders.schema';
 
@@ -25,8 +26,14 @@ function sepayQrUrlImpl(orderCode: string, amount: number) {
 }
 function normalizeSepayImpl(payload: SepayPayload) {
   const paidAt = new Date(`${payload.transactionDate.replace(' ', 'T')}+07:00`);
-  if (Number.isNaN(paidAt.getTime()))
+  const localTime = new Date(paidAt.getTime() + 7 * 3600000);
+  const roundTrip = Number.isNaN(localTime.getTime())
+    ? ''
+    : localTime.toISOString().slice(0, 19).replace('T', ' ');
+  if (roundTrip !== payload.transactionDate || paidAt.getTime() > Date.now() + 5 * 60000)
     throw new AppError(400, 'VALIDATION_ERROR', 'Thời gian giao dịch không hợp lệ.');
+  if (Date.now() - paidAt.getTime() > 24 * 3600000)
+    logger.error('sepay_delayed_event', { errorCode: 'SEPAY_DELAYED_EVENT' });
   return {
     sepayTxId: String(payload.id),
     amount: payload.transferAmount,

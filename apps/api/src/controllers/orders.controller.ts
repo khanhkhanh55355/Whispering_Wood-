@@ -1,17 +1,18 @@
 import type { Request, Response } from 'express';
 import * as service from '../services/orders.service';
-import { env } from '../config/env';
-const cookieOptions = {
-  httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: 'lax' as const,
-  path: '/',
-};
+import { requestClientIp } from '../middlewares/rateLimit.middleware';
+import { sessionCookieOptions } from '../lib/cookies';
 export async function preview(req: Request, res: Response) {
   res.json({ success: true, data: await service.previewOrder(req.body, req.user) });
 }
 export async function create(req: Request, res: Response) {
-  res.status(201).json({ success: true, data: await service.createOrder(req.body, req.user) });
+  res.status(201).json({
+    success: true,
+    data: await service.createOrder(req.body, req.user, {
+      ip: requestClientIp(req),
+      key: req.get('Idempotency-Key'),
+    }),
+  });
 }
 export async function lookup(req: Request, res: Response) {
   res.json({
@@ -47,8 +48,9 @@ export async function claimAccount(req: Request, res: Response) {
     req.body.password,
     req.get('x-guest-order-token') ?? req.body.guestOrderToken,
   );
+  const { accessToken, ...publicData } = data;
   res
     .status(201)
-    .cookie('accessToken', data.accessToken, cookieOptions)
-    .json({ success: true, data });
+    .cookie('accessToken', accessToken, sessionCookieOptions(accessToken))
+    .json({ success: true, data: publicData });
 }

@@ -2,17 +2,18 @@
 export interface UserProfile {
  id: string; email: string; fullName: string; phone: string | null; role: Role; tier: MemberTier;
  availablePoints: number; lifetimePoints: number; birthday: ISODate | null; preferredLocale: Locale;
- emailVerifiedAt: ISODate | null; mustChangePassword: boolean; isSuspended: boolean; isDeleted: boolean; createdAt: ISODate;
+ emailVerifiedAt: ISODate | null; mustChangePassword: boolean; isSuspended: boolean; isDeleted: boolean; deletionScheduledAt: ISODate | null; createdAt: ISODate;
 }
 export interface RegisterRequest { email: string; password: string; fullName: string; phone?: string; birthday?: ISODate; preferredLocale?: Locale }
 export interface LoginRequest { email: string; password: string }
 export interface GoogleLoginRequest { idToken: string }
-export interface AuthSession { user: UserProfile; accessToken: string }
+export interface AuthSession { user: UserProfile }
 export interface EmailRequest { email: string }
 export interface TokenRequest { token: string }
 export interface ResetPasswordRequest extends TokenRequest { password: string }
 export interface ChangePasswordRequest { currentPassword: string; password: string }
 export interface DeleteAccountRequest { password: string }
+export interface DeleteAccountResult { deletionScheduledAt: ISODate }
 export interface UpdateProfileRequest { fullName?: string; phone?: string | null; birthday?: ISODate | null; preferredLocale?: Locale }
 export interface AddressInput { fullName: string; phone: string; province: string; district: string; ward: string; street: string; isDefault?: boolean }
 export interface CreateAddressRequest extends AddressInput { replaceAddressId?: string }

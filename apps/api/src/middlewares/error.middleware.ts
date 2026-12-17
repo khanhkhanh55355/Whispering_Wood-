@@ -5,7 +5,7 @@ import { logger } from '../lib/logger';
 
 export function errorMiddleware(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction,
 ): void {
@@ -16,6 +16,26 @@ export function errorMiddleware(
       err = new AppError(413, 'PAYLOAD_TOO_LARGE', 'Dữ liệu gửi lên vượt quá giới hạn cho phép.');
     }
   }
+  logger.error(req.path === '/api/v1/webhooks/sepay' ? 'sepay_request_failed' : 'request_failed', {
+    requestId: res.locals.requestId,
+    cause:
+      err instanceof AppError
+        ? 'application'
+        : err instanceof ZodError
+          ? 'validation'
+          : err instanceof Error && err.name.startsWith('Prisma')
+            ? 'database'
+            : 'unexpected',
+    method: req.method,
+    path: req.route ? `${req.baseUrl}${req.route.path}` : '/unresolved',
+    statusCode: err instanceof AppError ? err.statusCode : err instanceof ZodError ? 400 : 500,
+    errorCode:
+      err instanceof AppError
+        ? err.code
+        : err instanceof ZodError
+          ? 'VALIDATION_ERROR'
+          : 'INTERNAL_SERVER_ERROR',
+  });
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       success: false,
@@ -43,7 +63,6 @@ export function errorMiddleware(
     return;
   }
 
-  logger.error('request_failed');
   res.status(500).json({
     success: false,
     error: {

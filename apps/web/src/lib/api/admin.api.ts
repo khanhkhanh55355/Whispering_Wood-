@@ -32,7 +32,11 @@ export const adminApi = {
   refundJournal: (query?: PageQuery) => get<O.RefundJournalEntry[]>('/admin/refunds', query),
   orderFinance: (id: string) => get<O.OrderFinance>(`/admin/orders/${segment(id)}/finance`),
   matchPayment: (body: O.ManualMatchRequest) => post<O.Order>('/admin/sepay/unmatched', body),
-  customers: accounts('customers'), staff: accounts('staff'),
+  customers: {
+    ...accounts('customers'),
+    restore: (id: string, body: A.ReasonRequest) => post<A.UserProfile>(`/admin/customers/${segment(id)}/restore`, body),
+  },
+  staff: accounts('staff'),
   list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
   detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
   createProduct: (body: C.ProductCreateInput) => post<AdminProduct>('/admin/products', body),

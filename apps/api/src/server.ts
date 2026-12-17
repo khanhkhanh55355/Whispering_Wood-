@@ -3,10 +3,12 @@ import { createApp } from './app';
 import { prisma } from './lib/prisma';
 import { startReleaseExpiredOrdersJob } from './jobs/release-expired-orders.job';
 import { startSupabaseKeepaliveJob } from './jobs/supabase-keepalive.job';
+import { startPurgeDeletedAccountsJob } from './jobs/purge-deleted-accounts.job';
 
 const app = createApp();
 const stopExpiry = startReleaseExpiredOrdersJob();
 const stopKeepalive = startSupabaseKeepaliveJob();
+const stopPurgeAccounts = startPurgeDeletedAccountsJob();
 
 const server = app.listen(env.PORT, () => {
   console.log(`Whispering API running on http://localhost:${env.PORT}`);
@@ -15,6 +17,7 @@ const server = app.listen(env.PORT, () => {
 async function shutdown() {
   stopExpiry();
   stopKeepalive();
+  stopPurgeAccounts();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);

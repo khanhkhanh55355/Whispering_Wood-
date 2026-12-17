@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page } from './security.fixture';
 const user = { id: 'member-1', fullName: 'Test Member', role: 'MEMBER', preferredLocale: 'vi', mustChangePassword: false };
 const config = { isMaintenanceMode: false, maintenanceMessage: null, messengerPageUrl: 'https://m.me/test-shop', b2bHotline: null, banners: [], categories: [] };
 type Call = { path: string; method: string; body: Record<string, unknown> | null; headers: Record<string, string> };

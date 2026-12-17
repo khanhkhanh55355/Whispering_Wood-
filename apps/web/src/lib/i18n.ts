@@ -38,6 +38,7 @@ export function errorText(locale: Locale, error: Error | null | undefined) {
   else if (code === 'INVALID_FILE') key = 'fileType';
   else if (/UPLOAD|MEDIA|FILE/.test(code)) key = 'fileUploadError';
   else if (status === 429 || /RATE_LIMIT/.test(code)) key = 'rateLimit';
+  else if (code === 'ACCOUNT_PENDING_DELETION') key = 'accountPendingDeletion';
   else if (status === 403) key = 'forbiddenBody';
   else if (status === 401 || /AUTH_INVALID/.test(code)) key = 'authError';
   else if (code === 'VALIDATION_ERROR') key = 'invalidFields';

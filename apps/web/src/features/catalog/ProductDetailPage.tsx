@@ -1,4 +1,5 @@
 "use client";
+import { JsonLd } from '@/components/ui/JsonLd';
 import { RecentlyViewedProducts } from "./pdp/RecentlyViewedProducts";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -151,16 +152,10 @@ export function ProductPage({
   return (
     <main className="ww-store-page ww-stack ww-pdp-page">
       {productJsonLd && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd) }}
-        />
+        <JsonLd data={productJsonLd} />
       )}
       {breadcrumbJsonLd && (
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-        />
+        <JsonLd data={breadcrumbJsonLd} />
       )}
       <Link className="ww-text-link" href="/san-pham">
         ← {t("productsNav")}

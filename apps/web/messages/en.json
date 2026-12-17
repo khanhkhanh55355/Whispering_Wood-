@@ -253,7 +253,9 @@
     "vipRule": "Earn 1 point per 1,000 VNĐ paid at completion. 100 points = 100 VNĐ; 10,000 lifetime points grants VIP, retained after redemption.",
     "memberSince": "Member since",
     "deleteAccount": "Delete account",
-    "deleteAccountHint": "Confirm with your password. Personal details are anonymized; orders and transactions are retained.",
+    "deleteAccountHint": "Confirm with your password. Your account will be locked and queued for deletion for 7 days. After 7 days, personal details, saved addresses, and cart items are permanently anonymized/removed; order and payment records are retained.",
+    "deleteAccountGraceNote": "Note: Within 7 days of confirmation, if you change your mind, please contact Customer Support to request full account restoration (including points, VIP tier, addresses, and order history).",
+    "accountPendingDeletion": "This account is queued for deletion (7-day grace period). Please contact Customer Support to request restoration.",
     "confirmDelete": "Confirm deletion",
     "addressLimitHint": "Up to 3 addresses; choose a replacement when full.",
     "defaultAddress": "Default address",
@@ -385,6 +387,9 @@
     "erp87": "Deleted",
     "erp88": "Locked",
     "erp89": "Active",
+    "erpPendingDeletion": "Pending deletion",
+    "erpRestoreAccount": "Restore account",
+    "erpRestoreHint": "This account is queued for permanent anonymization on {date}. Enter a reason above and click restore to reactivate all account data.",
     "erp90": " · Password change required",
     "erp92": "Manage",
     "erp93": "No accounts yet.",
@@ -785,6 +790,9 @@
     "ACCOUNT_CREATE": "Account created",
     "ACCOUNT_UPDATE": "Account updated",
     "ACCOUNT_DELETE": "Account deleted",
+    "ACCOUNT_DELETE_SCHEDULED": "Account queued for deletion (7 days)",
+    "ACCOUNT_DELETE_FINALIZED": "Queued account anonymized after 7 days",
+    "ACCOUNT_RESTORE": "Account restored from deletion queue",
     "SEPAY_MANUAL_MATCH": "Payment matched to order",
     "ORDER_CANCEL": "Order cancelled",
     "REFUND_CREATE": "Refund recorded",
@@ -1210,6 +1218,7 @@
     "pointsInsufficient": "You do not have enough available points. Use fewer points.",
     "orderLookupNotFound": "No order matches the code and contact details. Please check both.",
     "importGuestHint": "Items selected before signing in are still saved on this device. Add them to your account cart to continue.",
-    "tableScrollHint": "Scroll horizontally to see more columns and actions."
+    "tableScrollHint": "Scroll horizontally to see more columns and actions.",
+    "turnstileTitle": "Verify to continue"
   }
 }

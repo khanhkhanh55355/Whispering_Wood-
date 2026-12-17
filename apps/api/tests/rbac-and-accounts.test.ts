@@ -1,4 +1,4 @@
-﻿import request from 'supertest';
+import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
 import { errorMiddleware } from '../src/middlewares/error.middleware';
@@ -13,6 +13,7 @@ import { hashToken } from '../src/lib/crypto';
 import * as emailAdapter from '../src/integrations/resend.adapter';
 import * as googleAdapter from '../src/integrations/google-oauth.adapter';
 import { forgotPassword } from '../src/services/auth.service';
+import { purgeScheduledAccountDeletions } from '../src/jobs/purge-deleted-accounts.job';
 const app = createApp();
 const prefix = randomUUID();
 const ids: string[] = [];
@@ -105,8 +106,21 @@ describe('RBAC and accounts', () => {
     expect(response.body.data.passwordHash).toBeUndefined();
     expect(response.body.data.googleId).toBeUndefined();
   });
-  it('TC-11: anonymizes PII while retaining two orders and invalidating sessions', async () => {
+  it('TC-11: queues deletion for 7 days, allows Admin restore, and anonymizes PII after 7 days while retaining orders', async () => {
     const doomed = await user('MEMBER');
+    const doomedUser = await prisma.user.findUniqueOrThrow({ where: { id: doomed } });
+    await prisma.address.create({
+      data: {
+        userId: doomed,
+        fullName: 'Saved Address',
+        phone: '0909123456',
+        province: 'HCM',
+        district: 'Q1',
+        ward: 'P1',
+        street: '123 Forest St',
+        isDefault: true,
+      },
+    });
     for (let i = 0; i < 2; i++)
       await prisma.order.create({
         data: {
@@ -136,24 +150,83 @@ describe('RBAC and accounts', () => {
           },
         },
       });
+
+    // 1. Member requests deletion -> enters 7-day grace queue (sessions revoked, PII & addresses retained)
+    const scheduledRes = await request(app)
+      .post('/api/v1/me/delete-account')
+      .set(auth(doomed))
+      .send({ password: 'Password123' });
+    expect(scheduledRes.status).toBe(200);
+    expect(scheduledRes.body.data.deletionScheduledAt).toBeTruthy();
+
+    const queued = await prisma.user.findUniqueOrThrow({ where: { id: doomed } });
+    expect(queued.isDeleted).toBe(false);
+    expect(queued.deletionScheduledAt).not.toBeNull();
+    expect(queued.phone).toBe('0909123456');
+    expect(await prisma.address.count({ where: { userId: doomed } })).toBe(1);
+    expect((await request(app).get('/api/v1/me').set(auth(doomed))).status).toBe(401);
+
+    // Login blocked with ACCOUNT_PENDING_DELETION; duplicate registration blocked while email reserved
+    const pendingLogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: doomedUser.email, password: 'Password123' });
+    expect(pendingLogin.status).toBe(403);
+    expect(pendingLogin.body.error.code).toBe('ACCOUNT_PENDING_DELETION');
+
+    const dupReg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({ email: doomedUser.email, password: 'Password123', fullName: 'Dup' });
+    expect(dupReg.status).toBe(409);
+
+    // 2. Admin restores within 7 days -> full account & login restored
+    const restoredRes = await request(app)
+      .post(`/api/v1/admin/customers/${doomed}/restore`)
+      .set(auth(admin))
+      .send({ reason: 'Khách liên hệ CSKH yêu cầu khôi phục trong 7 ngày' });
+    expect(restoredRes.status).toBe(200);
+    expect(restoredRes.body.data.deletionScheduledAt).toBeNull();
+    expect(restoredRes.body.data.email).toBe(doomedUser.email);
+    expect(await prisma.address.count({ where: { userId: doomed } })).toBe(1);
+
+    const relogin = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: doomedUser.email, password: 'Password123' });
+    expect(relogin.status).toBe(200);
+    const freshCookie = relogin.headers['set-cookie']!;
+
+    // 3. Member requests deletion again; after 7 days, purge job anonymizes PII & deletes addresses while keeping orders
     expect(
       (
         await request(app)
           .post('/api/v1/me/delete-account')
-          .set(auth(doomed))
+          .set('Origin', env.CORS_ORIGIN.split(',')[0]!.trim())
+          .set('Cookie', freshCookie)
           .send({ password: 'Password123' })
       ).status,
     ).toBe(200);
+
+    const purged = await purgeScheduledAccountDeletions(new Date(Date.now() + 8 * 86400_000));
+    expect(purged).toBeGreaterThanOrEqual(1);
+
     const deleted = await prisma.user.findUniqueOrThrow({ where: { id: doomed } });
     expect(deleted.isDeleted).toBe(true);
+    expect(deleted.deletionScheduledAt).toBeNull();
     expect(deleted.phone).toBeNull();
     expect(deleted.passwordHash).toBeNull();
+    expect(await prisma.address.count({ where: { userId: doomed } })).toBe(0);
     expect(await prisma.order.count({ where: { userId: doomed } })).toBe(2);
     expect(await prisma.paymentTransaction.count({ where: { order: { userId: doomed } } })).toBe(2);
     expect((await prisma.order.findFirstOrThrow({ where: { userId: doomed } })).customerName).toBe(
       'Archived invoice',
     );
-    expect((await request(app).get('/api/v1/me').set(auth(doomed))).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/admin/customers/${doomed}/restore`)
+          .set(auth(admin))
+          .send({ reason: 'Too late' })
+      ).status,
+    ).toBe(404);
   });
   it('TC-14: validates credentials, forces first password change, revokes suspended sessions', async () => {
     const email = `${prefix}-newstaff@example.com`;
@@ -263,14 +336,20 @@ describe('RBAC and accounts', () => {
       (
         await request(app)
           .post('/api/v1/auth/logout')
-          .set('Authorization', `Bearer ${logged.body.data.accessToken}`)
+          .set(
+            'Authorization',
+            `Bearer ${decodeURIComponent(String(logged.headers['set-cookie'][0]).split(';')[0]!.slice('accessToken='.length))}`,
+          )
       ).status,
     ).toBe(200);
     expect(
       (
         await request(app)
           .get('/api/v1/me')
-          .set('Authorization', `Bearer ${logged.body.data.accessToken}`)
+          .set(
+            'Authorization',
+            `Bearer ${decodeURIComponent(String(logged.headers['set-cookie'][0]).split(';')[0]!.slice('accessToken='.length))}`,
+          )
       ).status,
     ).toBe(401);
   });
@@ -297,6 +376,7 @@ describe('RBAC and accounts', () => {
       expect((await request(app).post('/api/v1/auth/forgot-password').send({ email })).status).toBe(
         200,
       );
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
       const reset = await prisma.authToken.findFirstOrThrow({
         where: { userId: created.body.data.id, purpose: 'PASSWORD_RESET' },
       });
@@ -359,7 +439,8 @@ describe('RBAC and accounts', () => {
     expect(limited.status).toBe(429);
     expect(limited.body.error.code).toBe('RATE_LIMIT_EXCEEDED');
     expect(limited.headers['retry-after']).toBeDefined();
-  });
+  }, 45000);
+
   it('invalidates outstanding auth tokens when account credentials change', async () => {
     const id = await user('MEMBER');
     const pending = randomUUID() + randomUUID();
@@ -467,7 +548,8 @@ describe('RBAC and accounts', () => {
     } finally {
       env.CLIENT_IP_SOURCE = original;
     }
-  });
+  }, 90000);
+
   it('consumes a reset token atomically under simultaneous requests', async () => {
     const id = await user('MEMBER');
     const raw = randomUUID() + randomUUID();

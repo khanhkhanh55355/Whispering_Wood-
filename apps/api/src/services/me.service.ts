@@ -15,32 +15,44 @@ import type {
 export async function updateProfile(userId: string, data: z.infer<typeof profileSchema>) {
   return publicUser(await prisma.user.update({ where: { id: userId }, data }));
 }
+export const ACCOUNT_DELETION_GRACE_DAYS = 7;
+export const ACCOUNT_DELETION_GRACE_MS = ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000;
+
 export async function deleteAccount(user: User, password: string) {
   if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash)))
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu xác nhận không đúng.');
+  const deletionScheduledAt = new Date(Date.now() + ACCOUNT_DELETION_GRACE_MS);
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
     const updated = await tx.user.updateMany({
-      where: { id: user.id, role: 'MEMBER', tokenVersion: user.tokenVersion },
+      where: {
+        id: user.id,
+        role: 'MEMBER',
+        isDeleted: false,
+        deletionScheduledAt: null,
+        tokenVersion: user.tokenVersion,
+      },
       data: {
-        email: `deleted-${user.id}@anonymized.invalid`,
-        fullName: 'Tài khoản đã xóa',
-        phone: null,
-        birthday: null,
-        googleId: null,
-        passwordHash: null,
-        emailVerifiedAt: null,
-        isDeleted: true,
-        deletedAt: new Date(),
+        deletionScheduledAt,
         tokenVersion: { increment: 1 },
       },
     });
     if (!updated.count)
       throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
-    await tx.address.deleteMany({ where: { userId: user.id } });
     await tx.authToken.deleteMany({ where: { userId: user.id } });
-    await tx.cartItem.deleteMany({ where: { userId: user.id } });
+    await tx.auditLog.create({
+      data: {
+        actorId: user.id,
+        actorRole: user.role,
+        action: 'ACCOUNT_DELETE_SCHEDULED',
+        entityType: 'User',
+        entityId: user.id,
+        afterJson: { deletionScheduledAt: deletionScheduledAt.toISOString() },
+        reason: `Thành viên yêu cầu xóa tài khoản (hàng chờ ${ACCOUNT_DELETION_GRACE_DAYS} ngày).`,
+      },
+    });
   });
+  return { deletionScheduledAt: deletionScheduledAt.toISOString() };
 }
 export const listAddresses = (userId: string) =>
   prisma.address.findMany({

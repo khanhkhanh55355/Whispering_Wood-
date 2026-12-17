@@ -1,7 +1,7 @@
 import { analyticsFixture } from './analytics.fixture';
 import type { AnalyticsRange } from '../../src/types/admin.types';
 import { assertPolish } from './polish.assertions';
-﻿import { test, expect, type Page } from "@playwright/test";
+﻿import { test, expect, type Page } from "./security.fixture";
 const order = {
   id: "order-1",
   orderCode: "WW26120901",

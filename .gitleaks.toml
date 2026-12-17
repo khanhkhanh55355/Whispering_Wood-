@@ -1,0 +1,13 @@
+title = "Whispering Woods secret scanning"
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Synthetic password sentinel used only to assert that malformed JSON never leaks into logs"
+condition = "AND"
+paths = ['''(?:^|/)apps/api/tests/rbac-and-accounts\.test\.ts$''']
+regexTarget = "match"
+regexes = ['''DoNotLogThis123''']

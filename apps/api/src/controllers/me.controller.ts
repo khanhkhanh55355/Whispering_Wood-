@@ -9,8 +9,8 @@ export async function updateProfile(req: Request, res: Response) {
   res.json({ success: true, data: await service.updateProfile(req.user!.id, req.body) });
 }
 export async function deleteAccount(req: Request, res: Response) {
-  await service.deleteAccount(req.user!, req.body.password);
-  res.clearCookie('accessToken', { path: '/' }).json({ success: true, data: null });
+  const data = await service.deleteAccount(req.user!, req.body.password);
+  res.clearCookie('accessToken', { path: '/' }).json({ success: true, data });
 }
 export async function addresses(req: Request, res: Response) {
   res.json({ success: true, data: await service.listAddresses(req.user!.id) });

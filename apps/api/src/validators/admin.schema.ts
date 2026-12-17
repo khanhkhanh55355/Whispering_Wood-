@@ -173,7 +173,8 @@ export const variantCreateSchema = variantFields.superRefine((v, ctx) => {
   try {
     validateVariant(v);
   } catch (e) {
-    if (e instanceof z.ZodError) e.issues.forEach((i) => ctx.addIssue(i));
+    if (e instanceof z.ZodError)
+      e.issues.forEach((i) => ctx.addIssue({ code: 'custom', path: i.path, message: i.message }));
     else throw e;
   }
 });
@@ -425,7 +426,8 @@ export const voucherCreateSchema = voucherFields.superRefine((v, ctx) => {
   try {
     validateVoucher(v);
   } catch (e) {
-    if (e instanceof z.ZodError) e.issues.forEach((i) => ctx.addIssue(i));
+    if (e instanceof z.ZodError)
+      e.issues.forEach((i) => ctx.addIssue({ code: 'custom', path: i.path, message: i.message }));
     else throw e;
   }
 });

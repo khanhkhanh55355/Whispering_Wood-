@@ -4,19 +4,35 @@ import * as schema from '../validators/orders.schema';
 import { optionalAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
-import { lookupRateLimit } from '../middlewares/rateLimit.middleware';
+import {
+  lookupRateLimit,
+  checkoutRateLimit,
+  previewRateLimit,
+} from '../middlewares/rateLimit.middleware';
+import { turnstile } from '../middlewares/turnstile.middleware';
 export const memberOrGuest: RequestHandler = (req, res, next) =>
   req.user ? requireRole('MEMBER')(req, res, next) : next();
 export const ordersRouter = Router();
 ordersRouter.use(optionalAuth, memberOrGuest);
-ordersRouter.post('/preview', validate(schema.basketSchema), asyncHandler(controller.preview));
+ordersRouter.post(
+  '/preview',
+  previewRateLimit,
+  validate(schema.basketSchema),
+  asyncHandler(controller.preview),
+);
 ordersRouter.post(
   '/lookup',
   lookupRateLimit,
   validate(schema.lookupSchema),
   asyncHandler(controller.lookup),
 );
-ordersRouter.post('/', validate(schema.checkoutSchema), asyncHandler(controller.create));
+ordersRouter.post(
+  '/',
+  checkoutRateLimit,
+  turnstile('checkout', true),
+  validate(schema.checkoutSchema),
+  asyncHandler(controller.create),
+);
 ordersRouter.get(
   '/:orderCode',
   validate(schema.orderCodeParams, 'params'),

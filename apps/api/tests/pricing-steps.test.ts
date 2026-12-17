@@ -3,6 +3,7 @@ import {
   applyPointsRedemption,
   evaluatePromotions,
   groupBasketEntries,
+  voucherUsageIdentity,
   type PromotionContext,
 } from '../src/services/pricing.service';
 import type { User } from '@prisma/client';
@@ -59,5 +60,32 @@ describe('pricing steps', () => {
     expect(applyPointsRedemption(ctx, 40)).toBe(20);
     expect(applyPointsRedemption({ ...ctx, cap: 200 }, 40)).toBe(40);
     expect(() => applyPointsRedemption({ ...ctx, user: null }, 40)).toThrow();
+  });
+  it('combines userId with normalized email and phone across member and guest orders', () => {
+    expect(voucherUsageIdentity(null)).toBeNull();
+    expect(
+      voucherUsageIdentity(
+        { id: 'u1', email: ' User@Example.com ', phone: ' 0908111222 ' },
+        { customerEmail: 'user@example.com', customerPhone: '0908333444' },
+      ),
+    ).toEqual({
+      OR: [
+        { userId: 'u1' },
+        { customerEmail: { equals: 'user@example.com', mode: 'insensitive' } },
+        { customerPhone: '0908111222' },
+        { customerPhone: '0908333444' },
+      ],
+    });
+    expect(
+      voucherUsageIdentity(null, {
+        customerEmail: 'Guest@Example.com',
+        customerPhone: '0908555666',
+      }),
+    ).toEqual({
+      OR: [
+        { customerEmail: { equals: 'guest@example.com', mode: 'insensitive' } },
+        { customerPhone: '0908555666' },
+      ],
+    });
   });
 });

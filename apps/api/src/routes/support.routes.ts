@@ -2,6 +2,7 @@ import { Router, type RequestHandler } from 'express';
 import * as controller from '../controllers/support.controller';
 import * as schema from '../validators/support.schema';
 import { optionalAuth } from '../middlewares/auth.middleware';
+import { turnstile } from '../middlewares/turnstile.middleware';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 import {
   chatRateLimit,
@@ -17,6 +18,7 @@ supportRouter.use(optionalAuth);
 supportRouter.post(
   '/live-chat/session',
   supportSessionRateLimit,
+  turnstile('live_chat'),
   validate(schema.sessionSchema),
   asyncHandler(controller.session),
 );

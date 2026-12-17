@@ -1,3 +1,4 @@
+import { JsonLd } from '@/components/ui/JsonLd';
 import type { ReactNode } from 'react';
 import { ForestBackground } from '@/components/store/ForestBackground';
 import { StoreShell } from '@/components/store/StoreShell';
@@ -15,7 +16,7 @@ const orgJsonLd = {
 export default function StoreLayout({ children }: { children: ReactNode }) {
   return (
     <div className="relative min-h-screen">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgJsonLd) }} />
+      <JsonLd data={orgJsonLd} />
       <ForestBackground fixed />
       <div className="relative z-10">
         <StoreShell>{children}</StoreShell>

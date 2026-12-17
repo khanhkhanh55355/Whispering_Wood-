@@ -1,8 +1,10 @@
-﻿import rateLimit from 'express-rate-limit';
+import rateLimit from 'express-rate-limit';
 import type { Request } from 'express';
 import { isIP } from 'node:net';
 import { env } from '../config/env';
 export function requestClientIp(req: Request) {
+  const forwarded = req.get('x-forwarded-for')?.split(',').at(-1)?.trim();
+  if (env.CLIENT_IP_SOURCE === 'proxy' && forwarded && isIP(forwarded)) return forwarded;
   const realIp = req.get('x-real-ip');
   return env.CLIENT_IP_SOURCE === 'railway' && realIp && isIP(realIp)
     ? realIp
@@ -62,3 +64,19 @@ export const mediaSignRateLimit = rateLimit({
   message,
   keyGenerator: customerKey,
 });
+
+// Single replica only. The ingress must overwrite x-real-ip (Railway) or append one trusted XFF hop.
+const limit = (count: number, windowMs = 60000) =>
+  rateLimit({
+    windowMs,
+    limit: count,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message,
+    keyGenerator: requestClientIp,
+  });
+export const globalRateLimit = limit(600);
+export const checkoutRateLimit = limit(20);
+export const previewRateLimit = limit(60);
+export const webhookRateLimit = limit(120);
+export const reviewRateLimit = limit(5);

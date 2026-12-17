@@ -133,3 +133,13 @@ test('basket merging preserves variant/combo identity, price snapshot and quanti
   assert.throws(() => mergeBasket([], { variantId: 'a', quantity: 1.5 }), { code: 'VALIDATION_ERROR' });
   assert.throws(() => mergeBasket(Array.from({ length: 100 }, (_, i) => ({ variantId: String(i), quantity: 1 })), { comboId: 'new', quantity: 1 }), { code: 'VALIDATION_ERROR' });
 });
+test('sensitive public submissions wait for a fresh Turnstile challenge before sending the API request', async () => {
+ process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+ process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'fixture-site-key';
+ const actions = [];
+ global.window = { dispatchEvent(event) { if (event.type === 'ww:turnstile') { actions.push(event.detail.action); event.detail.resolve('one-use-token'); } } };
+ let sent;
+ global.fetch = async (_url, init) => { sent = init; return json({ success: true, data: null }); };
+ try { await client.post('/auth/register', {}); assert.deepEqual(actions, ['register']); assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token'); }
+ finally { delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; }
+});

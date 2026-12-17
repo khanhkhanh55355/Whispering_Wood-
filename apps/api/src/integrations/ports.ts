@@ -2,6 +2,7 @@ import type { SepayPayload } from '../validators/orders.schema';
 export type EmailTemplate =
   | 'AUTH_VERIFY'
   | 'AUTH_RESET'
+  | 'SECURITY_ALERT'
   | 'ORDER_PAID'
   | 'ORDER_SHIPPED'
   | 'ORDER_ETA_DELAYED'

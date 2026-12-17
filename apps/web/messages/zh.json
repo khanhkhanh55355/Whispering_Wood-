@@ -253,7 +253,9 @@
     "vipRule": "订单完成后每实付1,000 VNĐ得1积分。100积分抵100 VNĐ；终身满10,000积分为VIP，兑换不降级。",
     "memberSince": "加入时间",
     "deleteAccount": "删除账户",
-    "deleteAccountHint": "输入密码确认。个人信息将匿名化，订单及交易保留。",
+    "deleteAccountHint": "输入密码确认后，账户将暂停登录并进入 7 天删除缓冲期。7 天后个人信息、收货地址与购物车将被永久匿名/删除；订单与交易记录将保留以供核对。",
+    "deleteAccountGraceNote": "提示：确认后的 7 天内，如改变主意请联系客服申请完整恢复账户（包含积分、VIP 等级、地址与订单记录）。",
+    "accountPendingDeletion": "该账户正处于 7 天删除缓冲期。请联系客服申请恢复。",
     "confirmDelete": "确认删除",
     "addressLimitHint": "最多3个地址，已满时选择替换。",
     "defaultAddress": "默认地址",
@@ -385,6 +387,9 @@
     "erp87": "已删除",
     "erp88": "已锁定",
     "erp89": "正常",
+    "erpPendingDeletion": "待删除",
+    "erpRestoreAccount": "恢复账户",
+    "erpRestoreHint": "该账户已进入删除队列（预计于 {date} 永久匿名化）。请在上方填写原因后点击恢复以重新启用全部数据。",
     "erp90": " · 需修改密码",
     "erp92": "管理",
     "erp93": "暂无账号。",
@@ -785,6 +790,9 @@
     "ACCOUNT_CREATE": "创建账号",
     "ACCOUNT_UPDATE": "修改账号",
     "ACCOUNT_DELETE": "删除账号",
+    "ACCOUNT_DELETE_SCHEDULED": "账号已加入 7 天删除队列",
+    "ACCOUNT_DELETE_FINALIZED": "满 7 天完成账号匿名化",
+    "ACCOUNT_RESTORE": "从删除队列恢复账号",
     "SEPAY_MANUAL_MATCH": "将收款关联订单",
     "ORDER_CANCEL": "取消订单",
     "REFUND_CREATE": "登记退款",
@@ -1210,6 +1218,7 @@
     "pointsInsufficient": "可用积分不足，请减少使用的积分。",
     "orderLookupNotFound": "没有订单同时匹配该编号与联系方式，请核对这两项信息。",
     "importGuestHint": "登录前选择的商品仍保存在此设备上。将其加入账户购物车以继续。",
-    "tableScrollHint": "横向滚动以查看其余列和操作。"
+    "tableScrollHint": "横向滚动以查看其余列和操作。",
+    "turnstileTitle": "验证后继续"
   }
 }

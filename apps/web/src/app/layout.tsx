@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import localFont from 'next/font/local';
 import { AppProviders } from '@/features/account/AppProviders';
@@ -5,6 +6,8 @@ import { ErrorPopup } from '@/components/ui/ErrorPopup';
 import { ToastViewport } from '@/components/ui/ToastViewport';
 import { BoneyardRegistry } from '@/components/ui/BoneyardRegistry';
 import './globals.css';
+import '@/styles/turnstile.css';
+import { TurnstilePrompt } from '@/components/ui/TurnstilePrompt';
 
 const philosopher = localFont({
   src: [
@@ -23,7 +26,8 @@ export const metadata: Metadata = {
 const THEME_INIT_SCRIPT =
   "try{var t=localStorage.getItem('ww-theme');if(t==='light'||t==='dark'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}";
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   return (
     <html
       lang="vi"
@@ -34,9 +38,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body><BoneyardRegistry /><AppProviders>{children}<ErrorPopup /><ToastViewport /></AppProviders></body>
+      <body><BoneyardRegistry /><AppProviders><TurnstilePrompt />{children}<ErrorPopup /><ToastViewport /></AppProviders></body>
     </html>
   );
 }

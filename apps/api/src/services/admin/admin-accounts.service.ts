@@ -134,6 +134,7 @@ export async function changeAccount(
               googleId: null,
               isDeleted: true,
               deletedAt: new Date(),
+              deletionScheduledAt: null,
               tokenVersion: { increment: 1 },
             }
           : {
@@ -175,4 +176,46 @@ export async function changeAccount(
       throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng.');
     throw e;
   }
+}
+
+export async function restoreAccount(actor: User, id: string, reason: string) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.user.findFirst({
+      where: { id, role: 'MEMBER', isDeleted: false },
+    });
+    if (!before) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'Tài khoản không tồn tại.');
+    if (!before.deletionScheduledAt)
+      throw new AppError(
+        400,
+        'ACCOUNT_NOT_PENDING_DELETION',
+        'Tài khoản không nằm trong hàng chờ xóa.',
+      );
+    if (before.deletionScheduledAt <= new Date())
+      throw new AppError(
+        400,
+        'ACCOUNT_DELETION_EXPIRED',
+        'Đã quá thời hạn 7 ngày khôi phục tài khoản.',
+      );
+    const after = await tx.user.update({
+      where: { id },
+      data: {
+        deletionScheduledAt: null,
+        tokenVersion: { increment: 1 },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: 'ACCOUNT_RESTORE',
+        entityType: 'User',
+        entityId: id,
+        beforeJson: JSON.parse(JSON.stringify(publicUser(before))),
+        afterJson: JSON.parse(JSON.stringify(publicUser(after))),
+        reason,
+      },
+    });
+    return publicUser(after);
+  });
 }

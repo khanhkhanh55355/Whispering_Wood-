@@ -253,7 +253,9 @@
     "vipRule": "1.000 VNĐ thực trả = 1 điểm khi hoàn tất đơn. 100 điểm = 100 VNĐ; đạt 10.000 điểm trọn đời lên VIP, đổi điểm không hạ hạng.",
     "memberSince": "Thành viên từ",
     "deleteAccount": "Xóa tài khoản",
-    "deleteAccountHint": "Xác nhận bằng mật khẩu. Thông tin cá nhân sẽ được ẩn danh; lịch sử đơn hàng và giao dịch được giữ lại.",
+    "deleteAccountHint": "Xác nhận bằng mật khẩu. Tài khoản sẽ tạm ngưng đăng nhập và chuyển vào hàng chờ xóa trong 7 ngày. Sau 7 ngày, thông tin cá nhân, sổ địa chỉ và giỏ hàng sẽ bị xóa/ẩn danh vĩnh viễn; lịch sử đơn hàng và giao dịch vẫn được lưu để đối soát.",
+    "deleteAccountGraceNote": "Lưu ý: Trong vòng 7 ngày kể từ lúc xác nhận, nếu đổi ý bạn hãy liên hệ CSKH để yêu cầu hỗ trợ khôi phục nguyên vẹn tài khoản (bao gồm điểm thưởng, hạng VIP, địa chỉ và lịch sử đơn).",
+    "accountPendingDeletion": "Tài khoản đang trong hàng chờ xóa (7 ngày). Vui lòng liên hệ CSKH để được hỗ trợ khôi phục.",
     "confirmDelete": "Xác nhận xóa",
     "addressLimitHint": "Tối đa 3 địa chỉ; chọn thay thế khi đã đủ.",
     "defaultAddress": "Địa chỉ mặc định",
@@ -385,6 +387,9 @@
     "erp87": "Đã xóa",
     "erp88": "Đã khóa",
     "erp89": "Hoạt động",
+    "erpPendingDeletion": "Chờ xóa",
+    "erpRestoreAccount": "Khôi phục tài khoản",
+    "erpRestoreHint": "Tài khoản đang nằm trong hàng chờ xóa (dự kiến ẩn danh vĩnh viễn vào {date}). Nhập lý do bên trên rồi bấm khôi phục để mở lại toàn bộ dữ liệu tài khoản.",
     "erp90": " · Cần đổi mật khẩu",
     "erp92": "Quản lý",
     "erp93": "Chưa có tài khoản.",
@@ -785,6 +790,9 @@
     "ACCOUNT_CREATE": "Tạo tài khoản",
     "ACCOUNT_UPDATE": "Sửa tài khoản",
     "ACCOUNT_DELETE": "Xóa tài khoản",
+    "ACCOUNT_DELETE_SCHEDULED": "Đưa tài khoản vào hàng chờ xóa (7 ngày)",
+    "ACCOUNT_DELETE_FINALIZED": "Hoàn tất ẩn danh tài khoản quá hạn 7 ngày",
+    "ACCOUNT_RESTORE": "Khôi phục tài khoản từ hàng chờ xóa",
     "SEPAY_MANUAL_MATCH": "Ghép thanh toán với đơn",
     "ORDER_CANCEL": "Hủy đơn hàng",
     "REFUND_CREATE": "Ghi nhận hoàn tiền",
@@ -1210,6 +1218,7 @@
     "pointsInsufficient": "Điểm khả dụng không đủ. Hãy giảm số điểm muốn dùng.",
     "orderLookupNotFound": "Không tìm thấy đơn khớp mã và thông tin liên hệ. Hãy kiểm tra lại cả hai.",
     "importGuestHint": "Các món bạn chọn trước khi đăng nhập vẫn được giữ trên thiết bị. Thêm vào giỏ tài khoản để tiếp tục.",
-    "tableScrollHint": "Cuộn ngang để xem các cột và thao tác còn lại."
+    "tableScrollHint": "Cuộn ngang để xem các cột và thao tác còn lại.",
+    "turnstileTitle": "Xác minh để tiếp tục"
   }
 }

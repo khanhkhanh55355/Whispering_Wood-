@@ -1,4 +1,5 @@
 "use client";
+import { JsonLd } from '@/components/ui/JsonLd';
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { LayoutGrid, List, X } from "lucide-react";
@@ -138,10 +139,7 @@ export function CatalogPage() {
 
   return (
     <main className="ww-store-page">
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
-      />
+      <JsonLd data={breadcrumbJsonLd} />
       <div className="ww-section-head">
         <div>
           <h1>{heading}</h1>

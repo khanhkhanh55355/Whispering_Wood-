@@ -14,7 +14,7 @@ export const authApi = {
   logout: () => post<null>('/auth/logout'),
   me: (quiet = false) => get<A.UserProfile>('/me', undefined, { quiet }),
   updateProfile: (body: A.UpdateProfileRequest) => patch<A.UserProfile>('/me', body),
-  deleteAccount: (body: A.DeleteAccountRequest) => post<null>('/me/delete-account', body),
+  deleteAccount: (body: A.DeleteAccountRequest) => post<A.DeleteAccountResult>('/me/delete-account', body),
   addresses: () => get<A.Address[]>('/me/addresses'),
   createAddress: (body: A.CreateAddressRequest) => post<A.Address>('/me/addresses', body),
   updateAddress: (id: string, body: A.UpdateAddressRequest) => patch<A.Address>(`/me/addresses/${segment(id)}`, body),

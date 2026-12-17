@@ -4,7 +4,7 @@ export const MAX_INT = 2147483647;
 export const MIN_BIRTHDAY = '1900-01-01';
 export const PHONE_PATTERN = '0[35789][0-9]{8}';
 export const SLUG_PATTERN = '[a-z0-9]+(?:-[a-z0-9]+)*';
-export const VOUCHER_CODE_PATTERN = '[A-Za-z0-9_-]+';
+export const VOUCHER_CODE_PATTERN = '[A-Za-z0-9_\\-]+';
 export const HTTPS_URL_PATTERN = 'https://.+';
 export const CLOUDINARY_URL_PATTERN = 'https://res\\.cloudinary\\.com/.+';
 

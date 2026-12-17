@@ -8,7 +8,8 @@ export const sessionSchema = z
 const attachments = z
   .unknown()
   .refine((v) => v === undefined || (Array.isArray(v) && v.length <= 5), 'Tối đa 5 tệp đính kèm')
-  .pipe(z.array(cloudinaryUrl).max(5).optional());
+  .pipe(z.array(cloudinaryUrl).max(5).optional())
+  .optional();
 export const messageFields = { body: z.string().trim().min(1).max(5000), attachments };
 export const messageSchema = z.object(messageFields).strict();
 export const ticketAccessFields = {
