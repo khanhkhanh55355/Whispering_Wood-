@@ -25,6 +25,60 @@ const nativeFetch = global.fetch; const originalUrl = process.env.NEXT_PUBLIC_AP
 afterEach(() => { global.fetch = nativeFetch; delete global.window; if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL; else process.env.NEXT_PUBLIC_API_URL = originalUrl; });
 const json = (value, status = 200, headers = {}) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json', ...headers } });
 
+test('adaptive challenges retry once with the matching action and preserve checkout idempotency and guest scope', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'fixture-key';
+  const actions = []; const requests = [];
+  global.window = { dispatchEvent(event) { if (event.type === 'ww:turnstile') { actions.push(event.detail.action); event.detail.resolve('fresh-token'); } } };
+  try {
+    for (const [path, action] of [['/auth/login', 'login'], ['/orders', 'checkout'], ['/products/variants/sku/back-in-stock', 'back_in_stock']]) {
+      let count = 0;
+      global.fetch = async (url, init) => { requests.push({ url, init }); return ++count === 1 ? json({ success: false, error: { code: 'TURNSTILE_REQUIRED' } }, 403) : json({ success: true, data: 'ok' }); };
+      assert.equal((await client.post(path, { items: [] }, { headers: { 'Idempotency-Key': 'attempt-1' }, guestOrderToken: 'order-scope' })).data, 'ok');
+      assert.equal(count, 2); assert.equal(actions.at(-1), action);
+      const retry = requests.at(-1).init;
+      assert.equal(retry.headers.get('x-turnstile-token'), 'fresh-token');
+      assert.equal(retry.headers.get('Idempotency-Key'), 'attempt-1');
+      assert.equal(retry.headers.get('x-guest-order-token'), 'order-scope');
+      assert.equal(retry.body, JSON.stringify({ items: [] }));
+    }
+    let count = 0;
+    global.fetch = async () => { count++; return json({ success: false, error: { code: 'TURNSTILE_REQUIRED' } }, 403); };
+    await assert.rejects(client.post('/auth/login', {}), { code: 'TURNSTILE_REQUIRED' });
+    assert.equal(count, 2, 'a repeated challenge cannot loop or create extra order attempts');
+  } finally { delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; }
+});
+
+test('pending-order errors retain only server-provided recovery orders', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const pendingOrders = [{ orderCode: 'WW123', finalAmount: 700000, expiresAt: '2026-12-17T12:00:00Z', itemCount: 2 }];
+  global.fetch = async () => json({ success: false, error: { code: 'PENDING_ORDER_LIMIT', pendingOrders } }, 429);
+  await assert.rejects(client.post('/orders', {}), error => error.code === 'PENDING_ORDER_LIMIT' && JSON.stringify(error.pendingOrders) === JSON.stringify(pendingOrders));
+});
+
+test('freeship counts only deck categories, including expanded combo lines, and never guesses from basket totals', () => {
+  const { deckQuantity } = load('src/features/cart/deckQuantity.ts');
+  const categories = ['TAROT', 'ORACLE', 'LENORMAND', 'ACCESSORY', 'OTHER'].map(code => ({ id: code, code }));
+  const items = [{ categoryId: 'ACCESSORY', quantity: 5 }, { categoryId: 'OTHER', quantity: 3 }, { categoryId: 'TAROT', comboId: 'combo', quantity: 1 }, { categoryId: 'ORACLE', comboId: 'combo', quantity: 1 }, { categoryId: 'LENORMAND', quantity: 2 }];
+  assert.equal(deckQuantity({ items }, categories), 4);
+  assert.equal(deckQuantity({ items: items.slice(0, 2) }, categories), 0);
+  assert.equal(deckQuantity({ items }, []), 0);
+  assert.equal(deckQuantity(undefined, categories), 0);
+});
+
+test('lookup exchanges contact in POST body then sends only the guest token on GET', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const { ordersApi } = load('src/lib/api/orders.api.ts'); const requests = [];
+  global.fetch = async (url, init) => { requests.push({ url, init }); return json({ success: true, data: { guestOrderToken: 'verified-token' } }); };
+  const result = await ordersApi.lookup({ orderCode: 'WW123', contact: 'private@example.test' });
+  await ordersApi.detail('WW123', result.data.guestOrderToken);
+  assert.equal(requests[0].init.method, 'POST');
+  assert.equal(JSON.parse(requests[0].init.body).contact, 'private@example.test');
+  assert.equal(requests[1].init.headers.get('x-guest-order-token'), 'verified-token');
+  assert.equal(new URL(requests[1].url).search, '');
+  assert.ok(requests.every(request => !request.url.includes('private')));
+});
+
 test('concurrent GETs coalesce, resolved reads refresh and mutations isolate pending reads', async () => {
   process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
   global.window = { dispatchEvent() {} };

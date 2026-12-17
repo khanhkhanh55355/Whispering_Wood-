@@ -57,12 +57,12 @@ export const supportTicketRateLimit = rateLimit({
   keyGenerator: requestClientIp,
 });
 export const mediaSignRateLimit = rateLimit({
-  windowMs: 60_000,
-  limit: 20,
+  windowMs: 3600_000,
+  limit: 15,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message,
-  keyGenerator: customerKey,
+  keyGenerator: requestClientIp,
 });
 
 // Single replica only. The ingress must overwrite x-real-ip (Railway) or append one trusted XFF hop.
@@ -80,3 +80,33 @@ export const checkoutRateLimit = limit(20);
 export const previewRateLimit = limit(60);
 export const webhookRateLimit = limit(120);
 export const reviewRateLimit = limit(5);
+
+const voucherMissOptions = {
+  windowMs: 15 * 60_000,
+  limit: 10,
+  standardHeaders: 'draft-7' as const,
+  legacyHeaders: false,
+  message,
+  skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req: Request, res: import('express').Response) => !res.locals.voucherMiss,
+};
+export const voucherMissIpRateLimit = rateLimit({
+  ...voucherMissOptions,
+  keyGenerator: requestClientIp,
+});
+export const voucherMissUserRateLimit = rateLimit({
+  ...voucherMissOptions,
+  keyGenerator: (req) => req.user?.id ?? requestClientIp(req),
+});
+export const voucherMissRateLimit: import('express').RequestHandler = (req, res, next) =>
+  voucherMissIpRateLimit(req, res, (error) =>
+    error ? next(error) : voucherMissUserRateLimit(req, res, next),
+  );
+export const cancelRateLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message,
+  keyGenerator: (req) => req.user?.id ?? requestClientIp(req),
+});

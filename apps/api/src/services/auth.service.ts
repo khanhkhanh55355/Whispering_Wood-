@@ -15,6 +15,15 @@ import { sendEmail } from '../integrations/resend.adapter';
 import { logger } from '../lib/logger';
 import type { z } from 'zod';
 import type { registerSchema } from '../validators/auth.schema';
+import { canonicalEmail } from '../lib/canonical';
+import {
+  loginChallengeRequired,
+  loginPairLocked,
+  recordLoginFailure,
+  recordLoginSuccess,
+  reserveLoginAlert,
+} from '../lib/login-abuse';
+import { verifyTurnstile } from '../integrations/turnstile.adapter';
 export const publicUser = (user: User) => ({
   id: user.id,
   email: user.email,
@@ -57,7 +66,14 @@ export async function register(data: z.infer<typeof registerSchema>) {
   try {
     user = await prisma.$transaction(async (tx) => {
       const { password: _password, ...profile } = data;
-      const created = await tx.user.create({ data: { ...profile, passwordHash, role: 'MEMBER' } });
+      const created = await tx.user.create({
+        data: {
+          ...profile,
+          canonicalEmail: canonicalEmail(profile.email),
+          passwordHash,
+          role: 'MEMBER',
+        },
+      });
       await tx.authToken.create({
         data: {
           userId: created.id,
@@ -78,58 +94,82 @@ export async function register(data: z.infer<typeof registerSchema>) {
   });
   return publicUser(user);
 }
-export async function login(email: string, password: string) {
+export async function login(
+  email: string,
+  password: string,
+  context: { ip: string; turnstileToken?: string } = { ip: 'unknown' },
+) {
   const user = await prisma.user.findUnique({ where: { email } });
+  let challengeVerified = !env.TURNSTILE_SECRET_KEY && env.NODE_ENV !== 'production';
+  if (loginChallengeRequired(user?.id, context.ip) || context.turnstileToken) {
+    await verifyTurnstile(context.turnstileToken, context.ip, 'login');
+    challengeVerified = true;
+  }
   const valid = await verifyPassword(
     password,
     user?.passwordHash ?? '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
   );
-  let accepted = Boolean(user?.passwordHash && valid);
-  if (user && user.role !== 'MEMBER' && !user.isDeleted) {
-    const outcome = await prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
-      const current = await tx.user.findUniqueOrThrow({ where: { id: user.id } });
-      if (current.loginLockedUntil && current.loginLockedUntil > new Date())
-        return { accepted: false, alert: false };
-      if (
-        valid &&
-        current.passwordHash === user.passwordHash &&
-        current.tokenVersion === user.tokenVersion
-      ) {
-        checkAccount(current);
-        await tx.user.update({
-          where: { id: user.id },
-          data: { failedLoginCount: 0, loginLockedUntil: null },
-        });
-        return { accepted: true, alert: true };
-      }
-      const failures = (current.loginLockedUntil ? 0 : current.failedLoginCount) + 1;
-      await tx.user.update({
-        where: { id: user.id },
-        data: {
-          failedLoginCount: failures,
-          loginLockedUntil: failures >= 5 ? new Date(Date.now() + 15 * 60000) : null,
-        },
+  if (!user || user.isDeleted) {
+    if (!challengeVerified && loginChallengeRequired(undefined, context.ip))
+      throw new AppError(403, 'TURNSTILE_REQUIRED', 'Vui lòng hoàn tất xác minh.');
+    recordLoginFailure(undefined, context.ip);
+    throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
+  }
+  const outcome = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (
+      !current ||
+      current.isDeleted ||
+      current.tokenVersion !== user.tokenVersion ||
+      current.passwordHash !== user.passwordHash
+    )
+      return { user: null, alert: false };
+    // Concurrent attempts may have crossed the threshold while bcrypt was running.
+    if (!challengeVerified && loginChallengeRequired(current.id, context.ip))
+      throw new AppError(403, 'TURNSTILE_REQUIRED', 'Vui lòng hoàn tất xác minh.');
+    if (
+      (current.loginLockedUntil && current.loginLockedUntil > new Date()) ||
+      loginPairLocked(current.id, context.ip)
+    )
+      return { user: null, alert: false };
+    if (current.passwordHash && valid) {
+      checkAccount(current);
+      const updated = await tx.user.update({
+        where: { id: current.id },
+        data: { failedLoginCount: 0, loginLockedUntil: null },
       });
-      return { accepted: false, alert: failures === 5 };
+      recordLoginSuccess(current.id, context.ip);
+      return { user: updated, alert: current.role !== 'MEMBER' && reserveLoginAlert(current.id) };
+    }
+    const failure = recordLoginFailure(current.id, context.ip);
+    const hardLock = current.role === 'MEMBER' && failure.accountFailures >= 5;
+    await tx.user.update({
+      where: { id: current.id },
+      data: {
+        failedLoginCount: failure.accountFailures,
+        loginLockedUntil: hardLock ? new Date(Date.now() + 15 * 60000) : null,
+      },
     });
-    accepted = outcome.accepted;
-    if (outcome.alert) {
-      try {
-        await sendEmail('SECURITY_ALERT', user.email, {
-          event: accepted
-            ? 'Đăng nhập tài khoản nội bộ thành công.'
-            : 'Tài khoản tạm khóa 15 phút sau nhiều lần đăng nhập sai.',
-        });
-      } catch {
-        logger.error('security_email_failed');
-      }
+    return {
+      user: null,
+      alert: (hardLock || failure.pairFailures === 5) && reserveLoginAlert(current.id),
+    };
+  });
+  if (outcome.alert) {
+    try {
+      await sendEmail('SECURITY_ALERT', user.email, {
+        event: outcome.user
+          ? 'Đăng nhập tài khoản nội bộ thành công.'
+          : 'Nhiều lần đăng nhập sai. Vui lòng kiểm tra bảo mật tài khoản.',
+      });
+    } catch {
+      logger.error('security_email_failed');
     }
   }
-  if (!accepted)
+  if (!outcome.user)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
-  checkAccount(user);
-  return session(user);
+  return session(outcome.user);
 }
 export async function googleLogin(idToken: string) {
   const google = await verifyGoogleIdToken(idToken);
@@ -140,36 +180,59 @@ export async function googleLogin(idToken: string) {
       checkAccount(existing);
       if (existing.role !== 'MEMBER' || !google.authoritativeEmail || existing.googleId)
         throw new AppError(403, 'AUTH_FORBIDDEN', 'Vui lòng đăng nhập bằng mật khẩu.');
-      const linked = await prisma.user.updateMany({
-        where: {
-          id: existing.id,
-          email: google.email,
-          googleId: null,
-          role: 'MEMBER',
-          isSuspended: false,
-          isDeleted: false,
-          deletionScheduledAt: null,
-          tokenVersion: existing.tokenVersion,
-        },
-        data: { googleId: google.googleId, emailVerifiedAt: new Date() },
+      await prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${existing.id}::uuid FOR UPDATE`;
+        const linked = await tx.user.updateMany({
+          where: {
+            id: existing.id,
+            email: google.email,
+            googleId: null,
+            role: 'MEMBER',
+            isSuspended: false,
+            isDeleted: false,
+            deletionScheduledAt: null,
+            tokenVersion: existing.tokenVersion,
+            emailVerifiedAt: existing.emailVerifiedAt,
+            passwordHash: existing.passwordHash,
+          },
+          data: {
+            googleId: google.googleId,
+            emailVerifiedAt: new Date(),
+            canonicalEmail: canonicalEmail(google.email),
+            tokenVersion: { increment: 1 },
+            ...(existing.emailVerifiedAt === null ? { passwordHash: null } : {}),
+          },
+        });
+        if (!linked.count)
+          throw new AppError(
+            403,
+            'AUTH_FORBIDDEN',
+            'Thông tin tài khoản đã thay đổi. Vui lòng đăng nhập lại.',
+          );
+        if (existing.emailVerifiedAt === null)
+          await tx.authToken.deleteMany({ where: { userId: existing.id, usedAt: null } });
       });
-      if (!linked.count)
-        throw new AppError(
-          403,
-          'AUTH_FORBIDDEN',
-          'Thông tin tài khoản đã thay đổi. Vui lòng đăng nhập lại.',
-        );
       user = await prisma.user.findUniqueOrThrow({ where: { id: existing.id } });
-      if (user.googleId !== google.googleId || user.tokenVersion !== existing.tokenVersion)
+      if (user.googleId !== google.googleId || user.tokenVersion !== existing.tokenVersion + 1)
         throw new AppError(
           403,
           'AUTH_FORBIDDEN',
           'Liên kết Google đã thay đổi. Vui lòng đăng nhập lại.',
         );
+      if (existing.emailVerifiedAt !== null) {
+        try {
+          await sendEmail('SECURITY_ALERT', user.email, {
+            event: 'Tài khoản vừa liên kết đăng nhập Google.',
+          });
+        } catch {
+          logger.error('security_email_failed');
+        }
+      }
     } else
       user = await prisma.user.create({
         data: {
           email: google.email,
+          canonicalEmail: canonicalEmail(google.email),
           googleId: google.googleId,
           fullName: google.fullName,
           emailVerifiedAt: new Date(),
@@ -196,6 +259,20 @@ export async function forgotPassword(email: string) {
       current.deletionScheduledAt ||
       current.email !== email ||
       current.tokenVersion !== user.tokenVersion
+    )
+      return undefined;
+    await tx.user.update({
+      where: { id: current.id },
+      data: { canonicalEmail: canonicalEmail(current.email) },
+    });
+    if (
+      await tx.authToken.findFirst({
+        where: {
+          userId: current.id,
+          purpose: 'PASSWORD_RESET',
+          createdAt: { gte: new Date(Date.now() - 90_000) },
+        },
+      })
     )
       return undefined;
     await tx.authToken.updateMany({

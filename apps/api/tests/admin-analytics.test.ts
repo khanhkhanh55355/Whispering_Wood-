@@ -145,7 +145,7 @@ it('matches snapshots after a real webhook, excess payment, partial and full ref
       paidAt: now,
     },
   });
-  const code = `WW${randomUUID().replaceAll('-', '').toUpperCase()}`;
+  const code = `WW${now.getTime()}${randomUUID().slice(0, 8).toUpperCase()}`;
   const current = await createOrder(period.start, code, 90001);
   await prisma.orderItem.createMany({
     data: [

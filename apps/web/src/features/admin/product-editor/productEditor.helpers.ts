@@ -1,6 +1,6 @@
 import type * as C from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
-export type EditorTab = "general" | "variants" | "translations" | "media";
+export type EditorTab = "general" | "variants" | "translations" | "media" | "tags";
 
 export type TranslationDraft = { title: string; shortSummary: string; storyMarkdown: string };
 

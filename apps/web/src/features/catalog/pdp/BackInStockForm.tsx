@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { catalogApi } from "@/lib/api/catalog.api";
+import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { emitToast } from "@/lib/toast";
@@ -33,6 +34,7 @@ export function BackInStockForm({ variantId }: { variantId: string }) {
           className="ww-actions"
           onSubmit={(event) => {
             event.preventDefault();
+            if (new FormData(event.currentTarget).get("website")) return;
             const trimmed = email.trim().toLowerCase();
             if (!isValidEmail(trimmed)) {
               setError(new Error(t("invalidFields")));
@@ -50,6 +52,7 @@ export function BackInStockForm({ variantId }: { variantId: string }) {
               .finally(() => setBusy(false));
           }}
         >
+          <Honeypot />
           <Input
             label={t("email")}
             type="email"

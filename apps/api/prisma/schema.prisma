@@ -141,9 +141,15 @@ enum UnmatchedStatus {
 // 1. USERS, AUTH, ADDRESSES & AUDIT
 // ============================================================================
 
+enum CollectorBadge {
+  LIMITED
+  OUT_OF_PRINT
+}
+
 model User {
   id                  String     @id @default(uuid()) @db.Uuid
   email               String     @unique
+  canonicalEmail      String?
   passwordHash        String?
   googleId            String?    @unique
   fullName            String
@@ -177,6 +183,7 @@ model User {
   wishlistItems     WishlistItem[]
   backInStockSubs   BackInStockSubscription[]
 
+  @@index([canonicalEmail])
   @@index([isDeleted, deletionScheduledAt])
 }
 
@@ -241,28 +248,45 @@ model Category {
   products  Product[]
 }
 
-model Product {
-  id               String        @id @default(uuid()) @db.Uuid
-  categoryId       String        @db.Uuid
-  slug             String        @unique
-  titleEn          String
-  titleVi          String
-  originCountry    OriginCountry @default(CN)
-  isOwnBrand       Boolean       @default(false)
-  tarotSystem      TarotSystem   @default(RWS)
-  skillLevel       SkillLevel    @default(BEGINNER)
-  publisher        String?
-  author           String?
-  illustrator      String?
-  freeGuidebookUrl String?
-  isPublished      Boolean       @default(false)
-  soldCount        Int           @default(0)
-  ratingAvg        Decimal       @default(0) @db.Decimal(3, 2)
-  ratingCount      Int           @default(0)
-  productKind      String        @default("PHYSICAL")
-  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
-  updatedAt        DateTime      @updatedAt @db.Timestamptz(6)
+model Studio {
+  id        String   @id @default(uuid()) @db.Uuid
+  slug      String   @unique
+  name      String   @unique
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
 
+  products Product[]
+}
+
+model Product {
+  id                   String          @id @default(uuid()) @db.Uuid
+  categoryId           String          @db.Uuid
+  slug                 String          @unique
+  titleEn              String
+  titleVi              String
+  originCountry        OriginCountry   @default(CN)
+  isOwnBrand           Boolean         @default(false)
+  tarotSystem          TarotSystem     @default(RWS)
+  skillLevel           SkillLevel      @default(BEGINNER)
+  studioId             String?         @db.Uuid
+  isCollectorHighlight Boolean         @default(false)
+  collectorBadge       CollectorBadge?
+  collectorSortOrder   Int             @default(0)
+  publisher            String?
+  author               String?
+  illustrator          String?
+  freeGuidebookUrl     String?
+  isPublished          Boolean         @default(false)
+  soldCount            Int             @default(0)
+  ratingAvg            Decimal         @default(0) @db.Decimal(3, 2)
+  ratingCount          Int             @default(0)
+  productKind          String          @default("PHYSICAL")
+  createdAt            DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime        @updatedAt @db.Timestamptz(6)
+
+  studio        Studio?              @relation(fields: [studioId], references: [id], onDelete: Restrict)
   category      Category             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   translations  ProductTranslation[]
   variants      ProductVariant[]
@@ -271,6 +295,8 @@ model Product {
   reviews       Review[]
   wishlistItems WishlistItem[]
 
+  @@index([studioId, isPublished])
+  @@index([isPublished, isCollectorHighlight, collectorSortOrder])
   @@index([categoryId, isPublished, createdAt(sort: Desc)])
   @@index([tarotSystem, skillLevel, originCountry])
 }
@@ -452,6 +478,7 @@ model BackInStockSubscription {
 
   @@unique([variantId, email])
   @@index([variantId, notifiedAt])
+  @@index([email, notifiedAt])
 }
 
 // ============================================================================
@@ -484,6 +511,7 @@ model Order {
   customerName      String
   customerPhone     String
   customerEmail     String?
+  canonicalEmail    String?
   province          String
   district          String
   ward              String
@@ -529,6 +557,7 @@ model Order {
   @@index([clientIpHash, status, expiresAt])
   @@index([customerEmail, status, expiresAt])
   @@index([customerPhone, status, expiresAt])
+  @@index([canonicalEmail])
   @@index([orderCode, customerPhone])
   @@index([hasOrderItem, expectedEtaDate])
 }
@@ -649,6 +678,7 @@ model SupportConversation {
   ticketCode        String?      @unique
   status            TicketStatus @default(OPEN)
   userId            String?      @db.Uuid
+  pendingMediaSignatures Json @default("[]")
   guestSessionToken String?
   guestContact      String?
   contextProductId  String?      @db.Uuid
@@ -727,4 +757,15 @@ model StoreSetting {
   messengerPageUrl        String?
   b2bHotline              String?
   updatedAt               DateTime @updatedAt @db.Timestamptz(6)
+}
+
+model EmailDailyQuota {
+  day String @id
+  count Int @default(0)
+}
+
+// Evidence once committed stays protected even if an operator later deletes its message/review.
+model CloudinaryEvidence {
+  assetKey String @id
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
 }

@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { verifyPassword } from '../lib/crypto';
 import { publicUser } from './auth.service';
+import { verifyGoogleIdToken } from '../integrations/google-oauth.adapter';
 import { productInclude, productView } from './catalog.service';
 import type { z } from 'zod';
 import type {
@@ -13,17 +14,95 @@ import type {
   paginationSchema,
 } from '../validators/auth.schema';
 export async function updateProfile(userId: string, data: z.infer<typeof profileSchema>) {
-  return publicUser(await prisma.user.update({ where: { id: userId }, data }));
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId}::uuid FOR UPDATE`;
+    const current = await tx.user.findUniqueOrThrow({ where: { id: userId } });
+    if (
+      current.birthday !== null &&
+      data.birthday !== undefined &&
+      current.birthday.toISOString().slice(0, 10) !== data.birthday?.toISOString().slice(0, 10)
+    )
+      throw new AppError(
+        400,
+        'BIRTHDAY_LOCKED',
+        'Ngày sinh chỉ thiết lập một lần; vui lòng liên hệ CSKH nếu cần điều chỉnh.',
+      );
+    return publicUser(await tx.user.update({ where: { id: userId }, data }));
+  });
 }
 export const ACCOUNT_DELETION_GRACE_DAYS = 7;
 export const ACCOUNT_DELETION_GRACE_MS = ACCOUNT_DELETION_GRACE_DAYS * 24 * 60 * 60 * 1000;
 
-export async function deleteAccount(user: User, password: string) {
-  if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash)))
-    throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu xác nhận không đúng.');
+export async function accountDeletionBlocker(
+  tx: Prisma.TransactionClient,
+  user: Pick<User, 'id' | 'availablePoints'>,
+) {
+  const activeOrder = await tx.order.findFirst({
+    where: {
+      userId: user.id,
+      status: {
+        in: [
+          'PENDING_PAYMENT',
+          'PENDING_RECONCILE',
+          'PAID',
+          'CONFIRMED',
+          'WAITING_RESTOCK',
+          'PACKING',
+          'SHIPPING',
+        ],
+      },
+    },
+    select: { id: true },
+  });
+  const openTicket = await tx.supportConversation.findFirst({
+    where: {
+      type: 'ORDER_TICKET',
+      status: { in: ['OPEN', 'IN_PROGRESS'] },
+      OR: [{ userId: user.id }, { order: { userId: user.id } }],
+    },
+    select: { id: true },
+  });
+  if (activeOrder || openTicket) return 'ACCOUNT_HAS_ACTIVE_ORDERS';
+  if (user.availablePoints < 0) return 'ACCOUNT_NEGATIVE_POINTS';
+  return null;
+}
+
+export async function deleteAccount(user: User, password?: string, googleIdToken?: string) {
+  if (user.passwordHash) {
+    if (!password || !(await verifyPassword(password, user.passwordHash)))
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu xác nhận không đúng.');
+  } else {
+    if (!googleIdToken || !user.googleId)
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Cần xác thực lại tài khoản Google.');
+    const google = await verifyGoogleIdToken(googleIdToken);
+    if (google.googleId !== user.googleId || google.email !== user.email)
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Tài khoản Google không khớp.');
+  }
   const deletionScheduledAt = new Date(Date.now() + ACCOUNT_DELETION_GRACE_MS);
   await prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (
+      !current ||
+      current.isDeleted ||
+      current.isSuspended ||
+      current.role !== 'MEMBER' ||
+      current.tokenVersion !== user.tokenVersion ||
+      current.passwordHash !== user.passwordHash ||
+      current.googleId !== user.googleId ||
+      current.email !== user.email ||
+      current.deletionScheduledAt
+    )
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    const blocker = await accountDeletionBlocker(tx, current);
+    if (blocker)
+      throw new AppError(
+        409,
+        blocker,
+        blocker === 'ACCOUNT_NEGATIVE_POINTS'
+          ? 'Tài khoản còn điểm âm, vui lòng liên hệ CSKH.'
+          : 'Tài khoản còn đơn hàng hoặc Ticket đang xử lý.',
+      );
     const updated = await tx.user.updateMany({
       where: {
         id: user.id,

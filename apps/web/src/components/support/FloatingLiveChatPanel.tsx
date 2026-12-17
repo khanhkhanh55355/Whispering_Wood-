@@ -6,6 +6,7 @@ import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useLiveChat } from '@/features/support/useLiveChat';
 import { useAttachments } from '@/features/support/useAttachments';
 import { formatDate } from '@/lib/format';
+import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from '@/components/ui/Button';
 
 export interface FloatingLiveChatPanelProps {
@@ -34,8 +35,8 @@ export function FloatingLiveChatPanel({
   const attachments = useAttachments();
   const panel = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const remaining = Math.max(0, 5 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
-  const canAttach = Boolean(chat.session) && !chat.busy && !attachments.uploading && remaining > 0;
+  const remaining = Math.max(0, 15 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
+  const canAttach = Boolean(chat.session) && !chat.busy && !attachments.uploading && remaining > attachments.files.length && attachments.files.length < 5;
 
   useEffect(() => {
     attachments.clear();
@@ -231,9 +232,11 @@ export function FloatingLiveChatPanel({
             className="ww-chat-form"
             onSubmit={event => {
               event.preventDefault();
+              if (new FormData(event.currentTarget).get("website")) return;
               void submitMessage();
             }}
           >
+            <Honeypot />
             {attachments.files.length > 0 && (
               <div className="ww-chat-attachment-chips">
                 {attachments.files.map(file => (
@@ -271,8 +274,8 @@ export function FloatingLiveChatPanel({
               <button
                 type="button"
                 className="ww-chat-icon-btn ww-chat-attach-btn"
-                aria-label={`${t('attachmentHint')} (${remaining}/5)`}
-                title={`${t('attachment')} · ${t('attachmentHint')} (${remaining}/5)`}
+                aria-label={`${t('attachmentHint')} (${remaining}/15)`}
+                title={`${t('attachment')} · ${t('attachmentHint')} (${remaining}/15)`}
                 disabled={!canAttach}
                 onClick={() => fileInputRef.current?.click()}
               >

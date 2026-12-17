@@ -125,13 +125,13 @@ test('signed attachment upload flows through the server signature and is sent wi
   expect(calls.find(call => call.path === '/support/live-chat/messages' && call.method === 'POST')?.body?.attachments).toEqual(['https://res.cloudinary.com/demo/image/upload/proof.png']);
 });
 test('guest chat restores its token, receives product context and enforces the conversation attachment budget', async ({ page }) => {
-  const calls = await mockApi(page, { attachments: 5 }); await page.goto('/dang-nhap');
+  const calls = await mockApi(page, { attachments: 15 }); await page.goto('/dang-nhap');
   await expect.poll(() => calls.some(call => call.path === '/me')).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:open-chat', { detail: { productId: 'product-1', productTitle: 'Moon Tarot', productSlug: 'moon-tarot' } })));
   const chat = page.getByRole('region', { name: 'Hỗ trợ', exact: true }); await expect(chat).toBeVisible(); await expect(chat.getByRole('link', { name: 'Moon Tarot ↗' })).toHaveAttribute('href', '/san-pham/moon-tarot'); await expect(chat.getByLabel('Ảnh / video')).toBeDisabled();
   expect(calls.find(call => call.path === '/support/live-chat/session')?.body).toEqual({ contextProductId: 'product-1' });
   await chat.getByLabel('Tin nhắn', { exact: true }).fill('Mình cần hỏi bộ bài này'); await chat.getByRole('button', { name: 'Gửi', exact: true }).click(); await expect(chat.getByText('Mình cần hỏi bộ bài này', { exact: true })).toBeVisible();
-  expect(calls.find(call => call.path === '/support/live-chat/messages' && call.method === 'POST')?.headers['x-guest-chat-token']).toBe('guest-token');
+  await expect.poll(() => calls.find(call => call.path === '/support/live-chat/messages' && call.method === 'POST')?.headers['x-guest-chat-token']).toBe('guest-token');
   await chat.getByRole('button', { name: 'Đóng', exact: true }).click(); await page.getByRole('button', { name: 'Hỗ trợ', exact: true }).click();
   await expect.poll(() => calls.filter(call => call.path === '/support/live-chat/session').length).toBe(2);
   expect(calls.filter(call => call.path === '/support/live-chat/session')[1].headers['x-guest-chat-token']).toBe('guest-token');
@@ -142,7 +142,7 @@ test('member chat uses the account session and never sends the guest token', asy
   expect(calls.find(call => call.path === '/support/live-chat/messages' && call.method === 'POST')?.headers['x-guest-chat-token']).toBeUndefined();
 });
 for (const hours of [47, 49]) test(`order ticket respects the original completion timestamp at ${hours}h after refund`, async ({ page }) => {
-  const calls = await mockApi(page, { completedHours: hours, attachments: 5 }); await page.goto('/tra-cuu-don'); await page.getByLabel('Mã đơn hàng', { exact: true }).fill('WW123'); await page.getByLabel('SĐT hoặc email đặt hàng', { exact: true }).fill('guest@example.test'); await page.getByRole('button', { name: 'Tra cứu đơn', exact: true }).click();
+  const calls = await mockApi(page, { completedHours: hours, attachments: 10 }); await page.goto('/tra-cuu-don'); await page.getByLabel('Mã đơn hàng', { exact: true }).fill('WW123'); await page.getByLabel('SĐT hoặc email đặt hàng', { exact: true }).fill('guest@example.test'); await page.getByRole('button', { name: 'Tra cứu đơn', exact: true }).click();
   if (hours === 49) { await expect(page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true })).toBeDisabled(); await expect(page.getByText(/Đơn đã qua 48 giờ/).first()).toBeVisible(); await expect(page.getByRole('link', { name: 'Nhắn Fanpage', exact: true }).first()).toBeVisible(); return; }
   await page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true }).click(); const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible();
   {

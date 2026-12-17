@@ -6,6 +6,8 @@ import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useResource } from '@/features/catalog/useResource';
 import { PLACEHOLDER_COVER_URL, buildMediaLookup } from '@/features/catalog/luxuryHelpers';
 import { catalogApi } from '@/lib/api/catalog.api';
+import { deckQuantity } from '@/features/cart/deckQuantity';
+import { useStoreConfig } from '@/features/catalog/useStoreConfig';
 import { ordersApi } from '@/lib/api/orders.api';
 import { CartSummary, ShippingNotices } from '@/components/store/CartSummary';
 import { FreeShipProgressBar, QuantityStepper } from '@/components/store/CartDrawer';
@@ -40,6 +42,7 @@ function CartRecovery({ cart }: { cart: ReturnType<typeof useCart> }) {
   );
 }
 
+import { PendingOrderBanner } from '@/features/checkout/PendingOrders';
 export function CartPage() {
   const cart = useCart();
   const { t, locale } = useLocale();
@@ -65,13 +68,12 @@ export function CartPage() {
     () => buildMediaLookup(mediaCatalog.data?.products ?? [], mediaCatalog.data?.combos ?? []),
     [mediaCatalog.data],
   );
-  const totalDecks = quote.data
-    ? quote.data.items.reduce((sum, item) => sum + item.quantity, 0)
-    : cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const { config } = useStoreConfig();
+  const totalDecks = deckQuantity(quote.data, config?.categories);
 
   return (
     <main className="ww-store-page ww-stack">
-      <header className="ww-section-head">
+      <PendingOrderBanner /><header className="ww-section-head">
         <div>
           <p className="ww-eyebrow">{t('cartEyebrow')}</p>
           <h1>{t('cart')}</h1>

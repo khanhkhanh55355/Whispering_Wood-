@@ -50,6 +50,7 @@ supportRouter.get(
 );
 supportRouter.post(
   '/tickets/:ticketCode/messages',
+  chatRateLimit,
   contactLookupLimit,
   validate(schema.ticketCodeParams, 'params'),
   validate(schema.ticketMessageSchema),

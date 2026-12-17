@@ -1,4 +1,6 @@
+import { publicCatalogCacheControl } from '../lib/cache';
 import { Router } from 'express';
+import { turnstile } from '../middlewares/turnstile.middleware';
 import * as controller from '../controllers/catalog.controller';
 import * as schema from '../validators/catalog.schema';
 import { idParams } from '../validators/auth.schema';
@@ -7,6 +9,15 @@ import { requireRole } from '../middlewares/rbac.middleware';
 import { lookupRateLimit, reviewRateLimit } from '../middlewares/rateLimit.middleware';
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
 export const catalogRouter = Router();
+catalogRouter.use(['/store/config', '/policies', '/products', '/combos'], (req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    if (req.method === 'GET' && res.statusCode === 200 && body?.success)
+      res.set('Cache-Control', publicCatalogCacheControl);
+    return json(body);
+  };
+  next();
+});
 catalogRouter.get('/store/config', asyncHandler(controller.config));
 catalogRouter.get(
   '/policies/:slug',
@@ -22,13 +33,14 @@ catalogRouter.get(
 catalogRouter.get(
   '/products/:slug',
   validate(schema.slugParams, 'params'),
-  validate(schema.localeQuery, 'query'),
+  validate(schema.productDetailQuery, 'query'),
   asyncHandler(controller.product),
 );
 catalogRouter.post(
   '/products/variants/:variantId/back-in-stock',
   lookupRateLimit,
   optionalAuth,
+  turnstile('back_in_stock', true),
   validate(schema.variantIdParams, 'params'),
   validate(schema.backInStockSchema),
   asyncHandler(controller.subscribeBackInStock),

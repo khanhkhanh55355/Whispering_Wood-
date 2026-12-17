@@ -6,6 +6,7 @@ import { createApp } from '../src/app';
 import { prisma } from '../src/lib/prisma';
 import { env } from '../src/config/env';
 import { releaseExpiredOrders } from '../src/jobs/release-expired-orders.job';
+import { selfCancel } from '../src/services/orders.service';
 
 describe('Inventory Concurrency, Expiration & Combo (TC-02, TC-03, TC-08)', () => {
   it('TC-08: checks out an ORDER bundle when its component stock is below bundle quantity and preserves exact combo money', async () => {
@@ -87,6 +88,7 @@ describe('Inventory Concurrency, Expiration & Combo (TC-02, TC-03, TC-08)', () =
         (await prisma.productVariant.findUniqueOrThrow({ where: { id: variant.id } }))
           .stockQuantity,
       ).toBe(1);
+      await selfCancel(result.body.data.orderCode, member);
       await prisma.productVariant.update({ where: { id: variant.id }, data: { stockQuantity: 3 } });
       const overlap = await request(app)
         .post('/api/v1/orders')
@@ -223,7 +225,7 @@ describe('Inventory Concurrency, Expiration & Combo (TC-02, TC-03, TC-08)', () =
             expect(created.status).toBe(201);
             await prisma.order.update({
               where: { orderCode: created.body.data.orderCode },
-              data: { expiresAt: new Date(Date.now() - 1000) },
+              data: { expiresAt: new Date(Date.now() - 121000) },
             });
             await Promise.all([releaseExpiredOrders(), releaseExpiredOrders()]);
             expect(

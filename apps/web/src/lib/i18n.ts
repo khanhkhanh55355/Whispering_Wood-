@@ -24,6 +24,14 @@ export function errorText(locale: Locale, error: Error | null | undefined) {
   if (error && Object.values(dictionaries[locale].ui).includes(error.message)) return error.message;
   const status = (error as { status?: number } | null)?.status;
   let key: MessageKey = 'genericError';
+  const specific: Record<string, MessageKey> = {
+    REVIEW_ALREADY_EXISTS: 'reviewAlreadyExists', REVIEW_PURCHASE_REQUIRED: 'reviewPurchaseRequired',
+    BIRTHDAY_LOCKED: 'birthdayLockedHint', ACCOUNT_HAS_ACTIVE_ORDERS: 'deleteActiveOrders', ACCOUNT_NEGATIVE_POINTS: 'deleteNegativePoints',
+    PENDING_ORDER_LIMIT: 'pendingOrderHint', CHECKOUT_COOLDOWN: 'checkoutCooldown', ORDER_QUANTITY_LIMIT: 'orderQuantityLimit',
+    INSUFFICIENT_STOCK_FOR_REMATCH: 'rematchUnavailable', INSUFFICIENT_POINTS_FOR_REMATCH: 'rematchUnavailable',
+    FILE_TOO_LARGE: 'attachmentHint', TURNSTILE_REQUIRED: 'turnstileTitle', TURNSTILE_REJECTED: 'turnstileTitle', COLLECTOR_REQUIRES_IN_STOCK: 'collectorStockHint', STUDIO_ALREADY_EXISTS: 'studioConflict', INVENTORY_CHANGED_SINCE_DRY_RUN: 'checkSpreadsheetValue',
+  };
+  if (specific[code]) return translate(locale, specific[code]);
   if (code === 'NETWORK_ERROR') key = 'networkError';
   else if (code === 'INSUFFICIENT_STOCK') key = 'stockBody';
   else if (['CANCELLED_EXPIRED', 'ORDER_EXPIRED'].includes(code)) key = 'expiredBody';

@@ -8,7 +8,7 @@ import { env } from '../src/config/env';
 
 const app = createApp();
 const suffix = randomUUID();
-const orderCode = `WW${Date.now()}${randomInt(100000, 999999)}`;
+const orderCode = `WW${Date.now()}${suffix.slice(0, 8).toUpperCase()}`;
 const txBase = Date.now() * 1000 + randomInt(0, 900);
 const txIds = Array.from({ length: 8 }, (_, index) => txBase + index);
 const payload = (id: number, content = `Thanh toan ${orderCode}`, amount = 500000) => ({
@@ -156,13 +156,17 @@ describe('SEPay webhook', () => {
       const unmatched = await prisma.unmatchedPayment.findUniqueOrThrow({
         where: { sepayTxId: String(txIds[7]) },
       });
-      expect((await match(unmatched.id, expired.orderCode)).status).toBe(400);
+      const late = await prisma.unmatchedPayment.findUniqueOrThrow({
+        where: { sepayTxId: String(txIds[6]) },
+      });
+      expect((await match(late.id, expired.orderCode)).status).toBe(200);
+      expect(await prisma.paymentTransaction.count({ where: { orderId: expired.id } })).toBe(1);
       expect((await match(unmatched.id, pending.orderCode)).status).toBe(200);
       expect((await match(unmatched.id, pending.orderCode)).status).toBe(409);
       expect(await prisma.paymentTransaction.count({ where: { orderId: pending.id } })).toBe(1);
       expect(
         await prisma.auditLog.count({ where: { actorId: admin.id, action: 'SEPAY_MANUAL_MATCH' } }),
-      ).toBe(1);
+      ).toBe(2);
     } finally {
       await prisma.paymentTransaction.deleteMany({
         where: { orderId: { in: [pending.id, expired.id] } },

@@ -303,3 +303,14 @@ adminRouter.get(
   validate(schema.exportQuerySchema, 'query'),
   asyncHandler(controller.exportExcel),
 );
+
+adminRouter.get('/studios', validate(catalogPagination, 'query'), asyncHandler(controller.studios));
+adminRouter.get('/studios/:id', validate(idParams, 'params'), asyncHandler(controller.studio));
+adminRouter.post('/studios', validate(schema.studioSchema), asyncHandler(controller.createStudio));
+adminRouter.patch(
+  '/studios/:id',
+  validate(idParams, 'params'),
+  validate(schema.studioPatchSchema),
+  asyncHandler(controller.changeStudio),
+);
+adminRouter.delete('/studios/:id', asyncHandler(controller.deleteStudio));

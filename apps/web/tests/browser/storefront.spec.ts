@@ -5,7 +5,7 @@ const productId = '22222222-2222-4222-8222-222222222222';
 const variant = { id: variantId, productId, slug: 'standard', nameVi: 'Tiêu chuẩn', nameEn: 'Standard', sku: 'MOON-01', stockMode: 'IN_STOCK', effectivePrice: 773000, price: 800000, isOnSale: true, saleEndAt: null, stockQuantity: 4, cardCount: 78, cardSizeMm: '70 × 120', paperGsm: '350', cardFinish: 'Matte', edgeFinish: 'Gold', guidebookType: 'PRINTED', guidebookLang: 'en', isActive: true };
 const product = { id: productId, slug: 'moon-tarot', title: 'Moon Tarot', titleEn: 'Moon Tarot', titleVi: 'Bài Mặt Trăng', shortSummary: 'Bộ bài dưới ánh trăng', tarotSystem: 'RWS', originCountry: 'VN', author: 'Linnea Thorne', publisher: 'Fog Alley Studio', variants: [variant, { ...variant, id: '33333333-3333-4333-8333-333333333333', slug: 'collector', nameVi: 'Sưu tầm', nameEn: 'Collector', stockMode: 'ORDER', etaText: '10–14 ngày', effectivePrice: 900000, price: 900000, isOnSale: false }], media: [{ id: 'media-1', url: '/assets/placeholders/deck-placeholder.png', mediaType: 'IMAGE', role: 'COVER' }, { id: 'media-2', url: '/assets/branding/og-default.png', mediaType: 'IMAGE', role: 'SAMPLE_CARD' }], reviews: [{ id: 'review-1', authorName: 'Khách đã mua', rating: 5, comment: 'Hình bài rất đẹp.', mediaUrls: ['/assets/placeholders/deck-placeholder.png'] }], storyMarkdown: '## Khởi nguồn\n\nCâu chuyện **từ khu rừng**.' };
 const member = { id: 'member-1', role: 'MEMBER', fullName: 'Minh Anh', email: 'member@example.test', phone: '0909123456', preferredLocale: 'vi', availablePoints: 80000, lifetimePoints: 10773, tier: 'VIP', createdAt: '2026-01-01T00:00:00Z' };
-const pricedItem = { variantId, productId, comboId: null, productTitle: product.title, variantName: variant.nameVi, unitPrice: 773000, quantity: 1, stockModeAtBuy: 'IN_STOCK', isSaleItem: true };
+const pricedItem = { variantId, productId, categoryId: 'category-tarot', comboId: null, productTitle: product.title, variantName: variant.nameVi, unitPrice: 773000, quantity: 1, stockModeAtBuy: 'IN_STOCK', isSaleItem: true };
 const initialOrder = { id: 'order-1', orderCode: 'WW26120801', userId: null, status: 'PENDING_PAYMENT', paymentStatus: 'UNPAID', subtotal: 773000, discountAmount: 0, pointsUsed: 0, finalAmount: 773000, expiresAt: new Date(Date.now() + 600000).toISOString(), completedAt: null, paidAt: null, items: [{ ...pricedItem, id: 'order-item' }], guestOrderToken: 'scoped-order-token', qrUrl: '/assets/placeholders/deck-placeholder.png', isTicketWindowOpen: true, shippingMethod: 'SPX_STANDARD', customerName: 'Guest', customerPhone: '0909123456', street: '123 Đường Rừng', ward: 'Phường 1', district: 'Quận 3', province: 'TP.HCM', createdAt: '2026-12-08T00:00:00Z' };
 type Call = { path: string; method: string; body: Record<string, unknown>; query: URLSearchParams; token?: string };
 async function apiMock(page: Page, options: { member?: boolean; expired?: boolean; completed?: boolean } = {}) {
@@ -16,7 +16,7 @@ async function apiMock(page: Page, options: { member?: boolean; expired?: boolea
     if (req.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers }); return; }
     const body = req.postDataJSON() ?? {}; calls.push({ path, method: req.method(), body, query: url.searchParams, token: req.headers()['x-guest-order-token'] });
     let data: unknown = null; let meta;
-    if (path === '/store/config') data = { categories: [{ code: 'TAROT', productCount: 1 }], banners: [], messengerPageUrl: 'https://m.me/test-shop' };
+    if (path === '/store/config') data = { categories: [{ id: 'category-tarot', code: 'TAROT', productCount: 1 }], studios: [{ id: 'studio-forest', slug: 'forest', name: 'Forest Studio', isActive: true, sortOrder: 0 }], banners: [], messengerPageUrl: 'https://m.me/test-shop' };
     else if (path === '/me') {
       if (!options.member) { await route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Đăng nhập' } } }); return; }
       data = member;
@@ -53,16 +53,16 @@ test('catalog filters round-trip through URL, pagination metadata and locale', a
   const { calls } = await apiMock(page); await page.goto('/san-pham?category=TAROT&minPrice=500000&tags=moon');
   await expect(page.getByRole('heading', { name: 'Moon Tarot' })).toBeVisible();
   const initialProductCalls = calls.filter(c => c.path === '/products').length;
-  const vnChip = page.locator('.ww-filter-chip', { hasText: 'VN' });
+  const vnChip = page.locator('.ww-filter-chip', { hasText: 'Forest Studio' });
   await expect(vnChip).toHaveAttribute('aria-pressed', 'false');
   await vnChip.click();
   await expect(vnChip).toHaveAttribute('aria-pressed', 'true');
   // Clicking chips must not reload or refetch until Apply is clicked
-  await expect(page).not.toHaveURL(/originCountry=VN/);
+  await expect(page).not.toHaveURL(/studio=forest/);
   expect(calls.filter(c => c.path === '/products').length).toBe(initialProductCalls);
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
-  await expect(page).toHaveURL(/originCountry=VN/);
-  await expect.poll(() => calls.filter(c => c.path === '/products').at(-1)?.query.get('originCountry')).toBe('VN');
+  await expect(page).toHaveURL(/studio=forest/);
+  await expect.poll(() => calls.filter(c => c.path === '/products').at(-1)?.query.get('studio')).toBe('forest');
   expect(calls.filter(c => c.path === '/products').at(-1)?.query.get('minPrice')).toBe('500000');
 });
 test('PDP selects URL variant, highlights comparison and adds actual variant to guest cart', async ({ page }) => {
@@ -182,8 +182,8 @@ test('refined storefront masthead, open sections and search work across locales 
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
         // Hero and section headings stay minimal; the editorial spotlight keeps its label.
         await expect(page.locator('.ww-ticker, .ww-home .ww-hero .ww-eyebrow, .ww-home .ww-section-head .ww-eyebrow')).toHaveCount(0);
-        await expect(page.locator('.ww-spotlight .ww-eyebrow')).toHaveCount(1);
-        await expect(page.locator('.ww-spotlight .ww-eyebrow')).toHaveText(/\S+/);
+        await expect(page.locator('.ww-collector-badge')).toHaveCount(1);
+        await expect(page.locator('.ww-collector-badge')).toHaveText(/\S+/);
         await expect(page.locator('.ww-home')).not.toContainText(/SEPay|Freeship|SPX/i);
         await expect(page.locator('.ww-utility-bar .ww-utility-message').first()).toBeVisible();
         await expect(page.locator('.ww-header button[aria-pressed]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -390,7 +390,7 @@ test('round 3 refinements: compact tick-box filters, minimalist footer, combo De
   await expect(filter).not.toContainText('Own Brand');
   const rwsChip = filter.locator('.ww-filter-chip', { hasText: 'Rider Waite Smith (RWS)' });
   const inStockChip = filter.locator('.ww-filter-chip', { hasText: 'Có sẵn' });
-  const vnOriginChip = filter.locator('.ww-filter-chip', { hasText: 'VN' });
+  const vnOriginChip = filter.locator('.ww-filter-chip', { hasText: 'Forest Studio' });
   await expect(rwsChip).toBeVisible();
   await expect(inStockChip).toBeVisible();
   await expect(vnOriginChip).toBeVisible();
@@ -488,10 +488,10 @@ test('luxury P1 & P3 upgrades: search zero-state, PDP accordions + sticky bar, V
   // 1. Homepage Editorial Spotlight 60/40 + Editorial Search Zero-State
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto('/');
-  const spotlight = page.locator('section.ww-spotlight.ww-panel');
+  const spotlight = page.locator('section.ww-panel').filter({ has: page.locator('.ww-collector-badge') });
   await expect(spotlight).toBeVisible();
-  await expect(spotlight).toContainText('Combo Mặt Trăng');
-  await expect(spotlight).toContainText('Tiết kiệm');
+  await expect(spotlight).toContainText('Moon Tarot');
+  await expect(spotlight.locator('.ww-collector-badge')).toBeVisible();
 
   await page.locator('[aria-controls="store-search"]').click();
   const zeroSearch = page.locator('.ww-search-zero');

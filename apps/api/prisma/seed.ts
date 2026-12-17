@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  await prisma.studio.upsert({where: {slug: 'other'}, create: {slug: 'other', name: 'Studio khác', sortOrder: 9999, isActive: true}, update: {name: 'Studio khác', sortOrder: 9999, isActive: true}});
   // 1. StoreSetting (singleton)
   await prisma.storeSetting.upsert({
     where: { id: 'default' },

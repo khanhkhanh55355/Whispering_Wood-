@@ -11,6 +11,9 @@ export async function create(req: Request, res: Response) {
     data: await service.createOrder(req.body, req.user, {
       ip: requestClientIp(req),
       key: req.get('Idempotency-Key'),
+      turnstileToken: req.get('x-turnstile-token'),
+      turnstileVerified: Boolean(res.locals.turnstileVerified?.checkout),
+      guestOrderToken: req.get('x-guest-order-token'),
     }),
   });
 }
@@ -26,7 +29,6 @@ export async function detail(req: Request, res: Response) {
     data: await service.getOrder(
       String(req.params.orderCode),
       req.user,
-      typeof req.query.contact === 'string' ? req.query.contact : undefined,
       req.get('x-guest-order-token'),
     ),
   });

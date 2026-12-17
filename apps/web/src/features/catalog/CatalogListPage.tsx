@@ -16,6 +16,8 @@ import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
 import { DeckGridFixture } from "@/components/ui/SkeletonFixtures";
 import { resolveCategoryMessageKey } from "./categoryNav";
 
+import { useStoreConfig } from './useStoreConfig';
+
 export const CATALOG_LIMITS = [12, 24, 48] as const;
 
 export const CATALOG_SORTS = ["newest", "bestselling", "price_asc", "price_desc"] as const;
@@ -23,6 +25,7 @@ export const CATALOG_SORTS = ["newest", "bestselling", "price_asc", "price_desc"
 export function CatalogPage() {
   const { locale, t, label } = useLocale();
   const params = useSearchParams();
+  const { config } = useStoreConfig();
   const router = useRouter();
   const [view, setView] = useState<"grid" | "list">("grid");
 
@@ -102,8 +105,10 @@ export function CatalogPage() {
   if (params.get("system")) activeChips.push({ key: "system", text: label(params.get("system")!) });
   if (params.get("stockMode"))
     activeChips.push({ key: "stockMode", text: label(params.get("stockMode")!) });
-  if (params.get("originCountry"))
-    activeChips.push({ key: "originCountry", text: params.get("originCountry")! });
+  if (params.get("studio")) {
+    const studio = config?.studios.find(s => s.slug === params.get("studio"));
+    activeChips.push({ key: "studio", text: studio?.slug === "other" ? t("studioOther") : studio?.name ?? t("studio") });
+  }
   if (params.get("level")) activeChips.push({ key: "level", text: label(params.get("level")!) });
   if (params.get("onSale") === "true") activeChips.push({ key: "onSale", text: t("filterOnSale") });
   if (params.get("hasEdgeFinish") === "true")

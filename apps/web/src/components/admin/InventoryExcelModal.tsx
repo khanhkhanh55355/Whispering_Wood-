@@ -82,7 +82,7 @@ export function InventoryExcelModal({
                 <tbody>
                   {preview.changes.map((c) => (
                     <tr key={c.row}>
-                      <td>{c.sku}</td>
+                      <td>{c.sku}{c.waitingRestockQty > 0 && <p className="ww-error">{copy("waitingRestockHint").replace("{n}", String(c.waitingRestockQty))}</p>}</td>
                       <td>
                         {c.beforeStock ?? copy("erp57")} → {c.afterStock}
                       </td>
@@ -101,7 +101,7 @@ export function InventoryExcelModal({
               state={form.busy ? "loading" : "default"}
               onClick={() => {
                 void form.run(async () => {
-                  const result = await adminApi.importInventory(file!, false);
+                  const result = await adminApi.importInventory(file!, false, preview.dryRunSnapshotHash);
                   setDone(true);
                   const msg = `${copy("saved")}: ${result.data.imported} ${copy("erp54")}`;
                   form.setSuccess(msg);

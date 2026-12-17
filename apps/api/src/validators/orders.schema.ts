@@ -31,7 +31,7 @@ export const basketSchema = z.object({
   items: boundedArray(cartItemSchema, 100, 1),
   shippingMethod: z.enum(['SPX_STANDARD', 'EXPRESS_HCM']).default('SPX_STANDARD'),
   voucherCode: voucherCodeText.optional(),
-  voucherCodes: boundedArray(voucherCodeText, 10).optional(),
+  voucherCodes: boundedArray(voucherCodeText, 2).optional(),
   redeemPoints: z.number().int().min(0).max(2147483647).default(0),
   locale: localeSchema.default('vi'),
 });
@@ -96,15 +96,26 @@ export const sepayWebhookSchema = z
 export type SepayPayload = z.infer<typeof sepayWebhookSchema>;
 export const manualMatchSchema = z
   .object({
-    unmatchedPaymentId: z.string().uuid(),
+    unmatchedPaymentId: z.string().uuid().optional(),
+    unmatchedPaymentIds: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(100)
+      .refine((ids) => new Set(ids).size === ids.length)
+      .optional(),
     orderCode: text,
     reason: z.string().trim().min(1).max(1000),
   })
-  .strict();
+  .strict()
+  .refine(
+    (v) => Boolean(v.unmatchedPaymentId) !== Boolean(v.unmatchedPaymentIds),
+    'Chọn một giao dịch hoặc danh sách giao dịch.',
+  );
 export const refundSchema = z
   .object({
     amount: positiveInt,
     refundReferenceId: text,
+    restoreVoucher: z.boolean().default(false),
     reason: z.string().trim().min(1).max(1000),
   })
   .strict();

@@ -7,7 +7,7 @@ import { useStoreConfig } from './useStoreConfig';
 import { useResource } from './useResource';
 import { catalogApi } from '@/lib/api/catalog.api';
 import { optimizeCloudinaryUrl } from '@/lib/media';
-import { DeckCard, StockLabel } from '@/components/store/DeckCard';
+import { DeckCard } from '@/components/store/DeckCard';
 import { StoreStates } from '@/components/store/StoreStates';
 import { Reviews } from './CatalogPages';
 import { Button } from '@/components/ui/Button';
@@ -16,8 +16,7 @@ import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { DeckGridFixture } from '@/components/ui/SkeletonFixtures';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { activeHeroBanners, resolveBannerText, safeHeroHref } from './heroBanner';
-import { selectEditorialSpotlight, selectForestPicks } from './luxuryHelpers';
-import { formatMoney } from '@/lib/format';
+import { selectForestPicks } from './luxuryHelpers';
 import type { Product } from '@/types/catalog.types';
 
 const HERO_INTERVAL_MS = 6000;
@@ -62,8 +61,8 @@ export function HomePage() {
     },
     `home:${locale}`,
   );
-  const combos = useResource(() => catalogApi.combos({ limit: 3 }).then(r => r.data).catch(() => []), 'home-combos');
-  const spotlight = selectEditorialSpotlight(combos.data ?? [], products.data ?? [], locale);
+  const collector = useResource(() => catalogApi.products({ locale, collectorHighlight: true, sort: 'collector_order', limit: 4 }).then(r => r.data), `home-collector:${locale}`);
+  const forestProducts = products.data?.filter(product => !collector.data?.some(item => item.id === product.id));
   const reviews = useResource(
     async () => {
       const bestsellers = await catalogApi
@@ -341,7 +340,7 @@ export function HomePage() {
         </div>
       </ScrollReveal>
 
-      <section>
+      {(!forestProducts || forestProducts.length > 0) && <section>
         <ScrollReveal>
           <div className="ww-section-head">
             <h2>{t('featured')}</h2>
@@ -351,53 +350,24 @@ export function HomePage() {
         <StoreStates error={products.error} retry={products.retry} empty={products.data?.length === 0} />
         <BoneSkeleton name="store-home-featured" loading={products.loading} fixture={<DeckGridFixture count={3} />}>
           <div className="ww-product-grid">
-            {products.data?.map((product, index) => (
+            {forestProducts?.map((product, index) => (
               <ScrollReveal key={product.id} delayMs={index * 65}>
                 <DeckCard product={product} />
               </ScrollReveal>
             ))}
           </div>
         </BoneSkeleton>
-      </section>
+      </section>}
 
-      {spotlight && (
+      {!!collector.data?.length && (
         <ScrollReveal>
-          <section className="ww-spotlight ww-panel" aria-label={spotlight.title}>
-            <Link data-theme="dark" className="ww-spotlight-media ww-media-frame" href={spotlight.href} aria-label={spotlight.title}>
-              <ProgressiveImage
-                src={spotlight.coverUrl}
-                cloudinaryWidth={960}
-                alt={spotlight.title}
-                width={720}
-                height={540}
-                loading="lazy"
-              />
-              <StockLabel mode={spotlight.stockMode} eta={spotlight.etaText} />
-            </Link>
-            <div className="ww-spotlight-copy">
-              <p className="ww-eyebrow">
-                {t(spotlight.kind === 'COMBO' ? 'spotlightComboEyebrow' : 'spotlightEditionEyebrow')}
-              </p>
-              <h2>
-                <Link href={spotlight.href}>{spotlight.title}</Link>
-              </h2>
-              {spotlight.description && <p className="ww-muted ww-spotlight-desc">{spotlight.description}</p>}
-              <div className="ww-price-row">
-                <span className="ww-price ww-price-large tabular-nums">
-                  {formatMoney(spotlight.price, locale)}
-                  {spotlight.originalPrice && <del>{formatMoney(spotlight.originalPrice, locale)}</del>}
-                </span>
-                {spotlight.savings > 0 && (
-                  <span className="ww-vip tabular-nums">
-                    {t('spotlightSavings').replace('{amount}', formatMoney(spotlight.savings, locale))}
-                  </span>
-                )}
-              </div>
-              <div className="ww-actions">
-                <Link className="ww-button" href={spotlight.href}>
-                  {t('spotlightCta')} ↗
-                </Link>
-              </div>
+          <section className="ww-panel ww-stack" aria-label={t('collectorShowcase')}>
+            <h2>{t('collectorShowcase')}</h2>
+            <div className="ww-product-grid ww-collector-grid">
+              {collector.data.map(product => <div key={product.id} className="ww-stack">
+                <span className="ww-collector-badge">{t(product.collectorBadge === 'OUT_OF_PRINT' ? 'collectorOutOfPrint' : 'collectorLimited')}</span>
+                <DeckCard product={product} />
+              </div>)}
             </div>
           </section>
         </ScrollReveal>

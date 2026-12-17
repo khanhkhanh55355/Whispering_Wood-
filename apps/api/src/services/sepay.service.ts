@@ -1,3 +1,4 @@
+import { updateReviewRating } from './catalog.service';
 import { Prisma, type User } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
@@ -7,7 +8,7 @@ import { sendEmail } from '../integrations/resend.adapter';
 import { logger } from '../lib/logger';
 import type { SepayPayload } from '../validators/orders.schema';
 import { lockOrder, publicOrder, releasePendingBenefits } from './orders.service';
-import { releaseInventory } from './inventory.service';
+import { releaseInventory, reserveInventory } from './inventory.service';
 import { adjustPointsForRefund } from './loyalty.service';
 
 export async function paymentJournal(page: number, limit: number) {
@@ -66,55 +67,172 @@ export async function orderFinance(id: string) {
 async function paymentLock(tx: Prisma.TransactionClient, sepayTxId: string) {
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`sepay:${sepayTxId}`}, 0))::text`;
 }
-export async function handleSepay(payload: SepayPayload) {
-  const payment = normalizeSepay(payload);
-  const paidOrder = await prisma.$transaction(async (tx) => {
-    await paymentLock(tx, payment.sepayTxId);
-    if (
-      (await tx.paymentTransaction.findUnique({ where: { sepayTxId: payment.sepayTxId } })) ||
-      (await tx.unmatchedPayment.findUnique({ where: { sepayTxId: payment.sepayTxId } }))
-    )
-      return null;
-    if (payload.transferType === 'out') return null;
-    const codes = [
-      ...new Set([
-        ...(payload.content.toUpperCase().match(/\bWW[A-Z0-9]+\b/g) ?? []),
-        ...(payload.code?.toUpperCase().startsWith('WW') ? [payload.code.toUpperCase()] : []),
-      ]),
-    ];
-    const orders = await tx.order.findMany({
-      where: { orderCode: { in: codes } },
-      select: { id: true },
+let lastUnmatchedAlertAt: number | undefined;
+async function alertUnmatchedAdmins() {
+  const admins = await prisma.user.findMany({
+    where: { role: 'ADMIN', isDeleted: false, isSuspended: false, deletionScheduledAt: null },
+    select: { email: true },
+  });
+  const now = Date.now();
+  if (
+    !admins.length ||
+    (lastUnmatchedAlertAt !== undefined && now - lastUnmatchedAlertAt < 15 * 60000)
+  )
+    return;
+  lastUnmatchedAlertAt = now;
+  const sent = await Promise.allSettled(
+    admins.map((admin) =>
+      sendEmail('SECURITY_ALERT', admin.email, {
+        event: 'Có giao dịch SEPay chưa khớp cần đối soát thủ công.',
+      }),
+    ),
+  );
+  if (sent.some((result) => result.status === 'rejected'))
+    logger.error('sepay_unmatched_alert_failed');
+}
+function correctDestination(raw: unknown) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return false;
+  const payload = raw as Record<string, unknown>;
+  return (
+    payload.accountNumber === env.SEPAY_ACCOUNT_NUMBER &&
+    typeof payload.gateway === 'string' &&
+    payload.gateway.toLowerCase() === env.SEPAY_BANK_CODE.toLowerCase()
+  );
+}
+async function restoreExpiredBenefits(
+  tx: Prisma.TransactionClient,
+  order: Awaited<ReturnType<typeof lockOrder>>,
+  actor: User,
+) {
+  if (order.userId) {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${order.userId}::uuid FOR UPDATE`;
+    const redeemed = await tx.pointTransaction.aggregate({
+      where: { userId: order.userId, orderId: order.id, type: 'REDEEM_ORDER' },
+      _sum: { points: true },
     });
-    const order = orders.length === 1 ? await lockOrder(tx, orders[0]!.id) : null;
-    const valid =
-      payload.accountNumber === env.SEPAY_ACCOUNT_NUMBER &&
-      payload.gateway.toLowerCase() === env.SEPAY_BANK_CODE.toLowerCase() &&
-      order &&
-      ['PENDING_PAYMENT', 'PENDING_RECONCILE'].includes(order.status) &&
-      (order.status === 'PENDING_RECONCILE' || order.expiresAt > new Date()) &&
-      payment.amount >= order.finalAmount;
-    if (!valid || !order) {
-      await tx.unmatchedPayment.create({
+    const needed = Math.max(0, order.pointsUsed + (redeemed._sum.points ?? 0));
+    if (needed) {
+      const changed = await tx.user.updateMany({
+        where: { id: order.userId, isDeleted: false, availablePoints: { gte: needed } },
+        data: { availablePoints: { decrement: needed } },
+      });
+      if (!changed.count)
+        throw new AppError(
+          409,
+          'INSUFFICIENT_POINTS_FOR_REMATCH',
+          'Không đủ điểm để khôi phục ưu đãi của đơn.',
+        );
+      await tx.pointTransaction.create({
         data: {
-          sepayTxId: payment.sepayTxId,
-          amount: payment.amount,
-          content: payment.content,
-          rawPayload: payload as Prisma.InputJsonObject,
-          receivedAt: payment.paidAt,
+          userId: order.userId,
+          orderId: order.id,
+          type: 'REDEEM_ORDER',
+          points: -needed,
+          note: 'EXPIRED_REMATCH_REDEEM',
         },
       });
-      return null;
     }
-    await tx.paymentTransaction.create({
-      data: { ...payment, orderId: order.id, rawPayload: payload as Prisma.InputJsonObject },
-    });
-    return tx.order.update({
-      where: { id: order.id },
-      data: { status: 'PAID', paymentStatus: 'PAID', paidAt: payment.paidAt },
-      include: { items: true },
-    });
+  }
+  const demand = new Map<string, number>();
+  for (const item of order.items.filter((item) => item.stockModeAtBuy === 'IN_STOCK'))
+    demand.set(item.variantId, (demand.get(item.variantId) ?? 0) + item.quantity);
+  const ledger = await tx.inventoryLog.groupBy({
+    by: ['variantId'],
+    where: { referenceId: order.orderCode },
+    _sum: { delta: true },
   });
+  const needed = [...demand]
+    .map(([variantId, quantity]) => ({
+      variantId,
+      quantity: Math.max(
+        0,
+        quantity + (ledger.find((row) => row.variantId === variantId)?._sum.delta ?? 0),
+      ),
+    }))
+    .filter((item) => item.quantity > 0);
+  try {
+    await reserveInventory(tx, needed, order.orderCode, actor.id);
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'INSUFFICIENT_STOCK')
+      throw new AppError(
+        409,
+        'INSUFFICIENT_STOCK_FOR_REMATCH',
+        'Không đủ tồn kho để khôi phục đơn; vui lòng hoàn tiền hoặc thỏa thuận với khách.',
+      );
+    throw error;
+  }
+  if (order.voucherId)
+    await tx.voucher.update({
+      where: { id: order.voucherId },
+      data: { usedCount: { increment: 1 } },
+    });
+}
+export async function handleSepay(payload: SepayPayload) {
+  const payment = normalizeSepay(payload);
+  let unmatchedCreated = false;
+  const paidOrder = await prisma.$transaction(
+    async (tx) => {
+      await paymentLock(tx, payment.sepayTxId);
+      if (
+        (await tx.paymentTransaction.findUnique({ where: { sepayTxId: payment.sepayTxId } })) ||
+        (await tx.unmatchedPayment.findUnique({ where: { sepayTxId: payment.sepayTxId } }))
+      )
+        return null;
+      if (payload.transferType === 'out') return null;
+      const codes = [
+        ...new Set([
+          ...(payload.content.toUpperCase().match(/\bWW\d{13}[A-F0-9]{8}\b/g) ?? []),
+          ...(payload.code?.toUpperCase().match(/\bWW\d{13}[A-F0-9]{8}\b/g) ?? []),
+        ]),
+      ];
+      const orders = await tx.order.findMany({
+        where: { orderCode: { in: codes } },
+        select: { id: true },
+      });
+      const order = orders.length === 1 ? await lockOrder(tx, orders[0]!.id) : null;
+      const valid =
+        correctDestination(payload) &&
+        order &&
+        ['PENDING_PAYMENT', 'PENDING_RECONCILE'].includes(order.status) &&
+        (order.status === 'PENDING_RECONCILE' ||
+          order.expiresAt.getTime() + 120_000 > Date.now()) &&
+        payment.amount >= order.finalAmount;
+      if (!valid || !order) {
+        await tx.unmatchedPayment.create({
+          data: {
+            sepayTxId: payment.sepayTxId,
+            amount: payment.amount,
+            content: payment.content,
+            rawPayload: payload as Prisma.InputJsonObject,
+            receivedAt: payment.paidAt,
+            status: correctDestination(payload) ? 'UNMATCHED' : 'IGNORED',
+            note: correctDestination(payload)
+              ? null
+              : 'Sai accountNumber hoặc gateway nhận tiền; không được khớp đơn.',
+          },
+        });
+        unmatchedCreated = correctDestination(payload);
+        if (!unmatchedCreated) logger.error('sepay_destination_warning');
+        return null;
+      }
+      await tx.paymentTransaction.create({
+        data: { ...payment, orderId: order.id, rawPayload: payload as Prisma.InputJsonObject },
+      });
+      return tx.order.update({
+        where: { id: order.id },
+        data: { status: 'PAID', paymentStatus: 'PAID', paidAt: payment.paidAt },
+        include: { items: true },
+      });
+    },
+    { maxWait: 10000, timeout: 20000 },
+  );
+  if (unmatchedCreated) {
+    try {
+      await alertUnmatchedAdmins();
+    } catch {
+      logger.error('sepay_unmatched_alert_failed');
+    }
+  }
   if (paidOrder?.customerEmail) {
     try {
       await sendEmail('ORDER_PAID', paidOrder.customerEmail, {
@@ -153,64 +271,92 @@ export async function listUnmatched(page: number, limit: number) {
 }
 export async function matchUnmatched(
   actor: User,
-  unmatchedPaymentId: string,
+  unmatchedPaymentId: string | string[],
   orderCode: string,
   reason: string,
 ) {
-  const order = await prisma.$transaction(async (tx) => {
-    const found = await tx.unmatchedPayment.findUnique({ where: { id: unmatchedPaymentId } });
-    if (!found) throw new AppError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch.');
-    await paymentLock(tx, found.sepayTxId);
-    const payment = await tx.unmatchedPayment.findUniqueOrThrow({ where: { id: found.id } });
-    if (payment.status !== 'UNMATCHED')
-      throw new AppError(409, 'PAYMENT_ALREADY_RESOLVED', 'Giao dịch đã được xử lý.');
-    const target = await tx.order.findUnique({ where: { orderCode }, select: { id: true } });
-    if (!target) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn.');
-    const current = await lockOrder(tx, target.id);
-    if (
-      !['PENDING_PAYMENT', 'PENDING_RECONCILE'].includes(current.status) ||
-      (current.status === 'PENDING_PAYMENT' && current.expiresAt <= new Date()) ||
-      payment.amount < current.finalAmount
-    )
-      throw new AppError(400, 'PAYMENT_CANNOT_MATCH', 'Đơn không còn khả năng nhận giao dịch này.');
-    await tx.paymentTransaction.create({
-      data: {
-        orderId: current.id,
-        sepayTxId: payment.sepayTxId,
-        amount: payment.amount,
-        content: payment.content,
-        rawPayload: payment.rawPayload as Prisma.InputJsonValue,
-        paidAt: payment.receivedAt,
-      },
-    });
-    await tx.unmatchedPayment.update({
-      where: { id: payment.id },
-      data: {
-        status: 'MATCHED',
-        matchedOrderId: current.id,
-        resolvedById: actor.id,
-        resolvedAt: new Date(),
-        note: reason,
-      },
-    });
-    const updated = await tx.order.update({
-      where: { id: current.id },
-      data: { status: 'PAID', paymentStatus: 'PAID', paidAt: payment.receivedAt },
-      include: { items: true },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorId: actor.id,
-        actorRole: actor.role,
-        action: 'SEPAY_MANUAL_MATCH',
-        entityType: 'Order',
-        entityId: current.id,
-        reason,
-        afterJson: { sepayTxId: payment.sepayTxId },
-      },
-    });
-    return { order: updated, actualPaid: payment.amount };
-  });
+  const order = await prisma.$transaction(
+    async (tx) => {
+      const ids =
+        typeof unmatchedPaymentId === 'string' ? [unmatchedPaymentId] : unmatchedPaymentId;
+      if (!ids.length || ids.length > 100 || new Set(ids).size !== ids.length)
+        throw new AppError(400, 'VALIDATION_ERROR', 'Danh sách giao dịch không hợp lệ.');
+      const found = await tx.unmatchedPayment.findMany({
+        where: { id: { in: ids } },
+        orderBy: { sepayTxId: 'asc' },
+      });
+      if (found.length !== ids.length)
+        throw new AppError(404, 'PAYMENT_NOT_FOUND', 'Không tìm thấy giao dịch.');
+      for (const payment of found) await paymentLock(tx, payment.sepayTxId);
+      const payments = await tx.unmatchedPayment.findMany({
+        where: { id: { in: ids } },
+        orderBy: { receivedAt: 'desc' },
+      });
+      if (payments.some((payment) => payment.status !== 'UNMATCHED'))
+        throw new AppError(409, 'PAYMENT_ALREADY_RESOLVED', 'Giao dịch đã được xử lý.');
+      if (payments.some((payment) => !correctDestination(payment.rawPayload)))
+        throw new AppError(400, 'PAYMENT_CANNOT_MATCH', 'Sai tài khoản hoặc ngân hàng nhận tiền.');
+      const totalAmount = payments.reduce((sum, payment) => sum + payment.amount, 0);
+      const receivedAt = payments[0]!.receivedAt;
+      const target = await tx.order.findUnique({ where: { orderCode }, select: { id: true } });
+      if (!target) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn.');
+      const current = await lockOrder(tx, target.id);
+      if (
+        !['PENDING_PAYMENT', 'PENDING_RECONCILE', 'CANCELLED_EXPIRED'].includes(current.status) ||
+        totalAmount < current.finalAmount
+      )
+        throw new AppError(
+          400,
+          'PAYMENT_CANNOT_MATCH',
+          'Đơn không còn khả năng nhận giao dịch này.',
+        );
+      if (current.status === 'CANCELLED_EXPIRED') await restoreExpiredBenefits(tx, current, actor);
+      for (const payment of payments) {
+        await tx.paymentTransaction.create({
+          data: {
+            orderId: current.id,
+            sepayTxId: payment.sepayTxId,
+            amount: payment.amount,
+            content: payment.content,
+            rawPayload: payment.rawPayload as Prisma.InputJsonValue,
+            paidAt: payment.receivedAt,
+          },
+        });
+        await tx.unmatchedPayment.update({
+          where: { id: payment.id },
+          data: {
+            status: 'MATCHED',
+            matchedOrderId: current.id,
+            resolvedById: actor.id,
+            resolvedAt: new Date(),
+            note: reason,
+          },
+        });
+      }
+      const updated = await tx.order.update({
+        where: { id: current.id },
+        data: { status: 'PAID', paymentStatus: 'PAID', paidAt: receivedAt },
+        include: { items: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorId: actor.id,
+          actorRole: actor.role,
+          action: 'SEPAY_MANUAL_MATCH',
+          entityType: 'Order',
+          entityId: current.id,
+          reason,
+          beforeJson: { status: current.status },
+          afterJson: {
+            sepayTxIds: payments.map((payment) => payment.sepayTxId),
+            amount: totalAmount,
+          },
+        },
+      });
+      return { order: updated, actualPaid: totalAmount };
+    },
+    { maxWait: 10000, timeout: 20000 },
+  );
   if (order.order.customerEmail) {
     try {
       await sendEmail('ORDER_PAID', order.order.customerEmail, {
@@ -272,6 +418,7 @@ export async function refundOrder(
   amount: number,
   refundReferenceId: string,
   reason: string,
+  restoreVoucher = false,
 ) {
   return prisma.$transaction(async (tx) => {
     // A bank refund reference cannot be recorded against two different orders concurrently.
@@ -313,6 +460,19 @@ export async function refundOrder(
       data: { orderId, amount, refundReferenceId, reason, createdById: actor.id, pointsRevoked },
     });
     const full = cumulative === actualPaid;
+    const voucherRestored = Boolean(
+      full &&
+      order.status === 'CANCELLED_BY_ADMIN' &&
+      !order.shippedAt &&
+      restoreVoucher &&
+      order.voucherId &&
+      !order.checkoutWarnings.includes('VOUCHER_RESTORED'),
+    );
+    if (voucherRestored)
+      await tx.voucher.updateMany({
+        where: { id: order.voucherId!, usedCount: { gt: 0 } },
+        data: { usedCount: { decrement: 1 } },
+      });
     if (
       full &&
       ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING', 'CANCELLED_BY_ADMIN'].includes(
@@ -325,8 +485,37 @@ export async function refundOrder(
       data: {
         paymentStatus: full ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
         ...(full ? { status: 'REFUNDED' } : {}),
+        ...(voucherRestored ? { checkoutWarnings: { push: 'VOUCHER_RESTORED' } } : {}),
       },
     });
+    if (full && order.userId) {
+      const items = await tx.orderItem.findMany({
+        where: { orderId },
+        select: { variant: { select: { productId: true } } },
+      });
+      const productIds = [...new Set(items.map((item) => item.variant.productId))].sort();
+      for (const productId of productIds) {
+        await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId}::uuid FOR UPDATE`;
+        const other = await tx.orderItem.count({
+          where: {
+            variant: { productId },
+            order: {
+              id: { not: orderId },
+              userId: order.userId,
+              status: 'COMPLETED',
+              paymentStatus: { not: 'REFUNDED' },
+            },
+          },
+        });
+        if (!other) {
+          await tx.review.updateMany({
+            where: { userId: order.userId, productId },
+            data: { isVerified: false, isVisible: false },
+          });
+          await updateReviewRating(tx, productId);
+        }
+      }
+    }
     await tx.auditLog.create({
       data: {
         actorId: actor.id,
@@ -335,7 +524,13 @@ export async function refundOrder(
         entityType: 'Order',
         entityId: orderId,
         reason,
-        afterJson: { amount, refundReferenceId, pointsRevoked },
+        afterJson: {
+          amount,
+          refundReferenceId,
+          pointsRevoked,
+          voucherRestored,
+          voucherId: voucherRestored ? order.voucherId : null,
+        },
       },
     });
     return record;

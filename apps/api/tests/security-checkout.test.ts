@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { prisma } from '../src/lib/prisma';
 import { createApp } from '../src/app';
-it('serializes duplicate checkout keys and enforces five open orders per contact', async () => {
+it('serializes duplicate checkout keys and enforces two open orders per contact', async () => {
   const suffix = randomUUID();
   const category = await prisma.category.upsert({
     where: { code: 'TAROT' },
@@ -67,7 +67,7 @@ it('serializes duplicate checkout keys and enforces five open orders per contact
       .set('Idempotency-Key', key)
       .send({ ...body, street: 'changed' });
     expect(changed.status).toBe(409);
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 1; i++)
       expect(
         (await request(app).post('/api/v1/orders').set('Idempotency-Key', randomUUID()).send(body))
           .status,

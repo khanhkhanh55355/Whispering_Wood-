@@ -8,6 +8,8 @@ import {
   lookupRateLimit,
   checkoutRateLimit,
   previewRateLimit,
+  cancelRateLimit,
+  voucherMissRateLimit,
 } from '../middlewares/rateLimit.middleware';
 import { turnstile } from '../middlewares/turnstile.middleware';
 export const memberOrGuest: RequestHandler = (req, res, next) =>
@@ -17,6 +19,7 @@ ordersRouter.use(optionalAuth, memberOrGuest);
 ordersRouter.post(
   '/preview',
   previewRateLimit,
+  voucherMissRateLimit,
   validate(schema.basketSchema),
   asyncHandler(controller.preview),
 );
@@ -29,19 +32,20 @@ ordersRouter.post(
 ordersRouter.post(
   '/',
   checkoutRateLimit,
+  voucherMissRateLimit,
   turnstile('checkout', true),
   validate(schema.checkoutSchema),
   asyncHandler(controller.create),
 );
 ordersRouter.get(
   '/:orderCode',
+  (req, res, next) => (!req.user ? lookupRateLimit(req, res, next) : next()),
   validate(schema.orderCodeParams, 'params'),
-  validate(schema.guestAccessSchema, 'query'),
-  (req, res, next) => (req.query.contact ? lookupRateLimit(req, res, next) : next()),
   asyncHandler(controller.detail),
 );
 ordersRouter.post(
   '/:orderCode/cancel',
+  cancelRateLimit,
   validate(schema.orderCodeParams, 'params'),
   validate(schema.guestAccessSchema),
   (req, res, next) => (req.body.contact ? lookupRateLimit(req, res, next) : next()),

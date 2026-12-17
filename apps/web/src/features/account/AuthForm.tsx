@@ -6,19 +6,21 @@ import { useRouter } from 'next/navigation';
 import { authApi } from '@/lib/api/auth.api';
 import { AppError } from '@/lib/api/client';
 import { Input } from '@/components/ui/Input';
+import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from '@/components/ui/Button';
 import { useLocale, useAccount } from './AppProviders';
 import { useAuthForm, validPassword, safeNext } from './useAuthForm';
 import { MIN_BIRTHDAY, PHONE_PATTERN, failValidation, isValidPhone, optionalTrimmed, requireTrimmed, todayVn } from '@/lib/validation';
 type GoogleApi = { accounts: { id: { initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void; renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number }) => void } } };
 declare global { interface Window { google?: GoogleApi } }
-function GoogleSignIn() {
+export function GoogleSignIn({ onCredential }: { onCredential?: (credential: string) => Promise<void> } = {}) {
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; const ref = useRef<HTMLDivElement>(null);
   const { acceptSession } = useAccount(); const { t, errorText } = useLocale(); const router = useRouter(); const form = useAuthForm();
   const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (!ready || !clientId || !ref.current || !window.google) return;
     window.google.accounts.id.initialize({ client_id: clientId, callback: response => { void form.run(async () => {
+      if (onCredential) { await onCredential(response.credential); return; }
       const result = await authApi.google({ idToken: response.credential }); acceptSession(result.data);
       router.replace(safeNext(new URLSearchParams(window.location.search).get('next')));
     }); } });
@@ -46,7 +48,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
     {form.error && <div role="alert" className="ww-error"><p>{errorText(form.error)}</p></div>}
     {form.success && <p role="status" className="ww-success">{form.success}</p>}
     <form className="ww-stack" onSubmit={event => {
-      event.preventDefault(); const data = new FormData(event.currentTarget);
+      event.preventDefault(); const data = new FormData(event.currentTarget); if (data.get("website")) return;
       const email = String(data.get('email') ?? '').trim().toLowerCase(); const password = String(data.get('password') ?? '');
       void form.run(async () => {
         if ((mode === 'register' || tokens.reset) && !validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
@@ -66,6 +68,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
         else { await authApi.forgotPassword({ email }); form.setSuccess(t('resetSent')); }
       });
     }}>
+      <Honeypot />
       {mode === 'register' && <Input label={t('fullName')} name="fullName" autoComplete="name" required maxLength={255} />}
       {!tokens.reset && <Input label={t('email')} name="email" type="email" autoComplete="email" required maxLength={254} />}
       {(mode !== 'forgot' || tokens.reset) && <Input label={t('password')} name="password" type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required maxLength={72} hint={mode !== 'login' ? t('passwordHint') : undefined} />}

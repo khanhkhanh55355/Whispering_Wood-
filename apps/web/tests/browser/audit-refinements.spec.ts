@@ -22,7 +22,7 @@ async function fixture(page: Page, options: { member?: boolean; staff?: boolean;
       if (!loggedIn) return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Sign in' } } });
       data = user;
     } else if (path === '/auth/login') { loggedIn = true; data = { user, accessToken: 'fixture-only' }; }
-    else if (path === '/store/config') data = { categories: [{ code: 'TAROT', productCount: 1 }], banners: [] };
+    else if (path === '/store/config') data = { categories: [{ id: 'category-tarot', code: 'TAROT', productCount: 1 }], studios: [{ id: 'studio-forest', slug: 'forest', name: 'Forest Studio', isActive: true, sortOrder: 0 }], banners: [] };
     else if (path === '/products') data = [product];
     else if (path === '/products/audit-tarot') data = product;
     else if (path === '/cart') data = { items: [{ id: 'cart-1', variantId, quantity: 1 }] };
@@ -99,9 +99,9 @@ test('mobile filters start collapsed, can be applied, and targets are at least 4
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('.ww-filter-form')).not.toBeVisible();
   await expect(page.getByRole('heading', { name: product.title })).toBeVisible();
-  await toggle.click(); await page.locator('.ww-filter-chip', { hasText: 'VN' }).click();
+  await toggle.click(); await page.locator('.ww-filter-chip', { hasText: 'Forest Studio' }).click();
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
-  await expect(page).toHaveURL(/originCountry=VN/);
+  await expect(page).toHaveURL(/studio=forest/);
   await expect(page.locator('.ww-filter-form')).not.toBeVisible();
   for (const selector of ['.ww-wishlist-btn', '.ww-view-btn', '.ww-toolbar-select', '.ww-preset-btn']) {
     for (const control of await page.locator(selector).all()) {

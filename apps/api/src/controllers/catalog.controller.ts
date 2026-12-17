@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
 import * as service from '../services/catalog.service';
 import type { z } from 'zod';
-import { catalogQuery, catalogPagination, localeQuery } from '../validators/catalog.schema';
+import {
+  catalogQuery,
+  catalogPagination,
+  localeQuery,
+  productDetailQuery,
+} from '../validators/catalog.schema';
 export async function products(req: Request, res: Response) {
   res.json({
     success: true,
@@ -9,9 +14,10 @@ export async function products(req: Request, res: Response) {
   });
 }
 export async function product(req: Request, res: Response) {
+  const q = productDetailQuery.parse(req.query);
   res.json({
     success: true,
-    data: await service.getProduct(String(req.params.slug), localeQuery.parse(req.query).locale),
+    data: await service.getProduct(String(req.params.slug), q.locale, q.reviewPage, q.reviewLimit),
   });
 }
 export async function combos(req: Request, res: Response) {

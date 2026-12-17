@@ -17,9 +17,7 @@ export async function dashboard() {
     status: { in: ['PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING'] },
   };
   const [
-    payments,
-    refunds,
-    orders,
+    financeRows,
     totalOrders,
     cancelledOrders,
     refundedOrders,
@@ -32,17 +30,12 @@ export async function dashboard() {
     waitlistRows,
   ] = await prisma.$transaction(
     [
-      prisma.paymentTransaction.groupBy({
-        by: ['orderId'],
-        _sum: { amount: true },
-        orderBy: { orderId: 'asc' },
-      }),
-      prisma.refundRecord.groupBy({
-        by: ['orderId'],
-        _sum: { amount: true },
-        orderBy: { orderId: 'asc' },
-      }),
-      prisma.order.findMany({ select: { id: true, finalAmount: true } }),
+      prisma.$queryRaw<{ netRevenue: bigint; netBankCash: bigint }[]>`
+        WITH paid AS (SELECT "orderId", SUM(amount)::bigint AS amount FROM "PaymentTransaction" GROUP BY "orderId"),
+        returned AS (SELECT "orderId", SUM(amount)::bigint AS amount FROM "RefundRecord" GROUP BY "orderId")
+        SELECT COALESCE(SUM(GREATEST(0::bigint,LEAST(o."finalAmount"::bigint,COALESCE(p.amount,0)-COALESCE(r.amount,0)))),0)::bigint AS "netRevenue",
+          (COALESCE(SUM(p.amount),0)-COALESCE(SUM(r.amount),0))::bigint AS "netBankCash"
+        FROM "Order" o LEFT JOIN paid p ON p."orderId"=o.id LEFT JOIN returned r ON r."orderId"=o.id`,
       prisma.order.count(),
       prisma.order.count({
         where: { status: { in: ['CANCELLED_EXPIRED', 'CANCELLED_BY_USER', 'CANCELLED_BY_ADMIN'] } },
@@ -149,20 +142,10 @@ export async function dashboard() {
         a.stockQuantity - b.stockQuantity,
     )
     .slice(0, 25);
-  const paid = new Map(payments.map((row) => [row.orderId, row._sum?.amount ?? 0]));
-  const returned = new Map(refunds.map((row) => [row.orderId, row._sum?.amount ?? 0]));
-  const netRevenue = orders.reduce(
-    (sum, order) =>
-      sum +
-      Math.max(
-        0,
-        Math.min(order.finalAmount, (paid.get(order.id) ?? 0) - (returned.get(order.id) ?? 0)),
-      ),
-    0,
-  );
-  const netBankCash =
-    payments.reduce((sum, row) => sum + (row._sum?.amount ?? 0), 0) -
-    refunds.reduce((sum, row) => sum + (row._sum?.amount ?? 0), 0);
+  const netRevenue = Number(financeRows[0]!.netRevenue),
+    netBankCash = Number(financeRows[0]!.netBankCash);
+  if (!Number.isSafeInteger(netRevenue) || !Number.isSafeInteger(netBankCash))
+    throw new AppError(500, 'METRIC_OVERFLOW', 'T?ng t?i ch?nh v??t gi?i h?n s? nguy?n an to?n.');
   return {
     netRevenue,
     netBankCash,

@@ -2,6 +2,7 @@
 import * as service from '../services/me.service';
 import { publicUser } from '../services/auth.service';
 import { paginationSchema, wishlistQuerySchema } from '../validators/auth.schema';
+import { cookieOptions } from '../lib/cookies';
 export function profile(req: Request, res: Response) {
   res.json({ success: true, data: publicUser(req.user!) });
 }
@@ -9,8 +10,8 @@ export async function updateProfile(req: Request, res: Response) {
   res.json({ success: true, data: await service.updateProfile(req.user!.id, req.body) });
 }
 export async function deleteAccount(req: Request, res: Response) {
-  const data = await service.deleteAccount(req.user!, req.body.password);
-  res.clearCookie('accessToken', { path: '/' }).json({ success: true, data });
+  const data = await service.deleteAccount(req.user!, req.body.password, req.body.googleIdToken);
+  res.clearCookie('accessToken', cookieOptions).json({ success: true, data });
 }
 export async function addresses(req: Request, res: Response) {
   res.json({ success: true, data: await service.listAddresses(req.user!.id) });

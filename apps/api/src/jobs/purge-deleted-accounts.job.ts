@@ -1,7 +1,21 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../lib/logger';
+import { accountDeletionBlocker } from '../services/me.service';
 
 export async function purgeScheduledAccountDeletions(now = new Date()) {
+  await prisma.supportConversation.deleteMany({
+    where: {
+      type: 'LIVE_CHAT',
+      createdAt: { lt: new Date(now.getTime() - 7 * 24 * 3600_000) },
+      messages: { none: {} },
+    },
+  });
+  await prisma.authToken.deleteMany({
+    where: {
+      createdAt: { lt: new Date(now.getTime() - 30 * 24 * 3600_000) },
+      OR: [{ usedAt: { not: null } }, { expiresAt: { lt: now } }],
+    },
+  });
   const candidates = await prisma.user.findMany({
     where: { isDeleted: false, deletionScheduledAt: { lte: now } },
     select: { id: true },
@@ -20,10 +34,12 @@ export async function purgeScheduledAccountDeletions(now = new Date()) {
         current.deletionScheduledAt > now
       )
         return false;
+      if (await accountDeletionBlocker(tx, current)) return false;
       await tx.user.update({
         where: { id: current.id },
         data: {
           email: `deleted-${current.id}@anonymized.invalid`,
+          canonicalEmail: null,
           fullName: 'Tài khoản đã xóa',
           phone: null,
           birthday: null,

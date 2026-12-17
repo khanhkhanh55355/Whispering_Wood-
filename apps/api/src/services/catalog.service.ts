@@ -1,3 +1,8 @@
+import { cachedCatalog } from '../lib/cache';
+import {
+  confirmCloudinaryAssets,
+  rememberCloudinaryAssets,
+} from '../integrations/cloudinary.adapter';
 import { Prisma, type ProductVariant, type Locale, type User } from '@prisma/client';
 import type { z } from 'zod';
 import type { catalogQuery, reviewSchema } from '../validators/catalog.schema';
@@ -9,6 +14,7 @@ import { sendEmail } from '../integrations/resend.adapter';
 
 export const productInclude = {
   category: true,
+  studio: true,
   translations: true,
   variants: { orderBy: { sortOrder: 'asc' as const } },
   media: { orderBy: { sortOrder: 'asc' as const } },
@@ -113,76 +119,118 @@ export const comboView = (combo: ComboWithRelations) => ({
   ...comboAvailability(combo.items),
 });
 
-export async function listProducts(query: z.infer<typeof catalogQuery>) {
-  const where: Prisma.ProductWhereInput = { isPublished: true };
-  if (query.q)
-    where.OR = [
-      { titleVi: { contains: query.q, mode: 'insensitive' } },
-      { titleEn: { contains: query.q, mode: 'insensitive' } },
-      { translations: { some: { title: { contains: query.q, mode: 'insensitive' } } } },
-      { variants: { some: { isActive: true, sku: { contains: query.q, mode: 'insensitive' } } } },
-    ];
-  if (query.category)
-    where.category = {
-      OR: [
-        { slug: query.category },
-        ...(['TAROT', 'ORACLE', 'LENORMAND', 'ACCESSORY', 'OTHER'].includes(query.category)
-          ? [{ code: query.category as 'TAROT' | 'ORACLE' | 'LENORMAND' | 'ACCESSORY' | 'OTHER' }]
-          : []),
-      ],
-    };
-  if (query.originCountry) where.originCountry = query.originCountry;
-  if (query.isOwnBrand !== undefined) where.isOwnBrand = query.isOwnBrand;
-  if (query.system) where.tarotSystem = query.system;
-  if (query.level) where.skillLevel = query.level;
-  for (const key of ['publisher', 'author', 'illustrator'] as const)
-    if (query[key]) where[key] = { contains: query[key], mode: 'insensitive' };
-  if (query.tags?.length)
-    where.AND = query.tags.map((tag) => ({ tags: { some: { tag: { slug: tag } } } }));
-  const products = await prisma.product.findMany({
-    where,
-    include: productInclude,
-    orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-  });
-  const filtered = products.filter((p) =>
-    p.variants.some((v) => {
-      if (!v.isActive) return false;
-      if (query.stockMode && stockMode(v) !== query.stockMode) return false;
-      const priceInfo = variantPrice(v);
-      if (query.onSale !== undefined && priceInfo.isOnSale !== query.onSale) return false;
-      if (
-        query.hasEdgeFinish !== undefined &&
-        Boolean(v.edgeFinish?.trim()) !== query.hasEdgeFinish
-      )
-        return false;
-      return (
-        priceInfo.effectivePrice >= (query.minPrice ?? 0) &&
-        priceInfo.effectivePrice <= (query.maxPrice ?? 2147483647)
-      );
-    }),
-  );
-  const minPrice = (p: ProductWithRelations) =>
-    Math.min(...p.variants.filter((v) => v.isActive).map((v) => variantPrice(v).effectivePrice));
-  if (query.sort === 'bestselling') filtered.sort((a, b) => b.soldCount - a.soldCount);
-  if (query.sort === 'price_asc') filtered.sort((a, b) => minPrice(a) - minPrice(b));
-  if (query.sort === 'price_desc') filtered.sort((a, b) => minPrice(b) - minPrice(a));
-  return {
-    data: filtered
-      .slice((query.page - 1) * query.limit, query.page * query.limit)
-      .map((p) => productView(p, query.locale)),
-    meta: { page: query.page, limit: query.limit, total: filtered.length },
-  };
+export function listProducts(query: z.infer<typeof catalogQuery>) {
+  return cachedCatalog(`products:${JSON.stringify(query)}`, () => loadProducts(query));
 }
-export async function getProduct(slug: string, locale: Locale) {
+async function loadProducts(query: z.infer<typeof catalogQuery>) {
+  const now = new Date();
+  const sale = Prisma.sql`(v."salePrice" IS NOT NULL AND v."salePrice" < v.price AND
+    (v."saleStartAt" IS NULL OR v."saleStartAt" <= ${now}) AND (v."saleEndAt" IS NULL OR v."saleEndAt" > ${now}))`;
+  const price = Prisma.sql`(CASE WHEN ${sale} THEN v."salePrice" ELSE v.price END)`;
+  const filters: Prisma.Sql[] = [Prisma.sql`p."isPublished" = TRUE`];
+  const like = (value: string) => `%${value.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  if (query.q) {
+    const q = like(query.q);
+    filters.push(Prisma.sql`(p."titleVi" ILIKE ${q} OR p."titleEn" ILIKE ${q} OR
+    EXISTS(SELECT 1 FROM "ProductTranslation" tr WHERE tr."productId"=p.id AND tr.title ILIKE ${q}) OR
+    EXISTS(SELECT 1 FROM "ProductVariant" vs WHERE vs."productId"=p.id AND vs."isActive" AND vs.sku ILIKE ${q}))`);
+  }
+  if (query.category)
+    filters.push(
+      Prisma.sql`EXISTS(SELECT 1 FROM "Category" c WHERE c.id=p."categoryId" AND (c.slug=${query.category} OR c.code::text=${query.category}))`,
+    );
+  if (query.originCountry) filters.push(Prisma.sql`p."originCountry"::text=${query.originCountry}`);
+  if (query.isOwnBrand !== undefined) filters.push(Prisma.sql`p."isOwnBrand"=${query.isOwnBrand}`);
+  if (query.system) filters.push(Prisma.sql`p."tarotSystem"::text=${query.system}`);
+  if (query.level) filters.push(Prisma.sql`p."skillLevel"::text=${query.level}`);
+  for (const key of ['publisher', 'author', 'illustrator'] as const)
+    if (query[key]) filters.push(Prisma.sql`${Prisma.raw(`p."${key}"`)} ILIKE ${like(query[key])}`);
+  if (query.studio)
+    filters.push(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(query.studio)
+        ? Prisma.sql`p."studioId"=${query.studio}::uuid`
+        : Prisma.sql`EXISTS(SELECT 1 FROM "Studio" s WHERE s.id=p."studioId" AND s.slug=${query.studio})`,
+    );
+  for (const tag of query.tags ?? [])
+    filters.push(
+      Prisma.sql`EXISTS(SELECT 1 FROM "ProductTag" pt JOIN "Tag" t ON t.id=pt."tagId" WHERE pt."productId"=p.id AND t.slug=${tag})`,
+    );
+  if (query.collectorHighlight !== undefined)
+    filters.push(Prisma.sql`p."isCollectorHighlight"=${query.collectorHighlight}`);
+  if (query.collectorHighlight)
+    filters.push(
+      Prisma.sql`EXISTS(SELECT 1 FROM "ProductVariant" cv WHERE cv."productId"=p.id AND cv."isActive" AND NOT cv."isPreOrder" AND cv."stockQuantity">0)`,
+    );
+  const variant: Prisma.Sql[] = [Prisma.sql`v."productId"=p.id AND v."isActive"`];
+  if (query.stockMode) {
+    const modes = {
+      IN_STOCK: Prisma.sql`NOT v."isPreOrder" AND v."stockQuantity">0`,
+      PRE_ORDER: Prisma.sql`v."isPreOrder"`,
+      ORDER: Prisma.sql`NOT v."isPreOrder" AND v."stockQuantity"<=0 AND v."allowOrder"`,
+      OUT_OF_STOCK: Prisma.sql`NOT v."isPreOrder" AND v."stockQuantity"<=0 AND NOT v."allowOrder"`,
+    };
+    variant.push(modes[query.stockMode]);
+  }
+  if (query.onSale !== undefined) variant.push(Prisma.sql`${sale} = ${query.onSale}`);
+  if (query.hasEdgeFinish !== undefined)
+    variant.push(
+      Prisma.sql`(LENGTH(BTRIM(COALESCE(v."edgeFinish",'')))>0) = ${query.hasEdgeFinish}`,
+    );
+  if (query.minPrice !== undefined) variant.push(Prisma.sql`${price} >= ${query.minPrice}`);
+  if (query.maxPrice !== undefined) variant.push(Prisma.sql`${price} <= ${query.maxPrice}`);
+  filters.push(
+    Prisma.sql`EXISTS(SELECT 1 FROM "ProductVariant" v WHERE ${Prisma.join(variant, ' AND ')})`,
+  );
+  const where = Prisma.join(filters, ' AND ');
+  const minPrice = Prisma.sql`(SELECT MIN(${price}) FROM "ProductVariant" v WHERE v."productId"=p.id AND v."isActive")`;
+  const sorting = {
+    newest: Prisma.sql`p."createdAt" DESC`,
+    bestselling: Prisma.sql`p."soldCount" DESC`,
+    price_asc: Prisma.sql`${minPrice} ASC`,
+    price_desc: Prisma.sql`${minPrice} DESC`,
+    collector_order: Prisma.sql`p."collectorSortOrder" ASC`,
+  };
+  return prisma.$transaction(
+    async (tx) => {
+      const totals = await tx.$queryRaw<{ total: bigint }[]>(
+        Prisma.sql`SELECT COUNT(*)::bigint AS total FROM "Product" p WHERE ${where}`,
+      );
+      const ids = await tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT p.id FROM "Product" p WHERE ${where} ORDER BY ${sorting[query.sort]},p.id ASC LIMIT ${query.limit} OFFSET ${(query.page - 1) * query.limit}`,
+      );
+      const rows = ids.length
+        ? await tx.product.findMany({
+            where: { id: { in: ids.map((p) => p.id) } },
+            include: productInclude,
+            take: query.limit,
+          })
+        : [];
+      const products = new Map(rows.map((p) => [p.id, p]));
+      return {
+        data: ids.map((p) => productView(products.get(p.id)!, query.locale)),
+        meta: { page: query.page, limit: query.limit, total: Number(totals[0]!.total) },
+      };
+    },
+    { isolationLevel: 'RepeatableRead' },
+  );
+}
+export function getProduct(slug: string, locale: Locale, reviewPage = 1, reviewLimit = 20) {
+  return cachedCatalog(`product:${JSON.stringify([slug, locale, reviewPage, reviewLimit])}`, () =>
+    loadProduct(slug, locale, reviewPage, reviewLimit),
+  );
+}
+async function loadProduct(slug: string, locale: Locale, reviewPage: number, reviewLimit: number) {
   const product = await prisma.product.findFirst({
     where: { slug, isPublished: true },
     include: productInclude,
   });
   if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
-  const [reviews, relatedCandidates, relatedComboRows] = await Promise.all([
+  const [reviews, relatedCandidates, relatedComboRows, reviewTotal] = await Promise.all([
     prisma.review.findMany({
       where: { productId: product.id, isVisible: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+      skip: (reviewPage - 1) * reviewLimit,
+      take: reviewLimit,
       select: {
         id: true,
         authorName: true,
@@ -209,6 +257,7 @@ export async function getProduct(slug: string, locale: Locale) {
       orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       take: 4,
     }),
+    prisma.review.count({ where: { productId: product.id, isVisible: true } }),
   ]);
   const rankedRelated = [...relatedCandidates]
     .sort((a, b) => {
@@ -221,6 +270,7 @@ export async function getProduct(slug: string, locale: Locale) {
   return {
     ...productView(product, locale),
     reviews,
+    reviewsMeta: { page: reviewPage, limit: reviewLimit, total: reviewTotal },
     relatedProducts: rankedRelated.map((p) => productView(p, locale)),
     relatedCombos: relatedComboRows.map(comboView),
   };
@@ -240,16 +290,34 @@ export async function subscribeBackInStock(
   if (stockMode(variant) !== 'OUT_OF_STOCK')
     throw new AppError(400, 'VARIANT_AVAILABLE', 'Phiên bản này hiện đã có thể đặt mua.');
   const normalizedEmail = email.trim().toLowerCase();
-  const sub = await prisma.backInStockSubscription.upsert({
-    where: { variantId_email: { variantId, email: normalizedEmail } },
-    create: {
-      variantId,
-      email: normalizedEmail,
-      locale,
-      userId: user?.id ?? null,
-      notifiedAt: null,
-    },
-    update: { locale, notifiedAt: null, ...(user?.id ? { userId: user.id } : {}) },
+  const sub = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`restock:${normalizedEmail}`}, 0))::text`;
+    const existing = await tx.backInStockSubscription.findUnique({
+      where: { variantId_email: { variantId, email: normalizedEmail } },
+    });
+    if (!existing || existing.notifiedAt) {
+      if (
+        (await tx.backInStockSubscription.count({
+          where: { email: normalizedEmail, notifiedAt: null },
+        })) >= 20
+      )
+        throw new AppError(
+          409,
+          'BACK_IN_STOCK_LIMIT_REACHED',
+          'Mỗi email chỉ được chờ tối đa 20 phiên bản.',
+        );
+    }
+    return tx.backInStockSubscription.upsert({
+      where: { variantId_email: { variantId, email: normalizedEmail } },
+      create: {
+        variantId,
+        email: normalizedEmail,
+        locale,
+        userId: user?.id ?? null,
+        notifiedAt: null,
+      },
+      update: { locale, notifiedAt: null, ...(user?.id ? { userId: user.id } : {}) },
+    });
   });
   return { id: sub.id, variantId: sub.variantId, email: sub.email, subscribed: true };
 }
@@ -272,7 +340,11 @@ export async function notifyBackInStock(variantIds: string[]) {
     const subs = await prisma.backInStockSubscription.findMany({
       where: { variantId: variant.id, notifiedAt: null },
     });
-    if (!subs.length) continue;
+    if (
+      !subs.length ||
+      variant.stockQuantity - (await waitingRestockQuantity(prisma, variant.id)) <= 0
+    )
+      continue;
     const now = new Date();
     const link = `${origin}/san-pham/${variant.product.slug}?variant=${encodeURIComponent(variant.slug)}`;
     for (const sub of subs) {
@@ -281,7 +353,6 @@ export async function notifyBackInStock(variantIds: string[]) {
         data: { notifiedAt: now },
       });
       if (!claimed.count) continue;
-      notified += 1;
       try {
         await sendEmail('BACK_IN_STOCK', sub.email, {
           productTitle:
@@ -291,14 +362,24 @@ export async function notifyBackInStock(variantIds: string[]) {
           variantName: sub.locale === 'en' ? variant.nameEn || variant.nameVi : variant.nameVi,
           link,
         });
-      } catch {
+        notified++;
+      } catch (error) {
+        await prisma.backInStockSubscription.updateMany({
+          where: { id: sub.id, notifiedAt: now },
+          data: { notifiedAt: null },
+        });
+        if (error instanceof AppError && error.code === 'BACK_IN_STOCK_DAILY_LIMIT')
+          return notified;
         logger.error('back_in_stock_email_failed');
       }
     }
   }
   return notified;
 }
-export async function listCombos(page: number, limit: number) {
+export function listCombos(page: number, limit: number) {
+  return cachedCatalog(`combos:${page}:${limit}`, () => loadlistCombos(page, limit));
+}
+async function loadlistCombos(page: number, limit: number) {
   const [combos, total] = await prisma.$transaction([
     prisma.combo.findMany({
       where: { isPublished: true },
@@ -319,8 +400,12 @@ export async function getCombo(slug: string) {
   if (!combo) throw new AppError(404, 'COMBO_NOT_FOUND', 'Không tìm thấy Combo.');
   return comboView(combo);
 }
-export async function storeConfig() {
-  const [settings, categories, banners] = await Promise.all([
+export function storeConfig() {
+  return cachedCatalog('config', loadStoreConfig);
+}
+async function loadStoreConfig() {
+  await ensureDefaultStudio();
+  const [settings, categories, banners, studios] = await Promise.all([
     prisma.storeSetting.findUnique({ where: { id: 'default' } }),
     prisma.category.findMany({
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -330,6 +415,11 @@ export async function storeConfig() {
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     }),
+    prisma.studio.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      include: { _count: { select: { products: { where: { isPublished: true } } } } },
+    }),
   ]);
   return {
     isMaintenanceMode: settings?.isMaintenanceMode ?? false,
@@ -337,13 +427,19 @@ export async function storeConfig() {
     messengerPageUrl: settings?.messengerPageUrl ?? null,
     b2bHotline: settings?.b2bHotline ?? null,
     banners,
+    studios: studios.map(({ _count, ...studio }) => ({ ...studio, productCount: _count.products })),
     categories: categories.map(({ _count, ...category }) => ({
       ...category,
       productCount: _count.products,
     })),
   };
 }
-export async function getPolicy(slug: string, locale: Locale) {
+export function getPolicy(slug: string, locale: Locale) {
+  return cachedCatalog(`policy:${JSON.stringify([slug, locale])}`, () =>
+    loadgetPolicy(slug, locale),
+  );
+}
+async function loadgetPolicy(slug: string, locale: Locale) {
   const policy = await prisma.policyPage.findUnique({
     where: { slug },
     include: { translations: true },
@@ -379,33 +475,127 @@ export async function createReview(
   productId: string,
   input: z.infer<typeof reviewSchema>,
 ) {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId}::uuid FOR UPDATE`;
-    if (!(await tx.product.findFirst({ where: { id: productId, isPublished: true } })))
-      throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
-    const purchased = await tx.orderItem.count({
-      where: { variant: { productId }, order: { userId: user.id, status: 'COMPLETED' } },
+  return prisma
+    .$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM "Product" WHERE id = ${productId}::uuid FOR UPDATE`;
+      if (!(await tx.product.findFirst({ where: { id: productId, isPublished: true } })))
+        throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+      const purchased = await tx.orderItem.count({
+        where: {
+          variant: { productId },
+          order: { userId: user.id, status: 'COMPLETED', paymentStatus: { not: 'REFUNDED' } },
+        },
+      });
+      if (!purchased)
+        throw new AppError(403, 'REVIEW_PURCHASE_REQUIRED', 'Chỉ khách đã mua mới được đánh giá.');
+      if (await tx.review.findFirst({ where: { userId: user.id, productId } }))
+        throw new AppError(409, 'REVIEW_ALREADY_EXISTS', 'Bạn đã đánh giá sản phẩm này.');
+      await rememberCloudinaryAssets(tx, input.mediaUrls ?? []);
+      const review = await tx.review.create({
+        data: {
+          ...input,
+          userId: user.id,
+          productId,
+          authorName: user.fullName,
+          isVerified: purchased > 0,
+          isVisible: purchased > 0,
+        },
+      });
+      await updateReviewRating(tx, productId);
+      return {
+        id: review.id,
+        authorName: review.authorName,
+        rating: review.rating,
+        comment: review.comment,
+        mediaUrls: review.mediaUrls,
+        isVerified: review.isVerified,
+        isVisible: review.isVisible,
+        createdAt: review.createdAt,
+      };
+    })
+    .then((review) => {
+      confirmCloudinaryAssets(input.mediaUrls ?? []);
+      return review;
+    })
+    .catch((error) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new AppError(409, 'REVIEW_ALREADY_EXISTS', 'Bạn đã đánh giá sản phẩm này.');
+      throw error;
     });
-    const review = await tx.review.create({
-      data: {
-        ...input,
-        userId: user.id,
-        productId,
-        authorName: user.fullName,
-        isVerified: purchased > 0,
-        isVisible: purchased > 0,
-      },
-    });
-    await updateReviewRating(tx, productId);
-    return {
-      id: review.id,
-      authorName: review.authorName,
-      rating: review.rating,
-      comment: review.comment,
-      mediaUrls: review.mediaUrls,
-      isVerified: review.isVerified,
-      isVisible: review.isVisible,
-      createdAt: review.createdAt,
-    };
+}
+
+export async function waitingRestockQuantity(
+  tx: Pick<Prisma.TransactionClient, 'orderItem'>,
+  variantId: string,
+) {
+  return (
+    (
+      await tx.orderItem.aggregate({
+        where: {
+          variantId,
+          stockModeAtBuy: { not: 'IN_STOCK' },
+          order: { status: 'WAITING_RESTOCK' },
+        },
+        _sum: { quantity: true },
+      })
+    )._sum.quantity ?? 0
+  );
+}
+const restockQueue = new Set<string>();
+let restockWorkers = 0;
+const restockIdle: (() => void)[] = [];
+export function enqueueBackInStock(ids: string[]) {
+  ids.forEach((id) => restockQueue.add(id));
+  setImmediate(pumpRestockQueue);
+}
+function pumpRestockQueue() {
+  while (restockWorkers < 5 && restockQueue.size) {
+    const id = restockQueue.values().next().value!;
+    restockQueue.delete(id);
+    restockWorkers++;
+    void notifyBackInStock([id])
+      .catch(() => logger.error('back_in_stock_job_failed'))
+      .finally(() => {
+        restockWorkers--;
+        pumpRestockQueue();
+        if (!restockWorkers && !restockQueue.size)
+          restockIdle.splice(0).forEach((resolve) => resolve());
+      });
+  }
+}
+export async function drainBackInStockQueue() {
+  if (!restockWorkers && !restockQueue.size) return;
+  await new Promise<void>((resolve) => restockIdle.push(resolve));
+}
+
+export async function ensureDefaultStudio() {
+  const found = await prisma.studio.findUnique({ where: { slug: 'other' } });
+  return (
+    found ??
+    prisma.studio.upsert({
+      where: { slug: 'other' },
+      create: { slug: 'other', name: 'Studio khác', sortOrder: 9999, isActive: true },
+      update: {},
+    })
+  );
+}
+// Product -> Variant lock order matches Admin and checkout. Different SKUs on one product
+// must serialize, otherwise two transactions can each see the other SKU's pre-commit stock.
+export async function lockInventoryProducts(tx: Prisma.TransactionClient, variantIds: string[]) {
+  if (!variantIds.length) return;
+  await tx.$queryRaw(Prisma.sql`SELECT p.id FROM "Product" p WHERE p.id IN
+    (SELECT "productId" FROM "ProductVariant" WHERE id IN (${Prisma.join(variantIds.map((id) => Prisma.sql`${id}::uuid`))})) ORDER BY p.id FOR UPDATE`);
+}
+export async function disableUnavailableHighlights(
+  tx: Prisma.TransactionClient,
+  productIds: string[],
+) {
+  await tx.product.updateMany({
+    where: {
+      id: { in: [...new Set(productIds)] },
+      isCollectorHighlight: true,
+      variants: { none: { isActive: true, isPreOrder: false, stockQuantity: { gt: 0 } } },
+    },
+    data: { isCollectorHighlight: false },
   });
 }

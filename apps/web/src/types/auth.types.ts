@@ -12,7 +12,7 @@ export interface EmailRequest { email: string }
 export interface TokenRequest { token: string }
 export interface ResetPasswordRequest extends TokenRequest { password: string }
 export interface ChangePasswordRequest { currentPassword: string; password: string }
-export interface DeleteAccountRequest { password: string }
+export type DeleteAccountRequest = { password: string; googleIdToken?: never } | { googleIdToken: string; password?: never };
 export interface DeleteAccountResult { deletionScheduledAt: ISODate }
 export interface UpdateProfileRequest { fullName?: string; phone?: string | null; birthday?: ISODate | null; preferredLocale?: Locale }
 export interface AddressInput { fullName: string; phone: string; province: string; district: string; ward: string; street: string; isDefault?: boolean }

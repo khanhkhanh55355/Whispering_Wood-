@@ -9,6 +9,7 @@ import { stockMode, variantPrice } from './catalog.service';
 import { publicUser } from './auth.service';
 import { saveAddressInTransaction } from './me.service';
 import { sendEmail } from '../integrations/resend.adapter';
+import { countDeckQuantity } from './pricing.service';
 import { spxTrackingUrl } from '../integrations/shipping.adapter';
 import type {
   staffOrderQuery,
@@ -345,13 +346,12 @@ export async function shippingInfo(
         'EXPRESS_HCM_OUT_OF_AREA',
         'Hỏa tốc chỉ áp dụng tại TP. Hồ Chí Minh.',
       );
+    const deckQuantity = await countDeckQuantity(tx, order.items);
     const updated = await tx.order.update({
       where: { id },
       data: {
         ...data,
-        isFreeShipApplied:
-          shippingMethod === 'SPX_STANDARD' &&
-          order.items.reduce((sum, item) => sum + item.quantity, 0) >= 2,
+        isFreeShipApplied: shippingMethod === 'SPX_STANDARD' && deckQuantity >= 2,
       },
       include: { items: true },
     });

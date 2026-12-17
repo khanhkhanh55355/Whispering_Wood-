@@ -51,7 +51,7 @@ export async function matchPayment(req: Request, res: Response) {
     success: true,
     data: await payments.matchUnmatched(
       req.user!,
-      req.body.unmatchedPaymentId,
+      req.body.unmatchedPaymentIds ?? req.body.unmatchedPaymentId,
       req.body.orderCode,
       req.body.reason,
     ),
@@ -66,6 +66,7 @@ export async function refundOrder(req: Request, res: Response) {
       req.body.amount,
       req.body.refundReferenceId,
       req.body.reason,
+      req.body.restoreVoucher,
     ),
   });
 }
@@ -305,7 +306,10 @@ export async function auditLogs(req: Request, res: Response) {
   res.json({ success: true, ...(await service.listAuditLogs(q.page, q.limit)) });
 }
 export async function importExcel(req: Request, res: Response) {
-  const { dryRun } = req.query as unknown as { dryRun: boolean };
+  const { dryRun, dryRunSnapshotHash } = req.query as unknown as {
+    dryRun: boolean;
+    dryRunSnapshotHash?: string;
+  };
   const format = req.is('text/csv') ? 'csv' : 'xlsx';
   res.json({
     success: true,
@@ -314,6 +318,7 @@ export async function importExcel(req: Request, res: Response) {
       Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0),
       format,
       dryRun,
+      dryRunSnapshotHash,
     ),
   });
 }
@@ -328,4 +333,24 @@ export async function exportExcel(req: Request, res: Response) {
   );
   res.set('Content-Disposition', `attachment; filename="whispering-inventory.${format}"`);
   res.send(buffer);
+}
+
+export async function studios(req: Request, res: Response) {
+  const q = catalogPagination.parse(req.query);
+  res.json({ success: true, ...(await service.listStudios(q.page, q.limit)) });
+}
+export async function studio(req: Request, res: Response) {
+  res.json({ success: true, data: await service.getStudio(String(req.params.id)) });
+}
+export async function createStudio(req: Request, res: Response) {
+  res.status(201).json({ success: true, data: await service.createStudio(req.user!, req.body) });
+}
+export async function changeStudio(req: Request, res: Response) {
+  res.json({
+    success: true,
+    data: await service.changeStudio(req.user!, String(req.params.id), req.body),
+  });
+}
+export async function deleteStudio(_req: Request, res: Response) {
+  res.json({ success: true, data: await service.deleteStudio() });
 }

@@ -7,6 +7,7 @@ import { ProductGeneralTab } from "./product-editor/ProductGeneralTab";
 import { ProductVariantsTab } from "./product-editor/ProductVariantsTab";
 import { ProductTranslationsTab } from "./product-editor/ProductTranslationsTab";
 import { ProductMediaTab } from "./product-editor/ProductMediaTab";
+import { ProductTagsTab } from "./product-editor/ProductTagsTab";
 export function ProductEditor(props: ProductEditorProps) {
   const {
     id,
@@ -60,6 +61,7 @@ export function ProductEditor(props: ProductEditorProps) {
           active={tab}
           onSelect={requestTabChange}
           tabs={[
+            { key: "tags", label: copy("tags"), disabled: newProduct },
             {
               key: "general",
               label: copy("erpProdTabGeneral"),
@@ -164,6 +166,7 @@ export function ProductEditor(props: ProductEditorProps) {
           />
         )}
 
+        {current && tab === "tags" && <ProductTagsTab key={current.id} product={current} saved={refresh} />}
         {current && tab === "media" && (
           <ProductMediaTab
             id={id}

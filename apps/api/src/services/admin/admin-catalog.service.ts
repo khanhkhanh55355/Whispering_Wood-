@@ -1,5 +1,5 @@
 import { signMediaUpload } from '../../integrations/cloudinary.adapter';
-import { type User } from '@prisma/client';
+import { Prisma, type User } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/errors';
@@ -10,7 +10,9 @@ import {
   comboInclude,
   comboView,
   updateReviewRating,
-  notifyBackInStock,
+  enqueueBackInStock,
+  ensureDefaultStudio,
+  disableUnavailableHighlights,
 } from '.././catalog.service';
 import { catalogAudit, catalogWrite, lockProduct, validatePublication } from './admin-shared';
 
@@ -25,7 +27,9 @@ export async function createProduct(
   input: z.infer<typeof schema.productCreateSchema>,
 ) {
   return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(5102017)::text`;
     const { variants, translations, media, tagIds, ...data } = input;
+    data.publisher = await studioPublisher(tx, data.studioId ?? null);
     if (media?.some((m) => m.variantId))
       throw new AppError(
         400,
@@ -42,6 +46,7 @@ export async function createProduct(
       },
       include: productInclude,
     });
+    await validateCollector(tx, product.id);
     await validatePublication(tx, product.id);
     for (const variant of product.variants)
       if (variant.stockQuantity)
@@ -65,8 +70,21 @@ export async function changeProduct(
   input: z.infer<typeof schema.productPatchSchema>,
 ) {
   return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(5102017)::text`;
     const before = await lockProduct(tx, id);
-    const after = await tx.product.update({ where: { id }, data: input, include: productInclude });
+    const publisher = await studioPublisher(
+      tx,
+      input.studioId === undefined ? before.studioId : input.studioId,
+    );
+    const data = {
+      ...input,
+      publisher,
+      ...(input.isPublished === false && input.isCollectorHighlight !== true
+        ? { isCollectorHighlight: false }
+        : {}),
+    };
+    const after = await tx.product.update({ where: { id }, data, include: productInclude });
+    await validateCollector(tx, id);
     await validatePublication(tx, id);
     await catalogAudit(tx, actor, 'PRODUCT_UPDATE', 'Product', id, before, after);
     return productView(after, 'vi', true);
@@ -129,11 +147,12 @@ export async function changeVariant(
       throw new AppError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy biến thể của sản phẩm.');
     schema.validateVariant({ ...before, ...input });
     const after = await tx.productVariant.update({ where: { id }, data: input });
+    await disableUnavailableHighlights(tx, [productId]);
     await validatePublication(tx, productId);
     await catalogAudit(tx, actor, 'VARIANT_UPDATE', 'ProductVariant', id, before, after);
     return { after, restocked: before.stockQuantity <= 0 && after.stockQuantity > 0 };
   });
-  if (result.restocked) await notifyBackInStock([id]);
+  if (result.restocked) enqueueBackInStock([id]);
   return result.after;
 }
 
@@ -153,6 +172,7 @@ export async function deleteVariant(actor: User, productId: string, id: string) 
         'Biến thể có lịch sử đơn hàng hoặc đang thuộc Combo; hãy tắt hoạt động.',
       );
     await tx.productVariant.delete({ where: { id } });
+    await disableUnavailableHighlights(tx, [productId]);
     await validatePublication(tx, productId);
     await catalogAudit(tx, actor, 'VARIANT_DELETE', 'ProductVariant', id, before);
     return null;
@@ -456,4 +476,124 @@ export async function signAdminMedia(input: {
     folder = `whispering/products${input.productId ? `/${input.productId}` : ''}`;
   }
   return signMediaUpload(folder, input.mimeType, input.sizeBytes);
+}
+
+async function studioPublisher(tx: Prisma.TransactionClient, studioId: string | null) {
+  if (!studioId) return null;
+  const studio = await tx.studio.findUnique({ where: { id: studioId } });
+  if (!studio) throw new AppError(404, 'STUDIO_NOT_FOUND', 'Không tìm thấy Studio.');
+  return studio.name;
+}
+async function validateCollector(tx: Prisma.TransactionClient, id: string) {
+  const product = await tx.product.findUniqueOrThrow({
+    where: { id },
+    include: {
+      variants: { where: { isActive: true, isPreOrder: false, stockQuantity: { gt: 0 } }, take: 1 },
+    },
+  });
+  if (
+    product.isCollectorHighlight &&
+    (!product.collectorBadge || !product.isPublished || !product.variants.length)
+  )
+    throw new AppError(
+      400,
+      'COLLECTOR_REQUIRES_IN_STOCK',
+      'Trưng bày Collector cần nhãn và sản phẩm đang mở bán có tồn sẵn.',
+    );
+}
+export async function listStudios(page: number, limit: number) {
+  await ensureDefaultStudio();
+  const [data, total] = await prisma.$transaction([
+    prisma.studio.findMany({
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.studio.count(),
+  ]);
+  return { data, meta: { page, limit, total } };
+}
+export async function getStudio(id: string) {
+  const studio = await prisma.studio.findUnique({ where: { id } });
+  if (!studio) throw new AppError(404, 'STUDIO_NOT_FOUND', 'Không tìm thấy Studio.');
+  return studio;
+}
+export async function createStudio(actor: User, input: z.infer<typeof schema.studioSchema>) {
+  return catalogWrite(async (tx) => {
+    try {
+      if (
+        await tx.studio.findFirst({
+          where: {
+            OR: [
+              { name: { equals: input.name, mode: 'insensitive' } },
+              { slug: { equals: input.slug, mode: 'insensitive' } },
+            ],
+          },
+        })
+      )
+        throw new AppError(409, 'STUDIO_ALREADY_EXISTS', 'Tên hoặc slug Studio đã tồn tại.');
+      const studio = await tx.studio.create({ data: input });
+      await catalogAudit(tx, actor, 'STUDIO_CREATE', 'Studio', studio.id, undefined, studio);
+      return studio;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new AppError(409, 'STUDIO_ALREADY_EXISTS', 'Tên hoặc slug Studio đã tồn tại.');
+      throw error;
+    }
+  });
+}
+export async function changeStudio(
+  actor: User,
+  id: string,
+  input: z.infer<typeof schema.studioPatchSchema>,
+) {
+  return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(5102017)::text`;
+    await tx.$queryRaw`SELECT id FROM "Studio" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.studio.findUnique({ where: { id } });
+    if (!before) throw new AppError(404, 'STUDIO_NOT_FOUND', 'Không tìm thấy Studio.');
+    if (
+      before.slug === 'other' &&
+      (input.isActive === false || (input.slug !== undefined && input.slug !== 'other'))
+    )
+      throw new AppError(
+        409,
+        'STUDIO_DEFAULT_PROTECTED',
+        'Studio mặc định phải giữ slug other và luôn hoạt động.',
+      );
+    try {
+      if (
+        await tx.studio.findFirst({
+          where: {
+            id: { not: id },
+            OR: [
+              ...(input.name
+                ? [{ name: { equals: input.name, mode: 'insensitive' as const } }]
+                : []),
+              ...(input.slug
+                ? [{ slug: { equals: input.slug, mode: 'insensitive' as const } }]
+                : []),
+            ],
+          },
+        })
+      )
+        throw new AppError(409, 'STUDIO_ALREADY_EXISTS', 'Tên hoặc slug Studio đã tồn tại.');
+      const after = await tx.studio.update({ where: { id }, data: input });
+      if (after.name !== before.name)
+        await tx.product.updateMany({ where: { studioId: id }, data: { publisher: after.name } });
+      await catalogAudit(tx, actor, 'STUDIO_UPDATE', 'Studio', id, before, after);
+      return after;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')
+        throw new AppError(409, 'STUDIO_ALREADY_EXISTS', 'Tên hoặc slug Studio đã tồn tại.');
+      throw error;
+    }
+  });
+}
+export async function deleteStudio(): Promise<never> {
+  throw new AppError(
+    409,
+    'STUDIO_DELETE_FORBIDDEN',
+    'Không cho phép xóa cứng Studio để bảo toàn truy vết sản phẩm cũ; hãy tắt hoạt động isActive = false.',
+  );
 }

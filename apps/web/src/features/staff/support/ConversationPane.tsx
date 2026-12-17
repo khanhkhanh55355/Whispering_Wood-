@@ -49,6 +49,7 @@ export function Conversation({
   } = useConversation({ conversation: c, saved });
   return (
     <section className="erp-panel erp-form">
+      {context360.data?.isIdentityVerified === false && <p className="ww-error erp-panel" role="alert">{copy("guestIdentityWarning")}</p>}
       <ConversationHeader
         c={c}
         saved={saved}
@@ -272,6 +273,7 @@ export function Conversation({
               const file = e.target.files?.[0];
               if (!file) return;
               void form.run(async () => {
+                if (file.size > (file.type.startsWith("image/") ? 10 : 50) * 1024 * 1024) throw new AppError("FILE_TOO_LARGE", copy("attachmentHint"));
                 if (remaining <= 0) throw new AppError("ATTACHMENT_LIMIT_REACHED", copy("erp383"));
                 const signature = (
                   await supportApi.sign({

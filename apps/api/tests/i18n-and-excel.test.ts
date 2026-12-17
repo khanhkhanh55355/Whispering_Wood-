@@ -78,7 +78,11 @@ describe('Catalog and Excel (TC-12)', () => {
     await prisma.product.deleteMany({
       where: { OR: [{ slug: { startsWith: `admin-${suffix}` } }, { slug: `excel-${suffix}` }] },
     });
-    await prisma.user.deleteMany({ where: { email: `review-${suffix}@example.com` } });
+    await prisma.user.deleteMany({
+      where: {
+        email: { in: [`review-${suffix}@example.com`, `review-buyer-${suffix}@example.com`] },
+      },
+    });
     if (variantId) await prisma.inventoryLog.deleteMany({ where: { variantId } });
     if (adminId) await prisma.auditLog.deleteMany({ where: { actorId: adminId } });
     if (productId) await prisma.product.deleteMany({ where: { id: productId } });
@@ -126,8 +130,15 @@ describe('Catalog and Excel (TC-12)', () => {
   });
 
   it('commits valid CSV inventory with inventory and audit logs and exports CSV', async () => {
+    const snapshot = await request(app)
+      .post('/api/v1/admin/inventory/import-excel?dryRun=true')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Content-Type', 'text/csv')
+      .send(`sku,stockQuantity,price\r\nSKU-${suffix},7,900000\r\n`);
     const res = await request(app)
-      .post('/api/v1/admin/inventory/import-excel?dryRun=false')
+      .post(
+        `/api/v1/admin/inventory/import-excel?dryRun=false&dryRunSnapshotHash=${snapshot.body.data.dryRunSnapshotHash}`,
+      )
       .set('Authorization', `Bearer ${token}`)
       .set('Content-Type', 'text/csv')
       .send(`sku,stockQuantity,price\r\nSKU-${suffix},7,900000\r\n`);
@@ -411,8 +422,16 @@ describe('Catalog and Excel (TC-12)', () => {
     expect(
       (await prisma.productVariant.findUniqueOrThrow({ where: { id: variantId } })).stockQuantity,
     ).toBe(before.stockQuantity);
+    const snapshot = await request(app)
+      .post('/api/v1/admin/inventory/import-excel?dryRun=true')
+      .set(headers)
+      .send(
+        `sku,stockQuantity,price,productSlug,titleVi,titleEn,categoryCode,variantSlug,nameVi\r\nEXCEL-${suffix},3,500000,excel-${suffix},Bài mới,New deck,TAROT,standard,Tiêu chuẩn\r\n`,
+      );
     const created = await request(app)
-      .post('/api/v1/admin/inventory/import-excel?dryRun=false')
+      .post(
+        `/api/v1/admin/inventory/import-excel?dryRun=false&dryRunSnapshotHash=${snapshot.body.data.dryRunSnapshotHash}`,
+      )
       .set(headers)
       .send(
         `sku,stockQuantity,price,productSlug,titleVi,titleEn,categoryCode,variantSlug,nameVi\r\nEXCEL-${suffix},3,500000,excel-${suffix},Bài mới,New deck,TAROT,standard,Tiêu chuẩn\r\n`,
@@ -453,7 +472,7 @@ describe('Catalog and Excel (TC-12)', () => {
       .set('Authorization', `Bearer ${token}`);
     expect(exported.text).toContain(sku);
   });
-  it('moderates unverified reviews and preserves products referenced by completed orders', async () => {
+  it('blocks nonbuyer reviews, moderates buyer reviews and preserves products referenced by completed orders', async () => {
     const member = await prisma.user.create({
       data: { email: `review-${suffix}@example.com`, fullName: 'Khách đánh giá', role: 'MEMBER' },
     });
@@ -464,20 +483,22 @@ describe('Catalog and Excel (TC-12)', () => {
       .post(`/api/v1/products/${productId}/reviews`)
       .set('Authorization', `Bearer ${memberToken}`)
       .send({ rating: 4, comment: 'Đánh giá cần kiểm duyệt' });
-    expect(unverified.status).toBe(201);
-    expect(unverified.body.data.isVisible).toBe(false);
-    expect(
-      (
-        await request(app)
-          .patch(`/api/v1/admin/reviews/${unverified.body.data.id}`)
-          .set('Authorization', `Bearer ${token}`)
-          .send({ isVisible: true })
-      ).status,
-    ).toBe(200);
+    expect(unverified.status).toBe(403);
+    expect(unverified.body.error.code).toBe('REVIEW_PURCHASE_REQUIRED');
+    expect(await prisma.review.count({ where: { userId: member.id, productId } })).toBe(0);
+    // Distinct reviewer: the DB now allows only one review per user/product.
+    const buyer = await prisma.user.create({
+      data: {
+        email: `review-buyer-${suffix}@example.com`,
+        fullName: 'Verified buyer',
+        role: 'MEMBER',
+      },
+    });
+    const buyerToken = jwt.sign({ tokenVersion: 0 }, env.JWT_ACCESS_SECRET, { subject: buyer.id });
     await prisma.order.create({
       data: {
         orderCode: `review-${suffix}`,
-        userId: member.id,
+        userId: buyer.id,
         customerName: 'Khách',
         customerPhone: '0909123456',
         province: 'HCM',
@@ -505,12 +526,20 @@ describe('Catalog and Excel (TC-12)', () => {
     });
     const verified = await request(app)
       .post(`/api/v1/products/${productId}/reviews`)
-      .set('Authorization', `Bearer ${memberToken}`)
+      .set('Authorization', `Bearer ${buyerToken}`)
       .send({ rating: 5, comment: 'Đã mua' });
     expect(verified.status).toBe(201);
     expect(verified.body.data.isVerified).toBe(true);
     const detail = await request(app).get(`/api/v1/products/test-${suffix}`);
-    expect(detail.body.data.ratingAvg).toBe(4.5);
+    expect(detail.body.data.ratingAvg).toBe(5);
+    const moderated = await request(app)
+      .patch(`/api/v1/admin/reviews/${verified.body.data.id}`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ isVisible: false });
+    expect(moderated.status).toBe(200);
+    expect((await request(app).get(`/api/v1/products/test-${suffix}`)).body.data.ratingCount).toBe(
+      0,
+    );
     expect(detail.body.data.reviews[0].userId).toBeUndefined();
     expect(
       (

@@ -811,7 +811,7 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     const partial = await request(app).get('/api/v1/admin/dashboard').set(auth(adminId));
     expect(partial.body.data.netRevenue - before.body.data.netRevenue).toBe(450000);
   });
-  it('keeps the five-file Ticket limit across customer and STAFF replies without partial writes', async () => {
+  it('keeps the ten-file Ticket limit across customer and STAFF replies without partial writes', async () => {
     const order = await paidOrder();
     const files = Array.from(
       { length: 5 },
@@ -826,6 +826,14 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     expect(created.status).toBe(201);
     const id = created.body.data.id;
     const code = created.body.data.ticketCode;
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/staff/support/conversations/${id}/messages`)
+          .set(auth(staffId))
+          .send({ body: 'Next five', attachments: files })
+      ).status,
+    ).toBe(201);
     const before = await prisma.supportConversation.findUniqueOrThrow({ where: { id } });
     const auditBefore = await prisma.auditLog.count({ where: { entityId: id } });
     const staff = await request(app)
@@ -839,13 +847,13 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
       .set(auth(memberId))
       .send({ body: 'Ảnh thứ sáu', attachments: [files[0]] });
     expect(owner.status).toBe(400);
-    expect(await prisma.supportMessage.count({ where: { conversationId: id } })).toBe(1);
+    expect(await prisma.supportMessage.count({ where: { conversationId: id } })).toBe(2);
     expect(await prisma.auditLog.count({ where: { entityId: id } })).toBe(auditBefore);
     expect(
       (await prisma.supportConversation.findUniqueOrThrow({ where: { id } })).lastMessageAt,
     ).toEqual(before.lastMessageAt);
   });
-  it('allows only one of two concurrent fifth-file Ticket replies', async () => {
+  it('allows only one of two concurrent tenth-file Ticket replies', async () => {
     const order = await paidOrder();
     const file = 'https://res.cloudinary.com/demo/image/upload/ticket.png';
     const created = await request(app)
@@ -858,6 +866,14 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
         attachments: Array(4).fill(file),
       });
     expect(created.status).toBe(201);
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/support/tickets/${created.body.data.ticketCode}/messages`)
+          .set(auth(memberId))
+          .send({ body: 'Next five', attachments: Array(5).fill(file) })
+      ).status,
+    ).toBe(201);
     const path = `/api/v1/support/tickets/${created.body.data.ticketCode}/messages`;
     const results = await Promise.all(
       [1, 2].map((i) =>
@@ -871,14 +887,14 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     const messages = await prisma.supportMessage.findMany({
       where: { conversationId: created.body.data.id },
     });
-    expect(messages).toHaveLength(2);
+    expect(messages).toHaveLength(3);
     expect(
       messages.reduce(
         (sum, message) =>
           sum + (Array.isArray(message.attachments) ? message.attachments.length : 0),
         0,
       ),
-    ).toBe(5);
+    ).toBe(10);
   });
   for (const endpoint of ['read', 'write', 'media'] as const)
     it(`bounds contact guesses on ticket ${endpoint} despite rotated Guest headers`, async () => {

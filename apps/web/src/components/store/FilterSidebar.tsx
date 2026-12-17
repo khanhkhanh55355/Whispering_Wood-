@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { useLocale } from '@/features/account/AppProviders';
 import { Button } from '@/components/ui/Button';
+import { useStoreConfig } from '@/features/catalog/useStoreConfig';
 import { resolveCategoryItem } from '@/features/catalog/categoryNav';
 
-type FilterKey = 'system' | 'stockMode' | 'originCountry' | 'category' | 'level';
+type FilterKey = 'system' | 'stockMode' | 'studio' | 'category' | 'level';
 type FilterOption = { value: string; label: string; full?: boolean };
 type FilterGroup = {
   key: FilterKey;
@@ -25,12 +26,13 @@ function FilterSidebarForm({
   apply: (data: FormData) => void;
 }) {
   const { t } = useLocale();
+  const { config } = useStoreConfig();
 
   const [draft, setDraft] = useState<Record<FilterKey, string>>(() => ({
     category: resolveCategoryItem(params.get('category'))?.code ?? params.get('category') ?? '',
     system: params.get('system') ?? '',
     stockMode: params.get('stockMode') ?? '',
-    originCountry: params.get('originCountry') ?? '',
+    studio: params.get('studio') ?? '',
     level: params.get('level') ?? '',
   }));
 
@@ -59,18 +61,11 @@ function FilterSidebarForm({
       ],
     },
     {
-      key: 'originCountry',
-      title: t('originCountry'),
+      key: 'studio',
+      title: t('studio'),
       tone: 'gold',
       cols: 3,
-      options: [
-        { value: 'VN', label: 'VN' },
-        { value: 'US', label: 'US' },
-        { value: 'EU', label: 'EU' },
-        { value: 'CN', label: 'CN' },
-        { value: 'JP', label: 'JP' },
-        { value: 'KR', label: 'KR' },
-      ],
+      options: [...(config?.studios ?? [])].sort((a, b) => Number(a.slug === 'other') - Number(b.slug === 'other') || a.sortOrder - b.sortOrder).map(studio => ({ value: studio.slug, label: studio.slug === 'other' ? t('studioOther') : studio.name })),
     },
     {
       key: 'category',
@@ -127,13 +122,13 @@ function FilterSidebarForm({
         maxLength={200}
       />
 
-      {groups.map(group => (
+      {groups.filter(group => group.options.length > 0).map(group => (
         <div className="ww-filter-group" key={group.key} role="group" aria-label={group.title}>
           <input type="hidden" name={group.key} value={draft[group.key]} />
           <span className="ww-filter-group-title" data-tone={group.tone}>
             {group.title}
           </span>
-          <div className="ww-filter-chips" data-cols={group.cols}>
+          <div className="ww-filter-chips" data-cols={group.cols} data-studio={group.key === 'studio' ? 'true' : undefined}>
             {group.options.map(option => {
               const active = draft[group.key] === option.value;
               return (

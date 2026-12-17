@@ -70,7 +70,7 @@ export function useConversation({
   };
   const used = messages.data?.reduce((n, m) => n + (m.attachments?.length ?? 0), 0) ?? 0;
   const remaining =
-    c.type === "ORDER_TICKET" ? Math.max(0, 5 - used - attachments.length) : 5 - attachments.length;
+    Math.max(0, Math.min(5 - attachments.length, (c.type === "ORDER_TICKET" ? 10 : 15) - used - attachments.length));
   return {
     c,
     saved,

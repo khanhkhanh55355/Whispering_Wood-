@@ -7,7 +7,7 @@ import type { Locale } from '@/types/common.types';
 import { api, get, post, patch, put, remove, segment } from './client';
 type PageQuery = { page?: number; limit?: number };
 export type AdminProduct = C.Product;
-type Resources = { products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
+type Resources = { studios: C.Studio; products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
 function accounts(group: 'customers' | 'staff') {
   const path = `/admin/${group}`;
   return {
@@ -39,6 +39,8 @@ export const adminApi = {
   staff: accounts('staff'),
   list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
   detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
+  createStudio: (body: C.StudioInput) => post<C.Studio>('/admin/studios', body),
+  updateStudio: (id: string, body: C.StudioPatchInput) => patch<C.Studio>(`/admin/studios/${segment(id)}`, body),
   createProduct: (body: C.ProductCreateInput) => post<AdminProduct>('/admin/products', body),
   updateProduct: (id: string, body: C.ProductPatchInput) => patch<AdminProduct>(`/admin/products/${segment(id)}`, body),
   deleteProduct: (id: string) => remove(`/admin/products/${segment(id)}`),
@@ -72,7 +74,7 @@ export const adminApi = {
   updateSettings: (body: C.SettingsInput) => put<C.StoreSetting>('/admin/settings', body),
   auditLogs: (query?: PageQuery) => get<C.AuditLog[]>('/admin/audit-logs', query),
   adjustInventory: (body: C.InventoryAdjustment) => post<C.ProductVariant>('/admin/inventory/adjust', body),
-  importInventory: (file: Blob, dryRun = true) => post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun }, headers: { 'Content-Type': file.type === 'text/csv' ? 'text/csv' : 'application/octet-stream' } }),
+  importInventory: (file: Blob, dryRun = true, dryRunSnapshotHash?: string) => post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun, dryRunSnapshotHash }, headers: { 'Content-Type': file.type === 'text/csv' ? 'text/csv' : 'application/octet-stream' } }),
   exportInventory: (format: 'xlsx' | 'csv' = 'xlsx') => api('/admin/inventory/export-excel', { query: { format }, binary: true }),
   signMedia: (body: AdminTypes.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
 };

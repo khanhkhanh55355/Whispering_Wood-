@@ -3,7 +3,12 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { env, envSchema } from '../src/config/env';
-import { lookupRateLimit, authRateLimit } from '../src/middlewares/rateLimit.middleware';
+import {
+  lookupRateLimit,
+  authRateLimit,
+  voucherMissIpRateLimit,
+  voucherMissUserRateLimit,
+} from '../src/middlewares/rateLimit.middleware';
 import { hashPassword } from '../src/lib/crypto';
 import { releaseExpiredOrders } from '../src/jobs/release-expired-orders.job';
 import { purgeScheduledAccountDeletions } from '../src/jobs/purge-deleted-accounts.job';
@@ -59,6 +64,10 @@ const checkout = (variantId: string, quantity = 1) => ({
 });
 describe('Pricing and discounts', () => {
   beforeEach(async () => {
+    for (const key of ['::ffff:127.0.0.1', '127.0.0.1']) {
+      voucherMissIpRateLimit.resetKey(key);
+      voucherMissUserRateLimit.resetKey(key);
+    }
     const pending = await prisma.order.findMany({
       where: {
         status: 'PENDING_PAYMENT',
@@ -66,6 +75,14 @@ describe('Pricing and discounts', () => {
       },
     });
     for (const order of pending) await selfCancel(order.orderCode, undefined, order.customerPhone);
+    // Earlier test fixtures are independent of this case's cancellation window.
+    await prisma.order.updateMany({
+      where: {
+        status: { in: ['CANCELLED_BY_USER', 'CANCELLED_EXPIRED'] },
+        items: { some: { variantId: { in: [standardId, saleId, orderedId].filter(Boolean) } } },
+      },
+      data: { updatedAt: new Date(Date.now() - 61 * 60000) },
+    });
   });
   it('rejects development payment credentials and empty receiving accounts in production', () => {
     const base = {
@@ -80,6 +97,12 @@ describe('Pricing and discounts', () => {
       SEPAY_ACCOUNT_NUMBER: '123456789',
     };
     expect(envSchema.safeParse(base).success).toBe(true);
+    expect(envSchema.safeParse({ ...base, SEPAY_WEBHOOK_SECRET: 'x'.repeat(31) }).success).toBe(
+      false,
+    );
+    expect(envSchema.safeParse({ ...base, SEPAY_WEBHOOK_SECRET: 'x'.repeat(32) }).success).toBe(
+      true,
+    );
     expect(envSchema.safeParse({ ...base, SEPAY_WEBHOOK_SECRET: 'dev-sepay-secret' }).success).toBe(
       false,
     );
@@ -216,9 +239,9 @@ describe('Pricing and discounts', () => {
       });
     expect(res.status).toBe(200);
     expect(res.body.data.subtotal).toBe(1550000);
-    expect(res.body.data.discountAmount).toBe(77500);
+    expect(res.body.data.discountAmount).toBe(42500);
     expect(res.body.data.discountSource).toBe('VOUCHER');
-    expect(res.body.data.finalAmount).toBe(1472500);
+    expect(res.body.data.finalAmount).toBe(1507500);
     const excluded = await request(app)
       .post('/api/v1/orders/preview')
       .send({ ...checkout(saleId), voucherCode: voucherCodes[0] });
@@ -249,7 +272,7 @@ describe('Pricing and discounts', () => {
       const atMinimum = await request(app).post('/api/v1/orders/preview').send(basket);
       expect(atMinimum.status).toBe(200);
       expect(atMinimum.body.data.subtotal).toBe(1550000);
-      expect(atMinimum.body.data.discountAmount).toBe(77500);
+      expect(atMinimum.body.data.discountAmount).toBe(42500);
     } finally {
       await prisma.voucher.update({
         where: { code: voucherCodes[0]! },
@@ -262,6 +285,7 @@ describe('Pricing and discounts', () => {
       const res = await request(app).post('/api/v1/orders').send(checkout(standardId, quantity));
       expect(res.status).toBe(201);
       expect(res.body.data.isFreeShipApplied).toBe(quantity === 2);
+      await selfCancel(res.body.data.orderCode, undefined, checkout(standardId).customerPhone);
     }
     const express = await request(app)
       .post('/api/v1/orders/preview')
@@ -313,7 +337,7 @@ describe('Pricing and discounts', () => {
       await prisma.user.deleteMany({ where: { id: { in: [member.id, other.id] } } });
     }
   });
-  it('limits contact guesses on GET detail while allowing scoped-token polling', async () => {
+  it('limits every Guest GET including scoped-token polling', async () => {
     const created = await request(app).post('/api/v1/orders').send(checkout(standardId));
     expect(created.status).toBe(201);
     const reset = () => {
@@ -337,7 +361,8 @@ describe('Pricing and discounts', () => {
             .query({ contact: 'wrong@example.com' })
         ).status,
       ).toBe(429);
-      for (let attempt = 0; attempt < 12; attempt++)
+      reset();
+      for (let attempt = 0; attempt < 10; attempt++)
         expect(
           (
             await request(app)
@@ -345,6 +370,13 @@ describe('Pricing and discounts', () => {
               .set('x-guest-order-token', created.body.data.guestOrderToken)
           ).status,
         ).toBe(200);
+      expect(
+        (
+          await request(app)
+            .get(`/api/v1/orders/${created.body.data.orderCode}`)
+            .set('x-guest-order-token', created.body.data.guestOrderToken)
+        ).status,
+      ).toBe(429);
     } finally {
       reset();
     }
@@ -376,7 +408,7 @@ describe('Pricing and discounts', () => {
       await prisma.user.delete({ where: { id: admin.id } });
     }
   });
-  it('caps points at five percent of the order subtotal with integer rounding and a stricter Admin cap', async () => {
+  it('caps points at five percent of full-price goods with integer rounding and a stricter Admin cap', async () => {
     const member = await prisma.user.create({
       data: {
         email: `points-cap-${suffix}@example.com`,
@@ -414,17 +446,17 @@ describe('Pricing and discounts', () => {
       expect(preview.status).toBe(200);
       expect(preview.body.data.subtotal).toBe(1550000);
       expect(preview.body.data.discountSource).toBe('POINTS');
-      expect(preview.body.data.pointsUsed).toBe(77500);
-      expect(preview.body.data.finalAmount).toBe(1472500);
+      expect(preview.body.data.pointsUsed).toBe(42500);
+      expect(preview.body.data.finalAmount).toBe(1507500);
       const best = await request(app)
         .post('/api/v1/orders/preview')
         .set(auth)
         .send({ ...mixed, voucherCode: voucherCodes[0] });
       expect(best.status).toBe(200);
       expect(best.body.data.discountSource).toBe('VOUCHER_POINTS');
-      expect(best.body.data.discountAmount).toBe(155000);
-      expect(best.body.data.pointsUsed).toBe(77500);
-      expect(best.body.data.finalAmount).toBe(1395000);
+      expect(best.body.data.discountAmount).toBe(85000);
+      expect(best.body.data.pointsUsed).toBe(42500);
+      expect(best.body.data.finalAmount).toBe(1465000);
       await prisma.storeSetting.update({
         where: { id: 'default' },
         data: { maxOrderDiscountPercent: 1 },
@@ -499,7 +531,7 @@ describe('Pricing and discounts', () => {
       expect(preview.body.data.discountAmount).toBe(85000);
       expect(preview.body.data.finalAmount).toBe(1465000);
       expect(preview.body.data.discountSource).toBe('VOUCHER_POINTS');
-      expect(preview.body.data.pointsUsed).toBe(7500);
+      expect(preview.body.data.pointsUsed).toBe(42500);
       const birthdayOnly = await request(app)
         .post('/api/v1/orders/preview')
         .set(auth)
@@ -507,7 +539,7 @@ describe('Pricing and discounts', () => {
       expect(birthdayOnly.status).toBe(200);
       expect(birthdayOnly.body.data.discountSource).toBe('BIRTHDAY_USER_POINTS');
       expect(birthdayOnly.body.data.discountAmount).toBe(85000);
-      expect(birthdayOnly.body.data.pointsUsed).toBe(7500);
+      expect(birthdayOnly.body.data.pointsUsed).toBe(42500);
       expect(
         (await prisma.user.findUniqueOrThrow({ where: { id: member.id } })).availablePoints,
       ).toBe(300000);
@@ -700,7 +732,7 @@ describe('Pricing and discounts', () => {
       ).toBe(beforeVoucher.usedCount + 1);
       await prisma.order.update({
         where: { id: created.body.data.id },
-        data: { expiresAt: new Date(Date.now() - 1000) },
+        data: { expiresAt: new Date(Date.now() - 121000) },
       });
       await Promise.all([releaseExpiredOrders(), releaseExpiredOrders()]);
       expect(
@@ -770,6 +802,24 @@ describe('Pricing and discounts', () => {
         });
       expect(firstOrder.status).toBe(201);
       createdOrderCodes.push(firstOrder.body.data.orderCode);
+
+      // An unfinished order must now block deletion; complete this fixture before
+      // exercising voucher identity retention through deletion/re-registration.
+      const blocked = await request(app)
+        .post('/api/v1/me/delete-account')
+        .set(authHeader(original.id))
+        .send({ password });
+      expect(blocked.status).toBe(409);
+      expect(blocked.body.error.code).toBe('ACCOUNT_HAS_ACTIVE_ORDERS');
+      await prisma.order.update({
+        where: { orderCode: firstOrder.body.data.orderCode },
+        data: {
+          status: 'COMPLETED',
+          paymentStatus: 'PAID',
+          paidAt: new Date(),
+          completedAt: new Date(),
+        },
+      });
 
       // Member requests deletion (7-day queue reserves email until purged)
       const deleted = await request(app)

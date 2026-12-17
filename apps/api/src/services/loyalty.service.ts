@@ -120,10 +120,18 @@ export async function adjustPointsForRefund(
         note: 'REFUND_REDEEM_RESTORE',
       },
     });
-  if (restore || revoke)
+  if (restore || revoke) {
+    const user = await tx.user.findUniqueOrThrow({ where: { id: order.userId } });
+    const nextLifetime = Math.max(0, user.lifetimePoints - revoke);
     await tx.user.update({
       where: { id: order.userId },
-      data: { availablePoints: { increment: restore - revoke } },
+      data: {
+        availablePoints: { increment: restore - revoke },
+        ...(revoke > 0
+          ? { lifetimePoints: nextLifetime, tier: nextLifetime >= 10000 ? 'VIP' : 'STANDARD' }
+          : {}),
+      },
     });
+  }
   return revoke;
 }

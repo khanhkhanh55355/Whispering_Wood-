@@ -7,6 +7,7 @@ export type PaymentStatus = 'UNPAID' | 'RECONCILING' | 'PAID' | 'PARTIALLY_REFUN
 export type ShippingMethod = 'SPX_STANDARD' | 'EXPRESS_HCM';
 export type DiscountSource = 'VOUCHER' | 'BIRTHDAY_USER' | 'BIRTHDAY_SHOP' | 'POINTS' | 'SALE_OFF' | 'VOUCHER_POINTS' | 'BIRTHDAY_USER_POINTS' | 'BIRTHDAY_SHOP_POINTS';
 export type BasketItem = ({ variantId: string; comboId?: never } | { comboId: string; variantId?: never }) & { quantity: number; previousUnitPrice?: Vnd };
+export interface PendingOrder { orderCode: string; finalAmount: Vnd; expiresAt: ISODate; itemCount: number }
 /** One promotion (max 5% of subtotal), then points (max 5% of the same subtotal); both use only remaining full-price value and Admin budget. */
 export interface BasketRequest { items: BasketItem[]; shippingMethod?: ShippingMethod; voucherCode?: string; voucherCodes?: string[]; redeemPoints?: number; locale?: Locale }
 export interface CheckoutRequest extends BasketRequest {
@@ -52,8 +53,8 @@ export interface UnmatchedPayment {
   id: string; sepayTxId: string; amount: Vnd; content: string; rawPayload: unknown; status: 'UNMATCHED' | 'MATCHED' | 'IGNORED'; matchedOrderId: string | null;
   resolvedById: string | null; note: string | null; receivedAt: ISODate; resolvedAt: ISODate | null;
 }
-export interface ManualMatchRequest { unmatchedPaymentId: string; orderCode: string; reason: string }
-export interface RefundRequest { amount: Vnd; refundReferenceId: string; reason: string }
+export type ManualMatchRequest = ({ unmatchedPaymentId: string; unmatchedPaymentIds?: never } | { unmatchedPaymentIds: string[]; unmatchedPaymentId?: never }) & { orderCode: string; reason: string };
+export interface RefundRequest { amount: Vnd; refundReferenceId: string; reason: string; restoreVoucher?: boolean }
 export interface RefundRecord { id: string; orderId: string; amount: Vnd; refundReferenceId: string; reason: string; pointsRevoked: number; createdById: string; createdAt: ISODate }
 export interface PaymentJournalEntry { id: string; orderId: string; sepayTxId: string; amount: Vnd; content: string; rawPayload: unknown; paidAt: ISODate; createdAt: ISODate; order: { orderCode: string } }
 export interface RefundJournalEntry extends RefundRecord { order: { orderCode: string } }

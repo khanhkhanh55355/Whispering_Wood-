@@ -2,6 +2,7 @@ import { requestTurnstile } from '../turnstile';
 import type { ApiSuccess, ApiFailure } from '@/types/common.types';
 
 export class AppError extends Error {
+  pendingOrders?: import('@/types/orders.types').PendingOrder[];
   constructor(public code: string, message: string, public status = 0,
     public details?: ApiFailure['error']['details'], public retryAfter?: number) {
     super(message); this.name = 'AppError';
@@ -24,7 +25,7 @@ export function queryString(query?: Query) {
   return params.size ? `?${params}` : '';
 }
 function report(error: AppError, quiet?: boolean) {
-  if (typeof window !== 'undefined' && !quiet) window.dispatchEvent(new CustomEvent('ww:api-error', { detail: error }));
+  if (typeof window !== 'undefined' && !quiet && !['PENDING_ORDER_LIMIT', 'REVIEW_ALREADY_EXISTS', 'REVIEW_PURCHASE_REQUIRED'].includes(error.code)) window.dispatchEvent(new CustomEvent('ww:api-error', { detail: error }));
   return error;
 }
 /** All HTTP traffic, including signed media uploads, passes through this module. */
@@ -57,10 +58,18 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
   }
   if (response.ok && binary) return response.blob();
   const result = await response.json().catch(() => null);
+  if (result?.error?.code === 'TURNSTILE_REQUIRED' && !headers.has('x-turnstile-token')) {
+    const adaptiveAction = path === '/auth/login' ? 'login' : path === '/orders' ? 'checkout' : path.endsWith('/back-in-stock') ? 'back_in_stock' : undefined;
+    if (adaptiveAction) {
+      const token = await requestTurnstile(adaptiveAction);
+      if (token) { headers.set('x-turnstile-token', token); return api<T>(path, { ...options, headers, antiBot: '' }); }
+    }
+  }
   if (!response.ok || !result || result.success !== true) {
     const error = new AppError(result?.error?.code ?? 'INVALID_RESPONSE',
       result?.error?.message ?? 'Cửa hàng chưa thể xử lý yêu cầu. Vui lòng thử lại.', response.status,
       result?.error?.details, Number(response.headers.get('Retry-After')) || undefined);
+    if (Array.isArray(result?.error?.pendingOrders)) error.pendingOrders = result.error.pendingOrders;
     throw report(error, quiet);
   }
   return result as ApiSuccess<T>;

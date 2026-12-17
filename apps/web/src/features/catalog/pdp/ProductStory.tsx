@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useLocale } from "@/features/account/AppProviders";
 import { renderPolicyMarkdown } from "../PolicyContent";
 import type { ProductDetail } from "@/types/catalog.types";
@@ -21,21 +22,17 @@ export function ProductStory({ product }: { product: ProductDetail }) {
               <dd>{product.illustrator}</dd>
             </div>
           )}
-          {product.publisher && (
-            <div>
-              <dt>{t("publisher")}</dt>
-              <dd>{product.publisher}</dd>
-            </div>
-          )}
+          {product.studio && <div><dt>{t('studio')}</dt><dd><Link className="ww-text-link" href={`/san-pham?studio=${encodeURIComponent(product.studio.slug)}`}>{product.studio.slug === 'other' ? t('studioOther') : product.studio.name}</Link></dd></div>}
           <div>
             <dt>{t("system")}</dt>
             <dd>{label(product.tarotSystem)}</dd>
           </div>
-          <div>
+          {!product.tags?.length && <div>
             <dt>{t("originCountry")}</dt>
             <dd>{label(product.originCountry)}</dd>
-          </div>
+          </div>}
         </dl>
+        <div className="ww-actions">{product.tags?.map(tag => <span className="ww-active-chip" key={tag.id}>{tag.name}</span>)}</div>
         {product.freeGuidebookUrl && (
           <a
             className="ww-text-link"

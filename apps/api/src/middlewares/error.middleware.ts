@@ -9,6 +9,8 @@ export function errorMiddleware(
   res: Response,
   _next: NextFunction,
 ): void {
+  if (err instanceof AppError && err.code === 'VOUCHER_INVALID_OR_EXPIRED')
+    res.locals.voucherMiss = true;
   if (typeof err === 'object' && err !== null && 'type' in err) {
     if (err.type === 'entity.parse.failed') {
       err = new AppError(400, 'VALIDATION_ERROR', 'Nội dung JSON không hợp lệ.');
@@ -43,6 +45,9 @@ export function errorMiddleware(
         code: err.code,
         message: err.message,
         ...(err.details ? { details: err.details } : {}),
+        ...(err.code === 'PENDING_ORDER_LIMIT' && err.pendingOrders
+          ? { pendingOrders: err.pendingOrders }
+          : {}),
       },
     });
     return;

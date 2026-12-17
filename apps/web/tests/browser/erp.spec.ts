@@ -200,6 +200,7 @@ async function mock(
       data = [
         {
           id: "payment",
+          status: "UNMATCHED",
           sepayTxId: "SP-1",
           amount: 100000,
           content: "WW missing",
@@ -234,7 +235,7 @@ async function mock(
                 senderType: "CUSTOMER",
                 body: "Xin hỗ trợ",
                 attachments: Array.from(
-                  { length: 5 },
+                  { length: 10 },
                   (_, i) => `https://res.cloudinary.com/demo/${i}.png`,
                 ),
                 createdAt: "2026-12-09T00:00:00Z",
@@ -420,7 +421,7 @@ test("manual payment matching requires order code and audit reason", async ({
     )
     .toBe(order.orderCode);
 });
-test("existing Ticket remains replyable after 48h and sixth attachment is blocked", async ({
+test("existing Ticket remains replyable after 48h and eleventh attachment is blocked", async ({
   page,
 }) => {
   const calls = await mock(page, "STAFF");

@@ -57,7 +57,7 @@ export function SepayQrPanel({ initial }: { initial: OrderDetail }) {
         if (!active) return;
         setError(cause as Error);
         if (cause instanceof AppError) {
-          if (cause.status === 401 || cause.status === 404) return;
+          if (cause.status === 401 || cause.status === 403 || cause.status === 404) return;
           delay = Math.max(4000, (cause.retryAfter ?? 4) * 1000);
         }
       }

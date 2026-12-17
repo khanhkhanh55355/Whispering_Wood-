@@ -1,15 +1,59 @@
+import { catalogMutationCommitted, catalogTransaction } from './cache';
 import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
-export const prisma =
-  globalForPrisma.prisma ??
-  new PrismaClient({
-    // Prisma diagnostic output can contain full query arguments. Log sanitized context at the boundary.
-    log: [],
-  });
-
-if (env.NODE_ENV !== 'production') {
-  globalForPrisma.prisma = prisma;
-}
+const base = globalForPrisma.prisma ?? new PrismaClient({ log: [] });
+if (env.NODE_ENV !== 'production') globalForPrisma.prisma = base;
+const models = new Set([
+  'Product',
+  'ProductVariant',
+  'ProductMedia',
+  'ProductTranslation',
+  'ProductTag',
+  'Studio',
+  'Category',
+  'Tag',
+  'Combo',
+  'ComboItem',
+  'Banner',
+  'PolicyPage',
+  'PolicyTranslation',
+  'StoreSetting',
+  'Review',
+]);
+const writes = new Set([
+  'create',
+  'createMany',
+  'createManyAndReturn',
+  'update',
+  'updateMany',
+  'updateManyAndReturn',
+  'upsert',
+  'delete',
+  'deleteMany',
+]);
+const client = base.$extends({
+  query: {
+    $allModels: {
+      async $allOperations({ model, operation, args, query }) {
+        const result = await query(args);
+        if (models.has(model) && writes.has(operation)) catalogMutationCommitted();
+        return result;
+      },
+    },
+  },
+});
+// Query hooks within interactive/batch transactions only mark dirtiness. Evict after commit,
+// so a read between UPDATE and COMMIT cannot repopulate the cache with the old snapshot.
+const execute = client.$transaction.bind(client) as (...args: unknown[]) => Promise<unknown>;
+const transaction = ((...args: unknown[]) =>
+  catalogTransaction(() => execute(...args))) as typeof client.$transaction;
+// This extension changes query execution only, not model/result types. Keep the generated
+// base client contract so TransactionClient helpers retain their existing signatures.
+export const prisma: PrismaClient = new Proxy(client, {
+  get(target, key, receiver) {
+    return key === '$transaction' ? transaction : Reflect.get(target, key, receiver);
+  },
+}) as unknown as PrismaClient;

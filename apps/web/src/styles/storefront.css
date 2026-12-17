@@ -2562,3 +2562,12 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
 .ww-account-menu-content > :is(a, button) { min-height: 44px; justify-content: flex-start; }
 [data-theme="light"] .ww-shell .ww-vip { color: var(--text-primary); }
 [data-theme="light"] .ww-shell .ww-story-colophon dt { color: var(--text-secondary); }
+
+/* Step 6: reuse Noctra tokens in both themes. */
+.ww-honeypot { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ww-filter-chips[data-studio="true"] { max-height: 15rem; overflow-y: auto; grid-template-columns: minmax(0, 1fr); overscroll-behavior: contain; }
+.ww-filter-chips[data-studio="true"] .ww-filter-chip { min-height: 44px; overflow-wrap: anywhere; }
+.ww-collector-badge { color: var(--accent-gold); border: 1px solid var(--accent-gold); background: var(--bg-surface); padding: .5rem; font-weight: 700; }
+.ww-collector-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .ww-collector-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 400px) { .ww-collector-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -4,6 +4,12 @@ export interface ErrorDetail {
 }
 
 export class AppError extends Error {
+  public pendingOrders?: {
+    orderCode: string;
+    finalAmount: number;
+    expiresAt: string;
+    itemCount: number;
+  }[];
   public readonly statusCode: number;
   public readonly code: string;
   public readonly details?: ErrorDetail[];

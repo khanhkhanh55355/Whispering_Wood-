@@ -49,6 +49,7 @@ export interface StaffOrderQuery { page?: number; limit?: number; status?: Order
 export interface OrderSavedViewCounts { all: number; PAID: number; WAITING_RESTOCK: number; PACKING: number; PENDING_RECONCILE: number; overdueEta: number }
 export interface BulkConfirmResult { confirmedIds: string[]; confirmedOrders: StaffOrder[]; skipped: { id: string; reason: string }[] }
 export interface ConversationContext {
+  isIdentityVerified: boolean;
   conversationId: string;
   participantType: 'MEMBER' | 'GUEST';
   customer: { id: string; fullName: string; email: string; phone: string | null; tier: 'STANDARD' | 'VIP'; availablePoints: number; lifetimePoints: number; createdAt: ISODate } | null;

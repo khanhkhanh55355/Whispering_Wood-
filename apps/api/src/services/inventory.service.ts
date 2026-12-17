@@ -1,15 +1,21 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { Prisma, type User } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 import { parseSpreadsheet, buildSpreadsheet } from '../lib/excel';
 import { int, slug, validateVariant, variantFields } from '../validators/admin.schema';
-import { notifyBackInStock } from './catalog.service';
+import {
+  enqueueBackInStock,
+  waitingRestockQuantity,
+  lockInventoryProducts,
+  disableUnavailableHighlights,
+} from './catalog.service';
 
 const columns = [
   'sku',
   'stockQuantity',
+  'stockDelta',
   'price',
   'lowStockThreshold',
   'productId',
@@ -42,6 +48,17 @@ const rowSchema = z
       .max(255)
       .refine((v) => !/[\r\n\t]/.test(v)),
     stockQuantity: optionalCell(numberCell),
+    stockDelta: optionalCell(
+      z
+        .union([
+          z.number(),
+          z
+            .string()
+            .regex(/^-?\d+$/)
+            .transform(Number),
+        ])
+        .pipe(z.number().int().min(-2147483647).max(2147483647)),
+    ),
     price: optionalCell(numberCell.pipe(int.min(1))),
     lowStockThreshold: optionalCell(numberCell),
     productId: optionalCell(z.string().uuid()),
@@ -66,6 +83,7 @@ export async function importInventory(
   buffer: Buffer,
   format: 'xlsx' | 'csv',
   dryRun: boolean,
+  expectedSnapshotHash?: string,
 ) {
   const rows = await parseSpreadsheet(buffer, format);
   const errors: ImportIssue[] = [];
@@ -95,6 +113,11 @@ export async function importInventory(
           where: { sku: { in: parsed.map((r) => r.data.sku) } },
           orderBy: { id: 'asc' },
         });
+        if (!dryRun)
+          await lockInventoryProducts(
+            tx,
+            existing.map((v) => v.id),
+          );
         if (!dryRun && existing.length)
           await tx.$queryRaw(
             Prisma.sql`SELECT id FROM "ProductVariant" WHERE id IN (${Prisma.join(existing.map((v) => Prisma.sql`${v.id}::uuid`))}) ORDER BY id FOR UPDATE`,
@@ -105,6 +128,15 @@ export async function importInventory(
             : await tx.productVariant.findMany({ where: { id: { in: existing.map((v) => v.id) } } })
           ).map((v) => [v.sku, v]),
         );
+        const dryRunSnapshotHash = createHash('sha256')
+          .update(
+            JSON.stringify(
+              parsed
+                .map((r) => `${r.data.sku}:${variants.get(r.data.sku)?.stockQuantity ?? 'NEW'}`)
+                .sort(),
+            ),
+          )
+          .digest('hex');
         const products = await tx.product.findMany({
           where: {
             OR: [
@@ -131,9 +163,19 @@ export async function importInventory(
           beforePrice: number | null;
           afterPrice: number;
           isNew: boolean;
+          waitingRestockQty: number;
         }[] = [];
         for (const { row, data } of parsed) {
           const variant = variants.get(data.sku);
+          if (data.stockDelta !== undefined) {
+            if (data.stockQuantity !== undefined)
+              errors.push({
+                row,
+                field: 'stockDelta',
+                issue: 'Chỉ chọn stockQuantity hoặc stockDelta.',
+              });
+            data.stockQuantity = (variant?.stockQuantity ?? 0) + data.stockDelta;
+          }
           const product =
             products.find((p) => p.id === data.productId) ??
             products.find((p) => p.slug === data.productSlug);
@@ -241,6 +283,7 @@ export async function importInventory(
             beforePrice: variant?.price ?? null,
             afterPrice: data.price ?? variant?.price ?? 0,
             isNew: !variant,
+            waitingRestockQty: variant ? await waitingRestockQuantity(tx, variant.id) : 0,
           });
         }
         if (errors.length || dryRun) {
@@ -251,8 +294,15 @@ export async function importInventory(
               'Bảng tính có lỗi; không ghi dữ liệu.',
               errors.map((e) => ({ field: `rows[${e.row}].${e.field}`, issue: e.issue })),
             );
-          return { dryRun, errors, changes, imported: 0 };
+          return { dryRun, errors, changes, imported: 0, dryRunSnapshotHash };
         }
+        // All commits carry the dry-run snapshot, including delta imports and newly created SKUs.
+        if (!dryRun && expectedSnapshotHash !== dryRunSnapshotHash)
+          throw new AppError(
+            409,
+            'INVENTORY_CHANGED_SINCE_DRY_RUN',
+            'Tồn kho đã thay đổi hoặc thiếu snapshot; hãy chạy lại dry-run.',
+          );
         const batchId = randomUUID();
         const restockedIds: string[] = [];
         for (const { data } of parsed) {
@@ -296,8 +346,8 @@ export async function importInventory(
               },
             });
           }
-          if ((before?.stockQuantity ?? 0) <= 0 && after.stockQuantity > 0)
-            restockedIds.push(after.id);
+          await disableUnavailableHighlights(tx, [after.productId]);
+          if (after.stockQuantity > (before?.stockQuantity ?? 0)) restockedIds.push(after.id);
           await tx.inventoryLog.create({
             data: {
               variantId: after.id,
@@ -320,13 +370,20 @@ export async function importInventory(
             reason: 'EXCEL_SYNC',
           },
         });
-        return { dryRun: false, errors: [], changes, imported: parsed.length, restockedIds };
+        return {
+          dryRun: false,
+          errors: [],
+          changes,
+          imported: parsed.length,
+          restockedIds,
+          dryRunSnapshotHash,
+        };
       },
       { timeout: 60000 },
     )
     .then(async (result) => {
       if ('restockedIds' in result && result.restockedIds?.length) {
-        await notifyBackInStock(result.restockedIds);
+        enqueueBackInStock(result.restockedIds);
       }
       const { restockedIds: _restockedIds, ...payload } = result as typeof result & {
         restockedIds?: string[];
@@ -379,6 +436,7 @@ export async function adjustInventory(
   reason: string,
 ) {
   const result = await prisma.$transaction(async (tx) => {
+    await lockInventoryProducts(tx, [variantId]);
     await tx.$queryRaw`SELECT id FROM "ProductVariant" WHERE id = ${variantId}::uuid FOR UPDATE`;
     const before = await tx.productVariant.findUnique({ where: { id: variantId } });
     if (!before) throw new AppError(404, 'VARIANT_NOT_FOUND', 'Không tìm thấy SKU.');
@@ -389,6 +447,7 @@ export async function adjustInventory(
       where: { id: variantId },
       data: { stockQuantity: stock },
     });
+    await disableUnavailableHighlights(tx, [variant.productId]);
     await tx.inventoryLog.create({
       data: { variantId, delta, afterStock: stock, reason, actorId: actor.id },
     });
@@ -404,9 +463,12 @@ export async function adjustInventory(
         reason,
       },
     });
-    return { variant, restocked: before.stockQuantity <= 0 && stock > 0 };
+    return {
+      variant: { ...variant, waitingRestockQty: await waitingRestockQuantity(tx, variantId) },
+      restocked: delta > 0,
+    };
   });
-  if (result.restocked) await notifyBackInStock([variantId]);
+  if (result.restocked) enqueueBackInStock([variantId]);
   return result.variant;
 }
 
@@ -416,6 +478,10 @@ export async function reserveInventory(
   referenceId: string,
   actorId?: string,
 ) {
+  await lockInventoryProducts(
+    tx,
+    items.map((i) => i.variantId),
+  );
   const quantities = new Map<string, number>();
   for (const item of items)
     quantities.set(item.variantId, (quantities.get(item.variantId) ?? 0) + item.quantity);
@@ -429,6 +495,7 @@ export async function reserveInventory(
     if (!changed.count)
       throw new AppError(409, 'INSUFFICIENT_STOCK', 'Tồn kho không đủ để giữ chỗ.');
     const variant = await tx.productVariant.findUniqueOrThrow({ where: { id: variantId } });
+    await disableUnavailableHighlights(tx, [variant.productId]);
     await tx.inventoryLog.create({
       data: {
         variantId,

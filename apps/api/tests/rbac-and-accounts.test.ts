@@ -133,7 +133,7 @@ describe('RBAC and accounts', () => {
           ward: 'P1',
           street: '1',
           shippingMethod: 'SPX_STANDARD',
-          status: 'PAID',
+          status: 'COMPLETED',
           paymentStatus: 'PAID',
           paidAt: new Date(),
           subtotal: 1000,

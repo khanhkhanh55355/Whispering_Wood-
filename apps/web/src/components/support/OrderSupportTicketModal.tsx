@@ -39,7 +39,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
     // Only the stable ticket identity and order token control the poll lifecycle.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, ticket, order.guestOrderToken]);
-  const remaining = Math.max(0, 5 - messages.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0));
+  const remaining = Math.max(0, 10 - messages.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0));
   return <Modal open={open} onClose={onClose} title={t('ticketTitle')} closeLabel={t('close')}>
     <p className="tabular-nums">{order.orderCode}</p>
     {!ticket && !eligible ? <div className="ww-stack"><p>{t('ticketExpired')}</p><div className="ww-actions">{messengerUrl && <a href={messengerUrl} className="ww-button" target="_blank" rel="noreferrer">{t('messenger')}</a>}<Button onClick={() => { onClose(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button></div></div> : <>
@@ -65,7 +65,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
       }}>
         {!ticket && <Input label={t('subject')} name="subject" maxLength={255} required />}
         <label>{t('message')}<textarea name="body" className="ww-input" rows={3} maxLength={5000} required /></label>
-        {ticket && <><Input label={t('attachment')} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple disabled={!historyLoaded || busy || attachments.uploading || remaining === 0} hint={`${t('ticketAttachments')} (${remaining}/5)`} onChange={event => { const input = event.currentTarget; void attachments.upload(input.files, { ...access, conversationId: ticket.id }, undefined, remaining).catch(cause => { if (cause instanceof AppError) setError(cause); }).finally(() => { input.value = ''; }); }} />
+        {ticket && <><Input label={t('attachment')} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple disabled={!historyLoaded || busy || attachments.uploading || remaining === 0} hint={`${t('ticketAttachments')} (${remaining}/10)`} onChange={event => { const input = event.currentTarget; void attachments.upload(input.files, { ...access, conversationId: ticket.id }, undefined, remaining).catch(cause => { if (cause instanceof AppError) setError(cause); }).finally(() => { input.value = ''; }); }} />
           {attachments.files.map(file => <Button key={file.url} variant="secondary" onClick={() => attachments.remove(file.url)}>{t('removeFile')} · {file.name.slice(0, 12)}</Button>)}</>}
         <Button type="submit" state={busy || attachments.uploading ? 'loading' : 'default'}>{t(ticket ? 'send' : 'createTicket')}</Button>
       </form>

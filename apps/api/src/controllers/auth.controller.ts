@@ -2,6 +2,7 @@ import { logger } from '../lib/logger';
 import type { Request, Response } from 'express';
 import * as service from '../services/auth.service';
 import { cookieOptions, sessionCookieOptions } from '../lib/cookies';
+import { requestClientIp } from '../middlewares/rateLimit.middleware';
 function respondSession(res: Response, data: ReturnType<typeof service.session>) {
   res
     .cookie('accessToken', data.accessToken, sessionCookieOptions(data.accessToken))
@@ -11,7 +12,13 @@ export async function register(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.register(req.body) });
 }
 export async function login(req: Request, res: Response) {
-  respondSession(res, await service.login(req.body.email, req.body.password));
+  respondSession(
+    res,
+    await service.login(req.body.email, req.body.password, {
+      ip: requestClientIp(req),
+      turnstileToken: req.get('x-turnstile-token'),
+    }),
+  );
 }
 export async function google(req: Request, res: Response) {
   respondSession(res, await service.googleLogin(req.body.idToken));

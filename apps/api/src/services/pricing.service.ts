@@ -1,3 +1,4 @@
+import { lockInventoryProducts } from './catalog.service';
 import {
   Prisma,
   type OrderItem,
@@ -7,9 +8,40 @@ import {
 } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { money, multiplyMoney, percentMoney, sumMoney } from '../lib/money';
-import { birthdayOfferSchema } from '../validators/admin.schema';
+import { birthdayOfferSchema, birthdayShopOfferSchema } from '../validators/admin.schema';
 import type { BasketInput } from '../validators/orders.schema';
 import { comboAvailability, comboInclude, stockMode, variantPrice } from './catalog.service';
+import { canonicalEmail } from '../lib/canonical';
+
+export async function countDeckQuantity(
+  tx: Prisma.TransactionClient,
+  items: { variantId: string; quantity: number }[],
+) {
+  const variants = await tx.productVariant.findMany({
+    where: { id: { in: [...new Set(items.map((i) => i.variantId))] } },
+    select: { id: true, product: { select: { category: { select: { code: true } } } } },
+  });
+  const decks = new Set(
+    variants
+      .filter((v) => ['TAROT', 'ORACLE', 'LENORMAND'].includes(v.product.category.code))
+      .map((v) => v.id),
+  );
+  return items.reduce((sum, item) => sum + (decks.has(item.variantId) ? item.quantity : 0), 0);
+}
+const usedPromotionWhere: Prisma.OrderWhereInput = {
+  status: { notIn: ['CANCELLED_BY_USER', 'CANCELLED_EXPIRED'] },
+  NOT: { status: 'CANCELLED_BY_ADMIN', paymentStatus: { in: ['UNPAID', 'RECONCILING'] } },
+};
+function vnYear(now: Date) {
+  return new Date(now.getTime() + 7 * 3600_000).getUTCFullYear();
+}
+function calendarYearVN(now: Date) {
+  const year = vnYear(now);
+  return {
+    gte: new Date(Date.UTC(year, 0, 1) - 7 * 3600_000),
+    lt: new Date(Date.UTC(year + 1, 0, 1) - 7 * 3600_000),
+  };
+}
 
 export type PricedLine = Pick<
   OrderItem,
@@ -96,6 +128,7 @@ export async function priceAndValidateItems(
       ...combos.flatMap((c) => c.items.map((i) => i.variantId)),
     ]),
   ].sort();
+  if (lock) await lockInventoryProducts(tx, ids);
   if (lock && ids.length)
     await tx.$queryRaw(
       Prisma.sql`SELECT id FROM "ProductVariant" WHERE id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))}) ORDER BY id FOR UPDATE`,
@@ -201,6 +234,31 @@ export async function priceAndValidateItems(
   const allDemand = new Map<string, number>();
   for (const item of items)
     allDemand.set(item.variantId, (allDemand.get(item.variantId) ?? 0) + item.quantity);
+  if (lock) {
+    if (totalQuantity > 20)
+      throw new AppError(400, 'ORDER_QUANTITY_LIMIT', 'Mỗi đơn tối đa 20 sản phẩm.');
+    const limited = await tx.productVariant.findMany({
+      where: {
+        id: { in: [...allDemand.keys()] },
+        OR: [
+          { isLimited: true },
+          { product: { isCollectorHighlight: true } },
+          { product: { collectorBadge: { not: null } } },
+        ],
+      },
+      select: { id: true },
+    });
+    const limitedIds = new Set(limited.map((v) => v.id));
+    for (const [id, quantity] of allDemand)
+      if (quantity > (limitedIds.has(id) ? 2 : 5))
+        throw new AppError(
+          400,
+          'ORDER_QUANTITY_LIMIT',
+          limitedIds.has(id)
+            ? 'Sản phẩm giới hạn chỉ được đặt tối đa 2 bộ mỗi đơn.'
+            : 'Mỗi sản phẩm chỉ được đặt tối đa 5 bộ mỗi đơn.',
+        );
+  }
   for (const [id, quantity] of allDemand) {
     const variant = variantMap.get(id)!;
     if (!variant.isPreOrder && !variant.allowOrder && quantity > variant.stockQuantity)
@@ -246,7 +304,7 @@ export function voucherUsageIdentity(
   const emails = [
     ...new Set(
       [user?.email, contact?.customerEmail]
-        .map((value) => value?.trim().toLowerCase())
+        .map((value) => (value ? canonicalEmail(value) : undefined))
         .filter((value): value is string => Boolean(value)),
     ),
   ];
@@ -260,7 +318,10 @@ export function voucherUsageIdentity(
   const clauses: Prisma.OrderWhereInput[] = [
     ...(user ? [{ userId: user.id }] : []),
     ...emails.map((email) => ({
-      customerEmail: { equals: email, mode: 'insensitive' as const },
+      OR: [
+        { canonicalEmail: email },
+        { canonicalEmail: null, customerEmail: { equals: email, mode: 'insensitive' as const } },
+      ],
     })),
     ...phones.map((phone) => ({ customerPhone: phone })),
   ];
@@ -310,8 +371,7 @@ export const voucherPromotionStrategy: PromotionStrategy = async (ctx) => {
         where: {
           ...identity,
           voucherId: voucher.id,
-          status: { notIn: ['CANCELLED_BY_USER', 'CANCELLED_EXPIRED'] },
-          NOT: { status: 'CANCELLED_BY_ADMIN', paymentStatus: { in: ['UNPAID', 'RECONCILING'] } },
+          AND: [usedPromotionWhere, { NOT: { checkoutWarnings: { has: 'VOUCHER_RESTORED' } } }],
         },
       });
       if (used >= voucher.perUserLimit)
@@ -339,7 +399,9 @@ function birthdayPromotion(
   const { eligibleSubtotal, now, discounted } = ctx;
   const candidates: Promotion[] = [];
   const birthday = (raw: unknown, month: number, day: number, source: string) => {
-    const parsed = birthdayOfferSchema.safeParse(raw);
+    const parsed = (
+      source === 'BIRTHDAY_SHOP' ? birthdayShopOfferSchema : birthdayOfferSchema
+    ).safeParse(raw);
     if (
       parsed.success &&
       eligibleSubtotal >= parsed.data.minOrderValue &&
@@ -350,8 +412,20 @@ function birthdayPromotion(
   birthday(raw, month, day, source);
   return candidates;
 }
-export const userBirthdayPromotionStrategy: PromotionStrategy = (ctx) => {
+export const userBirthdayPromotionStrategy: PromotionStrategy = async (ctx) => {
   const { cap, user, settings } = ctx;
+  if (
+    user &&
+    (await ctx.tx.order.count({
+      where: {
+        userId: user.id,
+        discountSource: { in: ['BIRTHDAY_USER', 'BIRTHDAY_USER_POINTS'] },
+        createdAt: calendarYearVN(ctx.now),
+        AND: [usedPromotionWhere],
+      },
+    }))
+  )
+    return [];
   return cap && user?.birthday
     ? birthdayPromotion(
         ctx,
@@ -362,8 +436,38 @@ export const userBirthdayPromotionStrategy: PromotionStrategy = (ctx) => {
       )
     : [];
 };
-export const shopBirthdayPromotionStrategy: PromotionStrategy = (ctx) => {
+export const shopBirthdayPromotionStrategy: PromotionStrategy = async (ctx) => {
   const { cap, settings } = ctx;
+  const offer = birthdayShopOfferSchema.safeParse(settings.birthdayShopOffer);
+  const identity = voucherUsageIdentity(ctx.user, ctx.contact);
+  if (offer.success && identity) {
+    const today = new Date(ctx.now.getTime() + 7 * 3600_000);
+    const day = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const anchors = [vnYear(ctx.now) - 1, vnYear(ctx.now), vnYear(ctx.now) + 1]
+      .map((y) => Date.UTC(y, settings.shopBirthdayMonth - 1, settings.shopBirthdayDay))
+      .filter(
+        (anchor) =>
+          day >= anchor - offer.data.daysBefore * 86400_000 &&
+          day <= anchor + offer.data.daysAfter * 86400_000,
+      )
+      .sort((a, b) => Math.abs(a - day) - Math.abs(b - day));
+    const anchor = anchors[0];
+    if (
+      anchor !== undefined &&
+      (await ctx.tx.order.count({
+        where: {
+          ...identity,
+          AND: [usedPromotionWhere],
+          discountSource: { in: ['BIRTHDAY_SHOP', 'BIRTHDAY_SHOP_POINTS'] },
+          createdAt: {
+            gte: new Date(anchor - offer.data.daysBefore * 86400_000 - 7 * 3600_000),
+            lt: new Date(anchor + (offer.data.daysAfter + 1) * 86400_000 - 7 * 3600_000),
+          },
+        },
+      })) >= offer.data.perUserLimit
+    )
+      return [];
+  }
   return cap
     ? birthdayPromotion(
         ctx,
@@ -418,11 +522,7 @@ export async function quoteOrder(
   contact?: { customerEmail?: string; customerPhone?: string },
 ): Promise<Quote> {
   const entries = groupBasketEntries(input.items);
-  const { items, warnings, now, hasOrderItem, totalQuantity } = await priceAndValidateItems(
-    tx,
-    entries,
-    lock,
-  );
+  const { items, warnings, now, hasOrderItem } = await priceAndValidateItems(tx, entries, lock);
   const subtotal = sumMoney(items.map((i) => multiplyMoney(i.unitPrice, i.quantity)));
   const eligibleItems = items.filter((i) => !i.isSaleItem);
   const eligibleSubtotal = sumMoney(
@@ -436,7 +536,9 @@ export async function quoteOrder(
   if ((codes.length || input.redeemPoints) && !settings.maxOrderDiscountPercent)
     throw new AppError(400, 'DISCOUNT_LIMIT_NOT_CONFIGURED', 'Ưu đãi chưa được bật.');
   const cap = percentMoney(eligibleSubtotal, settings.maxOrderDiscountPercent ?? 0);
-  const perBenefitCap = percentMoney(subtotal, 5);
+  const perBenefitCap = percentMoney(eligibleSubtotal, 5);
+  if (codes.length > 2)
+    throw new AppError(400, 'VALIDATION_ERROR', 'Mỗi yêu cầu tối đa 2 mã ưu đãi.');
   const discounted = (
     base: number,
     offer: { discountType: string; discountValue: number; maxDiscount?: number | null },
@@ -490,7 +592,8 @@ export async function quoteOrder(
     voucherId: promotionAmount ? (best?.voucherId ?? null) : null,
     pointsUsed,
     finalAmount: money(subtotal - discountAmount),
-    isFreeShipApplied: totalQuantity >= 2 && input.shippingMethod === 'SPX_STANDARD',
+    isFreeShipApplied:
+      (await countDeckQuantity(tx, items)) >= 2 && input.shippingMethod === 'SPX_STANDARD',
     hasOrderItem,
     expectedEtaText: etaItems.length
       ? [...new Set(etaItems.map((i) => i.etaText).filter(Boolean))].join('; ')

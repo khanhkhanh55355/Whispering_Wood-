@@ -14,6 +14,7 @@ export const envSchema = z
       .regex(/^\.?[a-z0-9]+(?:[.-][a-z0-9]+)*$/i)
       .optional(),
     TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
+    ORIGIN_VERIFY_SECRET: z.string().min(1).optional(),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     TEST_DATABASE_URL: z.string().optional(),
     JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
@@ -22,6 +23,10 @@ export const envSchema = z
       .regex(/^\d+[smhd]$/)
       .default('7d'),
     SEPAY_WEBHOOK_SECRET: z.string().default('dev-sepay-secret'),
+    JWT_STAFF_EXPIRES_IN: z
+      .string()
+      .regex(/^\d+[smhd]$/)
+      .default('12h'),
     SEPAY_BANK_CODE: z.string().default('MBBank'),
     SEPAY_ACCOUNT_NUMBER: z.string().default(''),
     SEPAY_ACCOUNT_NAME: z.string().default('WHISPERING WOODS'),
@@ -30,6 +35,7 @@ export const envSchema = z
     CLOUDINARY_API_SECRET: z.string().optional(),
     CLOUDINARY_UPLOAD_PRESET: z.string().optional(),
     RESEND_API_KEY: z.string().optional(),
+    BACK_IN_STOCK_DAILY_LIMIT: z.coerce.number().int().min(0).max(10000).default(300),
     RESEND_FROM_EMAIL: z.string().default('noreply@whisperingwoods.vn'),
     GOOGLE_CLIENT_ID: z.string().optional(),
   })
@@ -64,14 +70,14 @@ export const envSchema = z
     if (!v.CLOUDINARY_UPLOAD_PRESET)
       issue('CLOUDINARY_UPLOAD_PRESET', 'Production requires a restricted signed upload preset.');
     if (
-      v.SEPAY_WEBHOOK_SECRET.length < 24 ||
+      v.SEPAY_WEBHOOK_SECRET.length < 32 ||
       v.SEPAY_WEBHOOK_SECRET === 'dev-sepay-secret' ||
       v.SEPAY_WEBHOOK_SECRET.startsWith('change-me')
     )
       ctx.addIssue({
         code: 'custom',
         path: ['SEPAY_WEBHOOK_SECRET'],
-        message: 'Production requires a strong dedicated SEPay webhook key.',
+        message: 'Production requires a dedicated SEPay webhook key of at least 32 characters.',
       });
     if (!/^\d+$/.test(v.SEPAY_ACCOUNT_NUMBER) || /^0+$/.test(v.SEPAY_ACCOUNT_NUMBER))
       ctx.addIssue({

@@ -1,4 +1,6 @@
+import { sanitizeSearchQuery } from '../lib/canonical';
 import { z } from 'zod';
+import { env } from '../config/env';
 import { emailSchema, localeSchema } from './auth.schema';
 
 export const catalogPagination = z.object({
@@ -6,6 +8,10 @@ export const catalogPagination = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(24),
 });
 export const localeQuery = z.object({ locale: localeSchema.default('vi') });
+export const productDetailQuery = localeQuery.extend({
+  reviewPage: z.coerce.number().int().min(1).max(1000000).default(1),
+  reviewLimit: z.coerce.number().int().min(1).max(50).default(20),
+});
 export const slugParams = z.object({ slug: z.string().min(1).max(200) });
 export const variantIdParams = z.object({ variantId: z.string().uuid() });
 export const backInStockSchema = z
@@ -13,11 +19,27 @@ export const backInStockSchema = z
   .strict();
 const tagsQuery = z
   .union([z.string(), z.array(z.string())])
-  .transform((v) => (Array.isArray(v) ? v : v.split(',')).filter(Boolean));
+  .transform((v) => (Array.isArray(v) ? v : v.split(',')).filter(Boolean))
+  .pipe(z.array(z.string().min(1).max(100)).max(10));
 export const catalogQuery = catalogPagination
   .extend({
     locale: localeSchema.default('vi'),
-    q: z.string().trim().max(200).optional(),
+    q: z.string().transform(sanitizeSearchQuery).optional(),
+    studio: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .refine(
+        (v) =>
+          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) ||
+          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
+        'Studio ph?i l? slug ho?c UUID.',
+      )
+      .optional(),
+    collectorHighlight: z
+      .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+      .optional(),
     category: z.string().max(100).optional(),
     originCountry: z.enum(['CN', 'VN', 'US', 'EU', 'JP', 'KR', 'OTHER']).optional(),
     isOwnBrand: z
@@ -38,7 +60,9 @@ export const catalogQuery = catalogPagination
     stockMode: z.enum(['IN_STOCK', 'ORDER', 'PRE_ORDER', 'OUT_OF_STOCK']).optional(),
     minPrice: z.coerce.number().int().min(0).max(2147483647).optional(),
     maxPrice: z.coerce.number().int().min(0).max(2147483647).optional(),
-    sort: z.enum(['newest', 'bestselling', 'price_asc', 'price_desc']).default('newest'),
+    sort: z
+      .enum(['newest', 'bestselling', 'price_asc', 'price_desc', 'collector_order'])
+      .default('newest'),
   })
   .refine((v) => v.minPrice === undefined || v.maxPrice === undefined || v.minPrice <= v.maxPrice, {
     path: ['maxPrice'],
@@ -49,8 +73,23 @@ export const cloudinaryUrl = z
   .url()
   .max(2000)
   .refine((v) => {
-    const url = new URL(v);
-    return url.protocol === 'https:' && url.hostname === 'res.cloudinary.com';
+    try {
+      const path = decodeURIComponent(v.split(/[?#]/)[0]!);
+      if (path.includes('..') || path.includes('\\')) return false;
+      const url = new URL(v);
+      return (
+        url.protocol === 'https:' &&
+        url.hostname === 'res.cloudinary.com' &&
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        /^\/[^/]+\/(image|video)\/upload\/.+/.test(url.pathname) &&
+        (!env.CLOUDINARY_CLOUD_NAME || url.pathname.startsWith(`/${env.CLOUDINARY_CLOUD_NAME}/`)) &&
+        !/\.(svg|html?)(?:$|[?#])/i.test(v)
+      );
+    } catch {
+      return false;
+    }
   }, 'URL phải thuộc Cloudinary HTTPS.');
 export const reviewSchema = z
   .object({

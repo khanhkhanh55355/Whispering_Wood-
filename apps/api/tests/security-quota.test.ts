@@ -5,7 +5,7 @@ import { env } from '../src/config/env';
 import { createOrder } from '../src/services/orders.service';
 import { checkoutSchema } from '../src/validators/orders.schema';
 it.each(['ip', 'user', 'email', 'phone'] as const)(
-  'enforces the independent five-order %s quota atomically and excludes expired orders',
+  'enforces the independent two-order %s quota atomically and excludes expired orders',
   async (identity) => {
     const suffix = randomUUID();
     const name = `Quota-${suffix}`;
@@ -43,7 +43,7 @@ it.each(['ip', 'user', 'email', 'phone'] as const)(
     });
     const ip = `test-${suffix}`;
     try {
-      for (let i = 0; i < 5; i++)
+      for (let i = 0; i < 2; i++)
         await prisma.order.create({
           data: {
             orderCode: `${suffix}-${i}`,

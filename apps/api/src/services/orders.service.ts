@@ -1,6 +1,5 @@
 import { awardCompletedOrderPoints } from './loyalty-points';
-import { randomUUID, createHmac } from 'node:crypto';
-import jwt from 'jsonwebtoken';
+import { randomUUID } from 'node:crypto';
 import type { Prisma, User, Order } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
@@ -10,9 +9,19 @@ import { quoteOrder } from './pricing.service';
 import { reserveInventory, releaseInventory } from './inventory.service';
 import { saveAddressInTransaction } from './me.service';
 import { sepayQrUrl } from '../integrations/sepay.adapter';
-import { hashPassword } from '../lib/crypto';
+import { hashPassword, newAuthToken, hashToken } from '../lib/crypto';
+import { canonicalEmail } from '../lib/canonical';
+import { sendEmail } from '../integrations/resend.adapter';
 import { earnedPoints } from '../lib/money';
 import { session } from './auth.service';
+import { guestOrderToken, validGuestOrderToken } from '../lib/guest-order-token';
+import {
+  checkCheckoutAbuse,
+  checkoutDigest,
+  checkoutIdentities,
+  lockCheckoutIdentities,
+} from './checkout-security';
+import { verifyTurnstile } from '../integrations/turnstile.adapter';
 
 export async function lockOrder(tx: Prisma.TransactionClient, id: string) {
   await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${id}::uuid FOR UPDATE`;
@@ -36,13 +45,6 @@ export async function lockedUser(tx: Prisma.TransactionClient, user?: User | nul
     throw new AppError(403, 'AUTH_FORBIDDEN', 'Chỉ thành viên được thực hiện thao tác này.');
   return current;
 }
-const guestOrderToken = (order: Pick<Order, 'id'>) =>
-  jwt.sign({}, env.JWT_ACCESS_SECRET, {
-    subject: order.id,
-    audience: 'guest-order',
-    algorithm: 'HS256',
-    expiresIn: '1h',
-  });
 export function canAccessOrder(order: Order, user?: User | null, contact?: string, token?: string) {
   if (user) return order.userId === user.id && user.role === 'MEMBER';
   if (
@@ -51,23 +53,14 @@ export function canAccessOrder(order: Order, user?: User | null, contact?: strin
       order.customerEmail?.toLowerCase() === contact.toLowerCase())
   )
     return true;
-  if (token) {
-    try {
-      const payload = jwt.verify(token, env.JWT_ACCESS_SECRET, {
-        algorithms: ['HS256'],
-        audience: 'guest-order',
-      });
-      return typeof payload !== 'string' && payload.sub === order.id;
-    } catch {
-      return false;
-    }
-  }
+  if (token) return validGuestOrderToken(order, token);
   return false;
 }
 export const publicOrder = ({
   checkoutKey: _key,
   checkoutHash: _hash,
   clientIpHash: _ip,
+  canonicalEmail: _canonical,
   checkoutWarnings: _warnings,
   ...order
 }: Order & { items?: unknown[] }) => ({
@@ -80,23 +73,35 @@ export const publicOrder = ({
 export async function previewOrder(input: BasketInput, user?: User) {
   return prisma.$transaction(async (tx) => {
     const current = user ? await lockedUser(tx, user) : null;
-    const settings = await tx.storeSetting.upsert({
-      where: { id: 'default' },
-      create: {},
-      update: {},
-    });
+    const settings =
+      (await tx.storeSetting.findUnique({ where: { id: 'default' } })) ??
+      (await tx.storeSetting.upsert({
+        where: { id: 'default' },
+        create: {},
+        update: {},
+      }));
     return quoteOrder(tx, input, current, settings);
   });
 }
 export async function createOrder(
   input: CheckoutInput,
   user?: User,
-  context: { ip?: string; key?: string } = {},
+  context: {
+    ip?: string;
+    key?: string;
+    turnstileToken?: string;
+    turnstileVerified?: boolean;
+    guestOrderToken?: string;
+  } = {},
 ) {
   if (context.key && !/^[A-Za-z0-9_-]{16,128}$/.test(context.key))
     throw new AppError(400, 'IDEMPOTENCY_KEY_INVALID', 'Khóa tạo đơn không hợp lệ.');
-  const digest = (value: string) =>
-    createHmac('sha256', env.JWT_ACCESS_SECRET).update(value).digest('hex');
+  let challengeVerified = Boolean(context.turnstileVerified);
+  if (!challengeVerified && (!user || !user.emailVerifiedAt || context.turnstileToken)) {
+    await verifyTurnstile(context.turnstileToken, context.ip ?? 'unknown', 'checkout');
+    challengeVerified = true;
+  }
+  const digest = checkoutDigest;
   const clientIpHash = context.ip ? digest(`ip:${context.ip}`) : undefined;
   const checkoutKey = context.key
     ? digest(`${user?.id ?? `guest:${input.customerEmail}:${input.customerPhone}`}:${context.key}`)
@@ -104,8 +109,7 @@ export async function createOrder(
   const checkoutHash = digest(JSON.stringify(input));
   return prisma.$transaction(
     async (tx) => {
-      // Serialize quota/key claims in PostgreSQL for this low-volume shop.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(48150401)::text`;
+      if (checkoutKey) await lockCheckoutIdentities(tx, [`key:${checkoutKey}`]);
       const current = await lockedUser(tx, user);
       if (checkoutKey) {
         const prior = await tx.order.findUnique({
@@ -123,16 +127,18 @@ export async function createOrder(
             ...publicOrder(prior),
             qrUrl: sepayQrUrl(prior.orderCode, prior.finalAmount),
             guestOrderToken: current ? null : guestOrderToken(prior),
-            warnings: prior.checkoutWarnings,
+            warnings: prior.checkoutWarnings.filter((warning) => warning !== 'VOUCHER_RESTORED'),
             message: 'Nhân viên CSKH sẽ liên hệ xác nhận đơn hàng trong thời gian sớm nhất.',
           };
         }
       }
-      const settings = await tx.storeSetting.upsert({
-        where: { id: 'default' },
-        create: {},
-        update: {},
-      });
+      const settings =
+        (await tx.storeSetting.findUnique({ where: { id: 'default' } })) ??
+        (await tx.storeSetting.upsert({
+          where: { id: 'default' },
+          create: {},
+          update: {},
+        }));
       if (settings.isMaintenanceMode)
         throw new AppError(503, 'STORE_PAUSED', 'Cửa hàng đang tạm nghỉ.');
       const address =
@@ -161,23 +167,22 @@ export async function createOrder(
       const customerEmail = input.customerEmail ?? current?.email;
       if (!current && !customerEmail)
         throw new AppError(400, 'VALIDATION_ERROR', 'Khách mua nhanh cần email xác nhận.');
-      const identities: Prisma.OrderWhereInput[] = [
-        { customerPhone: shipping.customerPhone },
-        ...(customerEmail ? [{ customerEmail }] : []),
-        ...(current ? [{ userId: current.id }] : []),
-        ...(clientIpHash ? [{ clientIpHash }] : []),
-      ];
-      for (const identity of identities) {
-        const pending = await tx.order.count({
-          where: { ...identity, status: 'PENDING_PAYMENT', expiresAt: { gt: new Date() } },
-        });
-        if (pending >= 5)
-          throw new AppError(
-            429,
-            'PENDING_ORDER_LIMIT',
-            'Bạn đang có 5 đơn chờ thanh toán. Vui lòng thanh toán hoặc hủy đơn trước.',
-          );
-      }
+      const identities = checkoutIdentities(
+        current,
+        shipping.customerPhone,
+        customerEmail,
+        clientIpHash,
+      );
+      await lockCheckoutIdentities(tx, identities.locks);
+      await checkCheckoutAbuse(
+        tx,
+        identities.where,
+        current,
+        shipping.customerPhone,
+        customerEmail,
+        challengeVerified,
+        context.guestOrderToken,
+      );
       const province = shipping.province
         .normalize('NFD')
         .replace(/\p{Diacritic}/gu, '')
@@ -196,6 +201,23 @@ export async function createOrder(
         customerEmail,
         customerPhone: shipping.customerPhone,
       });
+      if (
+        quote.voucherId &&
+        clientIpHash &&
+        (await tx.order.count({
+          where: {
+            clientIpHash,
+            voucherId: quote.voucherId,
+            status: 'PENDING_PAYMENT',
+            expiresAt: { gt: new Date() },
+          },
+        }))
+      )
+        throw new AppError(
+          429,
+          'VOUCHER_PENDING_LIMIT',
+          'M? ?u ??i ?ang ???c gi? cho m?t ??n ch? thanh to?n.',
+        );
       if (!current && quote.hasOrderItem)
         throw new AppError(
           403,
@@ -250,6 +272,7 @@ export async function createOrder(
           checkoutWarnings: warnings,
           ...shipping,
           customerEmail,
+          canonicalEmail: customerEmail ? canonicalEmail(customerEmail) : null,
           customerNote: input.customerNote,
           extraContact: input.extraContact,
           userId: current?.id,
@@ -294,9 +317,9 @@ export async function createOrder(
     { timeout: 20000 },
   );
 }
-export async function getOrder(orderCode: string, user?: User, contact?: string, token?: string) {
+export async function getOrder(orderCode: string, user?: User, token?: string) {
   const order = await prisma.order.findUnique({ where: { orderCode }, include: { items: true } });
-  if (!order || !canAccessOrder(order, user, contact, token))
+  if (!order || !canAccessOrder(order, user, undefined, token))
     throw new AppError(
       404,
       'ORDER_LOOKUP_NOT_FOUND',
@@ -305,7 +328,7 @@ export async function getOrder(orderCode: string, user?: User, contact?: string,
   return {
     ...publicOrder(order),
     qrUrl: order.status === 'PENDING_PAYMENT' ? sepayQrUrl(orderCode, order.finalAmount) : null,
-    guestOrderToken: !user ? guestOrderToken(order) : null,
+    guestOrderToken: !user ? (token ?? null) : null,
   };
 }
 export async function lookupOrder(orderCode: string, contact: string) {
@@ -379,7 +402,8 @@ export async function claimGuestOrderAccount(orderCode: string, password: string
   if (!token)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên xác thực đơn khách không hợp lệ.');
   const passwordHash = await hashPassword(password);
-  return prisma.$transaction(async (tx) => {
+  const verificationToken = newAuthToken();
+  const result = await prisma.$transaction(async (tx) => {
     const found = await tx.order.findUnique({ where: { orderCode }, select: { id: true } });
     if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
     const order = await lockOrder(tx, found.id);
@@ -414,12 +438,20 @@ export async function claimGuestOrderAccount(orderCode: string, password: string
     const created = await tx.user.create({
       data: {
         email,
+        canonicalEmail: canonicalEmail(email),
         passwordHash,
         fullName: order.customerName,
         phone: order.customerPhone,
         preferredLocale: order.locale,
         role: 'MEMBER',
-        emailVerifiedAt: new Date(),
+      },
+    });
+    await tx.authToken.create({
+      data: {
+        userId: created.id,
+        tokenHash: hashToken(verificationToken),
+        purpose: 'EMAIL_VERIFY',
+        expiresAt: new Date(Date.now() + 24 * 3600_000),
       },
     });
     await tx.address.create({
@@ -470,4 +502,8 @@ export async function claimGuestOrderAccount(orderCode: string, password: string
       estimatedPoints: earnedPoints(linked.finalAmount),
     };
   });
+  await sendEmail('AUTH_VERIFY', result.user.email, {
+    link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/dang-nhap?verifyToken=${encodeURIComponent(verificationToken)}`,
+  });
+  return { ...result, emailVerificationSent: true };
 }

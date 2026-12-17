@@ -66,7 +66,7 @@ export function useLiveChat(open: boolean, contextProductId?: string) {
   }
   async function send(body: string, attachments: string[]) {
     if (!session || busy || Date.now() < retryAt.current) return false;
-    if (attachments.length + messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0) > 5) {
+    if (attachments.length > 5 || attachments.length + messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0) > 15) {
       fail(new AppError('ATTACHMENT_LIMIT_REACHED', 'Số tệp vượt giới hạn cho phép.')); return false;
     }
     setBusy(true); setError(null); const epoch = generation.current;

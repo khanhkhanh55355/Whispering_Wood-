@@ -50,4 +50,8 @@ export const mediaSignSchema = z
     productId: z.string().uuid().optional(),
     ...ticketAccessFields,
   })
-  .strict();
+  .strict()
+  .refine((v) => v.sizeBytes <= (v.mimeType.startsWith('video/') ? 50 : 10) * 1024 * 1024, {
+    path: ['sizeBytes'],
+    message: 'Ảnh tối đa 10 MB; video tối đa 50 MB.',
+  });

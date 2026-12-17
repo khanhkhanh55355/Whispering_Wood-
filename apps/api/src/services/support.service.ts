@@ -6,7 +6,12 @@ import { AppError } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { canAccessOrder, lockedUser, lockOrder } from './orders.service';
 import { sendEmail } from '../integrations/resend.adapter';
-import { signMediaUpload } from '../integrations/cloudinary.adapter';
+import {
+  cloudinaryAsset,
+  confirmCloudinaryAssets,
+  rememberCloudinaryAssets,
+  signMediaUpload,
+} from '../integrations/cloudinary.adapter';
 import type {
   sessionSchema,
   messageSchema,
@@ -18,7 +23,7 @@ import type {
 } from '../validators/support.schema';
 
 const conversationView = (value: SupportConversation) => {
-  const { guestSessionToken: _token, ...safe } = value;
+  const { guestSessionToken: _token, pendingMediaSignatures: _pending, ...safe } = value;
   return safe;
 };
 export const ticketWindowOpen = (order: { status: string; completedAt: Date | null }) =>
@@ -122,57 +127,70 @@ async function appendMessage(
   sender: 'CUSTOMER' | 'STAFF',
   user?: User,
 ) {
-  return prisma.$transaction(async (tx) => {
-    if (user && sender === 'CUSTOMER') await lockedUser(tx, user);
-    await tx.$queryRaw`SELECT id FROM "SupportConversation" WHERE id = ${conversationId}::uuid FOR UPDATE`;
-    const conversation = await tx.supportConversation.findUnique({ where: { id: conversationId } });
-    if (!conversation)
-      throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
-    if (conversation.status === 'CLOSED')
-      throw new AppError(400, 'CONVERSATION_CLOSED', 'Hội thoại đã đóng.');
-    if (conversation.type === 'ORDER_TICKET' && input.attachments?.length) {
-      const previous = await tx.supportMessage.findMany({
-        where: { conversationId },
-        select: { attachments: true },
+  return prisma
+    .$transaction(async (tx) => {
+      if (user && sender === 'CUSTOMER') await lockedUser(tx, user);
+      await tx.$queryRaw`SELECT id FROM "SupportConversation" WHERE id = ${conversationId}::uuid FOR UPDATE`;
+      const conversation = await tx.supportConversation.findUnique({
+        where: { id: conversationId },
       });
-      const used = previous.reduce(
-        (sum, message) =>
-          sum + (Array.isArray(message.attachments) ? message.attachments.length : 0),
-        0,
-      );
-      if (used + input.attachments.length > 5)
-        throw new AppError(
-          400,
-          'ATTACHMENT_LIMIT_REACHED',
-          'Ticket chỉ nhận tối đa 5 tệp đính kèm trong toàn bộ trao đổi.',
+      if (!conversation)
+        throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+      if (conversation.status === 'CLOSED')
+        throw new AppError(400, 'CONVERSATION_CLOSED', 'Hội thoại đã đóng.');
+      if (input.attachments?.length) {
+        const previous = await tx.supportMessage.findMany({
+          where: { conversationId },
+          select: { attachments: true },
+        });
+        const used = previous.reduce(
+          (sum, message) =>
+            sum + (Array.isArray(message.attachments) ? message.attachments.length : 0),
+          0,
         );
-    }
-    const message = await tx.supportMessage.create({
-      data: {
-        conversationId,
-        senderType: sender,
-        senderId: user?.id,
-        body: input.body,
-        attachments: input.attachments,
-      },
-    });
-    await tx.supportConversation.update({
-      where: { id: conversationId },
-      data: { lastMessageAt: message.createdAt },
-    });
-    if (sender === 'STAFF' && user)
-      await tx.auditLog.create({
+        if (used + input.attachments.length > (conversation.type === 'ORDER_TICKET' ? 10 : 15))
+          throw new AppError(
+            400,
+            'ATTACHMENT_LIMIT_REACHED',
+            'Ticket tối đa 10 tệp; Live Chat tối đa 15 tệp trong toàn bộ trao đổi.',
+          );
+      }
+      await rememberCloudinaryAssets(tx, input.attachments ?? []);
+      const message = await tx.supportMessage.create({
         data: {
-          actorId: user.id,
-          actorRole: user.role,
-          action: 'SUPPORT_REPLY',
-          entityType: 'SupportConversation',
-          entityId: conversationId,
-          afterJson: { messageId: message.id },
+          conversationId,
+          senderType: sender,
+          senderId: user?.id,
+          body: input.body,
+          attachments: input.attachments,
         },
       });
-    return message;
-  });
+      await tx.supportConversation.update({
+        where: { id: conversationId },
+        data: {
+          lastMessageAt: message.createdAt,
+          pendingMediaSignatures: pendingSignatures(conversation).filter(
+            (p) => !input.attachments?.some((url) => cloudinaryAsset(url)?.publicId === p.publicId),
+          ),
+        },
+      });
+      if (sender === 'STAFF' && user)
+        await tx.auditLog.create({
+          data: {
+            actorId: user.id,
+            actorRole: user.role,
+            action: 'SUPPORT_REPLY',
+            entityType: 'SupportConversation',
+            entityId: conversationId,
+            afterJson: { messageId: message.id },
+          },
+        });
+      return message;
+    })
+    .then((message) => {
+      confirmCloudinaryAssets(input.attachments ?? []);
+      return message;
+    });
 }
 export async function sendLiveMessage(
   input: z.infer<typeof messageSchema>,
@@ -183,42 +201,60 @@ export async function sendLiveMessage(
 }
 export async function createTicket(input: z.infer<typeof ticketSchema>, user?: User) {
   customerRole(user);
-  return prisma.$transaction(async (tx) => {
-    const found = await tx.order.findUnique({
-      where: { orderCode: input.orderCode },
-      select: { id: true },
-    });
-    if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
-    const order = await lockOrder(tx, found.id);
-    if (user) await lockedUser(tx, user);
-    if (!canAccessOrder(order, user, input.contact, input.guestOrderToken))
-      throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập đơn hàng.');
-    if (!ticketWindowOpen(order))
-      throw new AppError(
-        400,
-        'TICKET_WINDOW_EXPIRED_48H',
-        'Đơn đã qua 48 giờ hỗ trợ; vui lòng liên hệ Fanpage hoặc Live Chat.',
-      );
-    const ticket = await tx.supportConversation.create({
-      data: {
-        type: 'ORDER_TICKET',
-        ticketCode: `TK${randomUUID().replace(/-/g, '').toUpperCase()}`,
-        userId: user?.id,
-        guestContact: user ? null : input.contact,
-        orderId: order.id,
-        subject: input.subject,
-        messages: {
-          create: {
-            senderType: 'CUSTOMER',
-            senderId: user?.id,
-            body: input.body,
-            attachments: input.attachments,
+  return prisma
+    .$transaction(async (tx) => {
+      const found = await tx.order.findUnique({
+        where: { orderCode: input.orderCode },
+        select: { id: true },
+      });
+      if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
+      const order = await lockOrder(tx, found.id);
+      if (user) await lockedUser(tx, user);
+      if (!canAccessOrder(order, user, input.contact, input.guestOrderToken))
+        throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập đơn hàng.');
+      if (!ticketWindowOpen(order))
+        throw new AppError(
+          400,
+          'TICKET_WINDOW_EXPIRED_48H',
+          'Đơn đã qua 48 giờ hỗ trợ; vui lòng liên hệ Fanpage hoặc Live Chat.',
+        );
+      const [total, open] = await Promise.all([
+        tx.supportConversation.count({ where: { orderId: order.id, type: 'ORDER_TICKET' } }),
+        tx.supportConversation.count({
+          where: {
+            orderId: order.id,
+            type: 'ORDER_TICKET',
+            status: { in: ['OPEN', 'IN_PROGRESS'] },
+          },
+        }),
+      ]);
+      if (total >= 3 || open >= 1)
+        throw new AppError(409, 'TICKET_LIMIT_REACHED', 'Đơn hàng đã đạt giới hạn Ticket hỗ trợ.');
+      await rememberCloudinaryAssets(tx, input.attachments ?? []);
+      const ticket = await tx.supportConversation.create({
+        data: {
+          type: 'ORDER_TICKET',
+          ticketCode: `TK${randomUUID().replace(/-/g, '').toUpperCase()}`,
+          userId: user?.id,
+          guestContact: user ? null : input.contact,
+          orderId: order.id,
+          subject: input.subject,
+          messages: {
+            create: {
+              senderType: 'CUSTOMER',
+              senderId: user?.id,
+              body: input.body,
+              attachments: input.attachments,
+            },
           },
         },
-      },
+      });
+      return { ...conversationView(ticket), isTicketWindowOpen: true };
+    })
+    .then((ticket) => {
+      confirmCloudinaryAssets(input.attachments ?? []);
+      return ticket;
     });
-    return { ...conversationView(ticket), isTicketWindowOpen: true };
-  });
 }
 async function ticketAccess(ticketCode: string, user?: User, contact?: string, token?: string) {
   const conversation = await prisma.supportConversation.findUnique({
@@ -347,28 +383,14 @@ export async function conversationContext(id: string) {
     },
   });
   if (!conversation) throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy hội thoại.');
+  const isIdentityVerified = Boolean(
+    conversation.userId ||
+    (conversation.type === 'ORDER_TICKET' && conversation.orderId && conversation.order),
+  );
   const orderWhere = conversation.userId
     ? { userId: conversation.userId }
-    : conversation.orderId || conversation.guestContact
-      ? {
-          OR: [
-            ...(conversation.orderId ? [{ id: conversation.orderId }] : []),
-            ...(conversation.guestContact
-              ? [
-                  { customerPhone: conversation.guestContact },
-                  {
-                    customerEmail: {
-                      equals: conversation.guestContact,
-                      mode: 'insensitive' as const,
-                    },
-                  },
-                ]
-              : []),
-            ...(conversation.order?.customerPhone
-              ? [{ customerPhone: conversation.order.customerPhone }]
-              : []),
-          ],
-        }
+    : isIdentityVerified
+      ? { id: conversation.orderId! }
       : null;
   const allOrders = orderWhere
     ? await prisma.order.findMany({
@@ -401,6 +423,7 @@ export async function conversationContext(id: string) {
       conversation.order?.customerPhone ??
       conversation.order?.customerEmail ??
       null,
+    isIdentityVerified,
     totalOrders: allOrders.length,
     totalSpent,
     recentOrders: allOrders.slice(0, 3).map((o) => ({
@@ -477,7 +500,7 @@ export async function mediaSignature(
     const bought = await prisma.orderItem.findFirst({
       where: {
         variant: { productId: input.productId },
-        order: { userId: user.id, status: 'COMPLETED' },
+        order: { userId: user.id, status: 'COMPLETED', paymentStatus: { not: 'REFUNDED' } },
       },
     });
     if (!bought)
@@ -486,6 +509,8 @@ export async function mediaSignature(
         'REVIEW_PURCHASE_REQUIRED',
         'Chỉ khách đã mua mới được gửi ảnh đánh giá.',
       );
+    if (await prisma.review.findFirst({ where: { userId: user.id, productId: input.productId } }))
+      throw new AppError(409, 'REVIEW_ALREADY_EXISTS', 'Bạn đã đánh giá sản phẩm này.');
     return signMediaUpload(`whispering/reviews/${user.id}`, input.mimeType, input.sizeBytes);
   }
   if (input.conversationId) {
@@ -500,12 +525,54 @@ export async function mediaSignature(
       await ticketAccess(conversation.ticketCode, user, input.contact, input.guestOrderToken);
     else if ((await liveConversation(user, token)).id !== conversation.id)
       throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền tải ảnh cho hội thoại.');
-    return signMediaUpload(
-      `whispering/tickets/${conversation.id}`,
-      input.mimeType,
-      input.sizeBytes,
-    );
+    return signConversationMedia(conversation.id, input);
   }
   const conversation = await liveConversation(user, token);
-  return signMediaUpload(`whispering/tickets/${conversation.id}`, input.mimeType, input.sizeBytes);
+  return signConversationMedia(conversation.id, input);
+}
+
+function pendingSignatures(
+  conversation: SupportConversation,
+): { publicId: string; expiresAt: number }[] {
+  const values = conversation.pendingMediaSignatures;
+  if (!Array.isArray(values)) return [];
+  return values.flatMap((v) =>
+    v &&
+    typeof v === 'object' &&
+    !Array.isArray(v) &&
+    typeof v.publicId === 'string' &&
+    typeof v.expiresAt === 'number' &&
+    v.expiresAt > Date.now()
+      ? [{ publicId: v.publicId, expiresAt: v.expiresAt }]
+      : [],
+  );
+}
+async function signConversationMedia(id: string, input: z.infer<typeof mediaSignSchema>) {
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "SupportConversation" WHERE id = ${id}::uuid FOR UPDATE`;
+    const conversation = await tx.supportConversation.findUniqueOrThrow({ where: { id } });
+    if (conversation.status === 'CLOSED')
+      throw new AppError(400, 'CONVERSATION_CLOSED', 'Hội thoại đã đóng.');
+    const messages = await tx.supportMessage.findMany({
+      where: { conversationId: id },
+      select: { attachments: true },
+    });
+    const used = messages.reduce(
+      (n, m) => n + (Array.isArray(m.attachments) ? m.attachments.length : 0),
+      0,
+    );
+    const pending = pendingSignatures(conversation);
+    if (used + pending.length >= (conversation.type === 'ORDER_TICKET' ? 10 : 15))
+      throw new AppError(400, 'ATTACHMENT_LIMIT_REACHED', 'Đã đạt giới hạn tệp đính kèm.');
+    const signature = signMediaUpload(`whispering/tickets/${id}`, input.mimeType, input.sizeBytes);
+    pending.push({
+      publicId: `${signature.params.folder}/${signature.params.public_id}`,
+      expiresAt: Date.now() + 15 * 60_000,
+    });
+    await tx.supportConversation.update({
+      where: { id },
+      data: { pendingMediaSignatures: pending },
+    });
+    return signature;
+  });
 }

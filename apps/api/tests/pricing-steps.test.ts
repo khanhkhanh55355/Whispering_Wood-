@@ -71,7 +71,15 @@ describe('pricing steps', () => {
     ).toEqual({
       OR: [
         { userId: 'u1' },
-        { customerEmail: { equals: 'user@example.com', mode: 'insensitive' } },
+        {
+          OR: [
+            { canonicalEmail: 'user@example.com' },
+            {
+              canonicalEmail: null,
+              customerEmail: { equals: 'user@example.com', mode: 'insensitive' },
+            },
+          ],
+        },
         { customerPhone: '0908111222' },
         { customerPhone: '0908333444' },
       ],
@@ -83,7 +91,15 @@ describe('pricing steps', () => {
       }),
     ).toEqual({
       OR: [
-        { customerEmail: { equals: 'guest@example.com', mode: 'insensitive' } },
+        {
+          OR: [
+            { canonicalEmail: 'guest@example.com' },
+            {
+              canonicalEmail: null,
+              customerEmail: { equals: 'guest@example.com', mode: 'insensitive' },
+            },
+          ],
+        },
         { customerPhone: '0908555666' },
       ],
     });

@@ -1,4 +1,5 @@
-﻿import { env } from '../config/env';
+import { prisma } from '../lib/prisma';
+import { env } from '../config/env';
 import { AppError } from '../lib/errors';
 import type { EmailTemplate, EmailProvider } from './ports';
 export type { EmailTemplate } from './ports';
@@ -98,6 +99,24 @@ async function deliverEmail(
   to: string,
   data: Record<string, string | number | null | undefined>,
 ) {
+  if (template === 'BACK_IN_STOCK') {
+    const day = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const claimed = await prisma.$queryRaw<{ count: number }[]>`
+      INSERT INTO "EmailDailyQuota" (day, count) SELECT ${day}, 1 WHERE ${env.BACK_IN_STOCK_DAILY_LIMIT} > 0
+      ON CONFLICT (day) DO UPDATE SET count = "EmailDailyQuota".count + 1
+      WHERE "EmailDailyQuota".count < ${env.BACK_IN_STOCK_DAILY_LIMIT} RETURNING count`;
+    if (!claimed.length)
+      throw new AppError(
+        429,
+        'BACK_IN_STOCK_DAILY_LIMIT',
+        'Đã đạt hạn mức thông báo hàng về trong ngày.',
+      );
+  }
   if (!env.RESEND_API_KEY) {
     if (env.NODE_ENV === 'production')
       throw new AppError(503, 'EMAIL_NOT_CONFIGURED', 'Email chưa được cấu hình.');

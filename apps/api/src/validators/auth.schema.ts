@@ -53,7 +53,16 @@ export const profileSchema = z
     preferredLocale: localeSchema.optional(),
   })
   .strict();
-export const deleteAccountSchema = z.object({ password: z.string().min(1).max(72) }).strict();
+export const deleteAccountSchema = z
+  .object({
+    password: z.string().min(1).max(72).optional(),
+    googleIdToken: z.string().min(1).max(10000).optional(),
+  })
+  .strict()
+  .refine(
+    (v) => Boolean(v.password) !== Boolean(v.googleIdToken),
+    'Cần xác thực bằng mật khẩu hoặc Google.',
+  );
 export const addressSchema = z
   .object({
     fullName: text,

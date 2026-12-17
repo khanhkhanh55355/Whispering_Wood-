@@ -200,6 +200,10 @@ export const productFields = z
     tarotSystem: z.enum(['RWS', 'THOTH', 'MARSEILLE', 'OTHER']).optional(),
     skillLevel: z.enum(['BEGINNER', 'INTERMEDIATE', 'COLLECTOR']).optional(),
     publisher: text.nullable().optional(),
+    studioId: z.string().uuid().nullable().optional(),
+    isCollectorHighlight: z.boolean().optional(),
+    collectorBadge: z.enum(['LIMITED', 'OUT_OF_PRINT']).nullable().optional(),
+    collectorSortOrder: int.optional(),
     author: text.nullable().optional(),
     illustrator: text.nullable().optional(),
     freeGuidebookUrl: httpsUrl.nullable().optional(),
@@ -210,11 +214,11 @@ export const productCreateSchema = productFields.extend({
   variants: z.array(variantCreateSchema).max(100).optional(),
   translations: z.array(productTranslationSchema).max(4).optional(),
   media: z.array(mediaSchema).max(100).optional(),
-  tagIds: z.array(z.string().uuid()).max(50).optional(),
+  tagIds: z.array(z.string().uuid()).max(10).optional(),
 });
 export const productPatchSchema = productFields.partial();
 export const replaceMediaSchema = z.object({ media: z.array(mediaSchema).max(100) }).strict();
-export const replaceTagsSchema = z.object({ tagIds: z.array(z.string().uuid()).max(50) }).strict();
+export const replaceTagsSchema = z.object({ tagIds: z.array(z.string().uuid()).max(10) }).strict();
 export const productVariantParams = z.object({
   id: z.string().uuid(),
   variantId: z.string().uuid(),
@@ -366,11 +370,13 @@ function offerRules(v: z.infer<typeof offerFields>, ctx: z.RefinementCtx) {
       message: 'Phần trăm phải từ 1–100 và có maxDiscount.',
     });
 }
-export const birthdayOfferSchema = offerFields
-  .extend({
-    daysBefore: z.number().int().min(0).max(366),
-    daysAfter: z.number().int().min(0).max(366),
-  })
+const birthdayOfferFields = offerFields.extend({
+  daysBefore: z.number().int().min(0).max(366),
+  daysAfter: z.number().int().min(0).max(366),
+});
+export const birthdayOfferSchema = birthdayOfferFields.strict().superRefine(offerRules);
+export const birthdayShopOfferSchema = birthdayOfferFields
+  .extend({ perUserLimit: int.min(1).default(1) })
   .strict()
   .superRefine(offerRules);
 const voucherCodeSchema = z
@@ -446,7 +452,7 @@ export const settingsSchema = z
     shopBirthdayMonth: z.number().int().min(1).max(12).optional(),
     shopBirthdayDay: z.number().int().min(1).max(31).optional(),
     birthdayUserOffer: birthdayOfferSchema.nullable().optional(),
-    birthdayShopOffer: birthdayOfferSchema.nullable().optional(),
+    birthdayShopOffer: birthdayShopOfferSchema.nullable().optional(),
     messengerPageUrl: httpsUrl.nullable().optional(),
     b2bHotline: hotlineSchema.nullable().optional(),
     maxOrderDiscountPercent: z.number().int().min(0).max(99).nullable().optional(),
@@ -465,6 +471,10 @@ export const inventoryAdjustSchema = z
   })
   .strict();
 export const importQuerySchema = z.object({
+  dryRunSnapshotHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
   dryRun: z
     .enum(['true', 'false'])
     .default('true')
@@ -472,3 +482,15 @@ export const importQuerySchema = z.object({
 });
 export const exportQuerySchema = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx') });
 export const reviewModerationSchema = z.object({ isVisible: z.boolean() }).strict();
+
+export const studioSchema = z
+  .object({
+    slug,
+    name: z.string().trim().min(1).max(120),
+    sortOrder: int.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+export const studioPatchSchema = studioSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Cần thông tin cập nhật');

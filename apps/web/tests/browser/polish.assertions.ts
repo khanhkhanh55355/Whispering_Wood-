@@ -30,7 +30,9 @@ export async function assertPolish(page: Page, hover = false) {
   expect(await page.locator('body').innerText()).not.toMatch(/\b(?:byte|backend|dry-run|commit|InventoryLog|AuditLog|Webhook|Endpoint|Idempotent|Read-only|API)\b|\b(?:OQ|BR|TC)-\d+|\b(?:IN_STOCK|PRE_ORDER|OUT_OF_STOCK|PENDING_PAYMENT|ORDER_TICKET|LIVE_CHAT|REDEEM_ORDER)\b|\?\?/i);
   if (!hover) return;
   const container = await page.locator('dialog[open]').count() ? page.locator('dialog[open]') : await page.locator('.ww-chat-panel').count() ? page.locator('.ww-chat-panel') : page.locator('body');
-  for (const element of await container.locator('button:not(:disabled), .ww-button:not(:disabled), .ww-text-link, .ww-thumbnail, input:not(:disabled):not([type=checkbox]):not([type=radio]), select:not(:disabled), textarea:not(:disabled), .erp-sidebar nav a').all()) {
+  // The hidden honeypot deliberately has a layout rect but cannot receive pointer input.
+  // Hover assertions apply to controls a customer can actually interact with.
+  for (const element of await container.locator('button:not(:disabled), .ww-button:not(:disabled), .ww-text-link, .ww-thumbnail, input:not(:disabled):not([type=checkbox]):not([type=radio]):not([name=website]), select:not(:disabled), textarea:not(:disabled), .erp-sidebar nav a').all()) {
     if (!await element.isVisible()) continue;
     await element.evaluate(el => el.scrollIntoView({ block: 'center', inline: 'center' }));
     await element.hover();

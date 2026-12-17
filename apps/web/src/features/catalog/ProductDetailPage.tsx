@@ -28,7 +28,7 @@ import { PdpFixture } from "@/components/ui/SkeletonFixtures";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
 import { useAuthForm } from "@/features/account/useAuthForm";
 import { MediaGallery } from "./pdp/MediaGallery";
-import { Reviews } from "./pdp/ProductReviews";
+import { ProductReviewSection } from "./pdp/ProductReviewSection";
 import { BackInStockForm } from "./pdp/BackInStockForm";
 import { PdpAccordions } from "./pdp/PdpAccordions";
 import { buildProductStructuredData } from "./pdp/productStructuredData";
@@ -169,7 +169,8 @@ export function ProductPage({
                 <MediaGallery media={media} title={product.title} />
                 <section className="ww-stack">
                   <p className="ww-eyebrow">
-                    {label(product.tarotSystem)} · {label(product.originCountry)}
+                    {label(product.tarotSystem)}
+                    {!product.tags?.length && <> · {label(product.originCountry)}</>}
                   </p>
                   <div className="ww-pdp-title-row">
                     <h1>{product.title}</h1>
@@ -194,7 +195,7 @@ export function ProductPage({
                   </div>
                   <p className="ww-muted">
                     {product.titleEn} ·{" "}
-                    {[product.author, product.publisher, product.illustrator]
+                    {[product.author, product.illustrator]
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
@@ -303,7 +304,7 @@ export function ProductPage({
 
               <ProductStory product={product} />
 
-              <Reviews reviews={product.reviews} />
+              <ProductReviewSection key={`${product.id}:${locale}`} product={product} />
             </div>
 
             {product.relatedCombos && product.relatedCombos.length > 0 && (

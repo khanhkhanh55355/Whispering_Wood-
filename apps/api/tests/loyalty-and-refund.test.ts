@@ -8,7 +8,7 @@ import { createApp } from '../src/app';
 import { completeOrder } from '../src/services/loyalty.service';
 
 describe('Loyalty and refund ledger', () => {
-  it('TC-07: awards once, keeps lifetime VIP, refunds used points proportionally and never revokes excess-payment points', async () => {
+  it('TC-07: awards once, rechecks lifetime VIP on refunds, restores used points proportionally and never revokes excess-payment points', async () => {
     const suffix = randomUUID();
     const member = await prisma.user.create({
       data: { email: `loyalty-${suffix}@example.com`, fullName: 'Member', lifetimePoints: 9500 },
@@ -85,8 +85,8 @@ describe('Loyalty and refund ledger', () => {
       expect((await refund(399999, `full-${suffix}`)).status).toBe(200);
       user = await prisma.user.findUniqueOrThrow({ where: { id: member.id } });
       expect(user.availablePoints).toBe(100000);
-      expect(user.lifetimePoints).toBe(10000);
-      expect(user.tier).toBe('VIP');
+      expect(user.lifetimePoints).toBe(9500);
+      expect(user.tier).toBe('STANDARD');
       expect(
         (
           await prisma.pointTransaction.aggregate({

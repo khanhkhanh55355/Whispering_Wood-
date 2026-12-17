@@ -1,7 +1,10 @@
 "use client";
+import { useResource } from "@/features/catalog/useResource";
+import { allStudios } from "../StudiosPanel";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { ErpState } from "@/components/admin/ErpUi";
 import type * as C from "@/types/catalog.types";
 import { emitToast } from "@/lib/toast";
 import {
@@ -14,7 +17,20 @@ import {
   requireTrimmed,
 } from "@/lib/validation";
 import type { ProductEditorContext } from "./useProductEditor";
-export function ProductGeneralTab({ close, saved, copy, label, categories, form, setProduct, current, setPendingAction, setGeneralDirty, deleting, setDeleting }: Pick<
+export function ProductGeneralTab({
+  close,
+  saved,
+  copy,
+  label,
+  categories,
+  form,
+  setProduct,
+  current,
+  setPendingAction,
+  setGeneralDirty,
+  deleting,
+  setDeleting,
+}: Pick<
   ProductEditorContext,
   | "id"
   | "close"
@@ -33,8 +49,14 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
   | "setDeleting"
   | "run"
 >) {
+  const studios = useResource(allStudios, "editor-studios");
   return (
     <>
+      <ErpState
+        loading={studios.loading}
+        error={studios.error}
+        retry={studios.retry}
+      />
       <form
         key={`product:${current?.id ?? "new"}:${current?.updatedAt ?? "0"}`}
         className="erp-form"
@@ -43,17 +65,33 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
           e.preventDefault();
           const d = new FormData(e.currentTarget);
           void form.run(async () => {
-            const categoryId = requireTrimmed(d.get("categoryId"), "Vui lòng chọn danh mục.");
-            const slug = requireTrimmed(d.get("slug"), "Vui lòng nhập đường dẫn (slug).", 200);
+            const categoryId = requireTrimmed(
+              d.get("categoryId"),
+              "Vui lòng chọn danh mục.",
+            );
+            const slug = requireTrimmed(
+              d.get("slug"),
+              "Vui lòng nhập đường dẫn (slug).",
+              200,
+            );
             if (!isValidSlug(slug))
-              failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
-            const titleVi = requireTrimmed(d.get("titleVi"), "Vui lòng nhập tên tiếng Việt.", 255);
-            const titleEn = requireTrimmed(d.get("titleEn"), "Vui lòng nhập tên tiếng Anh.", 255);
-            const publisher = optionalTrimmed(d.get("publisher"));
+              failValidation(
+                "Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.",
+              );
+            const titleVi = requireTrimmed(
+              d.get("titleVi"),
+              "Vui lòng nhập tên tiếng Việt.",
+              255,
+            );
+            const titleEn = requireTrimmed(
+              d.get("titleEn"),
+              "Vui lòng nhập tên tiếng Anh.",
+              255,
+            );
+            const studioId = optionalTrimmed(d.get("studioId"));
             const author = optionalTrimmed(d.get("author"));
             const illustrator = optionalTrimmed(d.get("illustrator"));
             if (
-              (publisher && publisher.length > 255) ||
               (author && author.length > 255) ||
               (illustrator && illustrator.length > 255)
             ) {
@@ -61,7 +99,9 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
             }
             const freeGuidebookUrl = optionalTrimmed(d.get("freeGuidebookUrl"));
             if (freeGuidebookUrl && !isValidHttpsUrl(freeGuidebookUrl)) {
-              failValidation("Đường dẫn sách hướng dẫn phải là URL HTTPS hợp lệ.");
+              failValidation(
+                "Đường dẫn sách hướng dẫn phải là URL HTTPS hợp lệ.",
+              );
             }
             const isPublished = d.has("isPublished");
             if (
@@ -75,15 +115,26 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
                 "Sản phẩm mở bán cần 3–100 media và ít nhất một biến thể đang hoạt động.",
               );
             }
+            if (
+              d.has("isCollectorHighlight") &&
+              (!isPublished ||
+                !current?.variants.some(
+                  (v) => v.isActive && !v.isPreOrder && v.stockQuantity > 0,
+                ))
+            )
+              failValidation(copy("collectorStockHint"));
             const body: C.ProductInput = {
               categoryId,
               slug,
               titleVi,
               titleEn,
-              originCountry: d.get("originCountry") as C.OriginCountry,
               tarotSystem: d.get("tarotSystem") as C.TarotSystem,
               skillLevel: d.get("skillLevel") as C.SkillLevel,
-              publisher,
+              studioId,
+              isCollectorHighlight: d.has("isCollectorHighlight"),
+              collectorBadge: (optionalTrimmed(d.get("collectorBadge")) ??
+                null) as C.CollectorBadge | null,
+              collectorSortOrder: Number(d.get("collectorSortOrder") ?? 0),
               author,
               illustrator,
               freeGuidebookUrl,
@@ -106,6 +157,7 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
           <label>
             {copy("erp175")}
             <select
+              key={categories.data ? "categories-ready" : "categories-loading"}
               className="ww-input"
               name="categoryId"
               defaultValue={current?.categoryId}
@@ -148,20 +200,6 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
 
         <div className="erp-grid">
           <label>
-            {copy("erp180")}
-            <select
-              className="ww-input"
-              name="originCountry"
-              defaultValue={current?.originCountry ?? "OTHER"}
-            >
-              {["CN", "VN", "US", "EU", "JP", "KR", "OTHER"].map((x) => (
-                <option key={x} value={x}>
-                  {label(x)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
             {copy("erp181")}
             <select
               className="ww-input"
@@ -192,12 +230,27 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
               ))}
             </select>
           </label>
-          <Input
-            name="publisher"
-            label={copy("erp177")}
-            maxLength={255}
-            defaultValue={current?.publisher ?? ""}
-          />
+          <label>
+            {copy("studio")}
+            <select
+              key={studios.data ? "studios-ready" : "studios-loading"}
+              className="ww-input"
+              name="studioId"
+              disabled={!studios.data}
+              defaultValue={current?.studioId ?? ""}
+            >
+              <option value="">{copy("studioOther")}</option>
+              {studios.data?.map((studio) => (
+                <option
+                  key={studio.id}
+                  value={studio.id}
+                  disabled={!studio.isActive && current?.studioId !== studio.id}
+                >
+                  {studio.slug === "other" ? copy("studioOther") : studio.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
 
         <div className="erp-grid">
@@ -224,27 +277,77 @@ export function ProductGeneralTab({ close, saved, copy, label, categories, form,
           defaultValue={current?.freeGuidebookUrl ?? ""}
         />
 
+        <fieldset className="erp-panel erp-form">
+          <legend>{copy("collectorShowcase")}</legend>
+          <p>{copy("collectorStockHint")}</p>
+          <label className="ww-check">
+            <input
+              name="isCollectorHighlight"
+              type="checkbox"
+              defaultChecked={current?.isCollectorHighlight}
+            />
+            {copy("collectorEnable")}
+          </label>
+          <label>
+            {copy("collectorBadgeLabel")}
+            <select
+              name="collectorBadge"
+              className="ww-input"
+              defaultValue={current?.collectorBadge ?? "LIMITED"}
+            >
+              <option value="LIMITED">{copy("collectorLimited")}</option>
+              <option value="OUT_OF_PRINT">
+                {copy("collectorOutOfPrint")}
+              </option>
+            </select>
+          </label>
+          <Input
+            name="collectorSortOrder"
+            label={copy("displayOrder")}
+            type="number"
+            min={0}
+            max={2147483647}
+            step={1}
+            defaultValue={current?.collectorSortOrder ?? 0}
+          />
+        </fieldset>
         <div className="erp-actions">
           <label>
             <span>
-              <input type="checkbox" name="isOwnBrand" defaultChecked={current?.isOwnBrand} />{" "}
+              <input
+                type="checkbox"
+                name="isOwnBrand"
+                defaultChecked={current?.isOwnBrand}
+              />{" "}
               {copy("erp183")}
             </span>
           </label>
           <label>
             <span>
-              <input type="checkbox" name="isPublished" defaultChecked={current?.isPublished} />{" "}
+              <input
+                type="checkbox"
+                name="isPublished"
+                defaultChecked={current?.isPublished}
+              />{" "}
               {copy("erp184")}
             </span>
           </label>
         </div>
 
         <div className="erp-actions">
-          <Button type="submit" state={form.busy ? "loading" : "default"}>
+          <Button
+            type="submit"
+            disabled={!studios.data || !categories.data}
+            state={form.busy ? "loading" : "default"}
+          >
             {copy("erp185")}
           </Button>
           {current && !deleting && (
-            <Button type="button" variant="secondary" onClick={() => setDeleting(true)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setDeleting(true)}
+            >
               {copy("erp201")}
             </Button>
           )}

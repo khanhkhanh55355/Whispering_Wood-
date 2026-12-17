@@ -49,6 +49,8 @@ export async function writeCart(user: User, items: BasketInput['items']) {
 }
 
 export async function patchCart(user: User, id: string, quantity: number) {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 2147483647)
+    throw new AppError(400, 'VALIDATION_ERROR', 'Số lượng không hợp lệ.');
   return prisma.$transaction(async (tx) => {
     await lockedUser(tx, user);
     const updated = await tx.cartItem.updateMany({
@@ -57,9 +59,30 @@ export async function patchCart(user: User, id: string, quantity: number) {
     });
     if (!updated.count)
       throw new AppError(404, 'CART_ITEM_NOT_FOUND', 'Không tìm thấy mục giỏ hàng.');
-    return {
-      items: await tx.cartItem.findMany({ where: { userId: user.id }, orderBy: { id: 'asc' } }),
-    };
+    const items = await tx.cartItem.findMany({
+      where: { userId: user.id },
+      orderBy: { id: 'asc' },
+    });
+    const settings = await tx.storeSetting.upsert({
+      where: { id: 'default' },
+      create: {},
+      update: {},
+    });
+    await quoteOrder(
+      tx,
+      {
+        items: items.map((i) => ({
+          ...(i.variantId ? { variantId: i.variantId } : { comboId: i.comboId! }),
+          quantity: i.quantity,
+        })),
+        shippingMethod: 'SPX_STANDARD',
+        redeemPoints: 0,
+        locale: user.preferredLocale,
+      },
+      user,
+      settings,
+    );
+    return { items };
   });
 }
 

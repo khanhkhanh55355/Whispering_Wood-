@@ -1,3 +1,4 @@
+import { drainBackInStockQueue } from '../src/services/catalog.service';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -235,6 +236,7 @@ describe('Storefront upgrades (#1, #5, #6, #8)', () => {
       .send({ variantId: outOfStockVariantId, delta: 4, reason: 'Restock test' });
     expect(adj.status).toBe(200);
 
+    await drainBackInStockQueue();
     const record = await prisma.backInStockSubscription.findUniqueOrThrow({
       where: {
         variantId_email: { variantId: outOfStockVariantId, email: `wait-${suffix}@example.test` },

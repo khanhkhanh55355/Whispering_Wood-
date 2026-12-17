@@ -6,6 +6,8 @@ import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useCart, basketKey } from '@/features/cart/useCart';
 import { useResource } from '@/features/catalog/useResource';
 import { PLACEHOLDER_COVER_URL, buildMediaLookup, resolveCoverMedia } from '@/features/catalog/luxuryHelpers';
+import { deckQuantity } from '@/features/cart/deckQuantity';
+import { useStoreConfig } from '@/features/catalog/useStoreConfig';
 import { ordersApi } from '@/lib/api/orders.api';
 import { catalogApi } from '@/lib/api/catalog.api';
 import { formatMoney } from '@/lib/format';
@@ -113,9 +115,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     open && cart.ready && cart.items.length > 0,
   );
 
-  const totalDecks = quote.data
-    ? quote.data.items.reduce((sum, item) => sum + item.quantity, 0)
-    : cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const { config } = useStoreConfig();
+  const totalDecks = deckQuantity(quote.data, config?.categories);
 
   const suggestions = useResource(
     () => catalogApi.products({ stockMode: 'IN_STOCK', limit: 6, locale }).then(r => r.data),

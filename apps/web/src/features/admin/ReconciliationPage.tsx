@@ -30,6 +30,7 @@ export function ReconciliationPage() {
   );
   const report = useAdminResource(adminApi.dashboard, "report");
   const [selected, setSelected] = useState<UnmatchedPayment | null>(null);
+  const [checked, setChecked] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [periodFrom, setPeriodFrom] = useState("");
   const [periodTo, setPeriodTo] = useState("");
@@ -163,7 +164,7 @@ export function ReconciliationPage() {
               <table className="erp-table">
                 <thead>
                   <tr>
-                    <th>{copy("erp288")}</th>
+                    <th>{copy("selectPayments")}</th><th>{copy("erp288")}</th>
                     <th>{copy("erp289")}</th>
                     <th>{copy("erp138")}</th>
                     <th>{copy("erp1")}</th>
@@ -173,7 +174,7 @@ export function ReconciliationPage() {
                 <tbody>
                   {list.data.data.map((p) => (
                     <tr key={p.id}>
-                      <td>{p.sepayTxId}</td>
+                      <td><input type="checkbox" aria-label={`${copy("selectPayments")}: ${p.sepayTxId}`} disabled={p.status !== "UNMATCHED"} checked={checked.includes(p.id)} onChange={event => setChecked(previous => event.target.checked ? [...previous, p.id] : previous.filter(id => id !== p.id))} /></td><td>{p.sepayTxId}</td>
                       <td className="erp-money">
                         {p.amount.toLocaleString(locale)}đ
                       </td>
@@ -185,7 +186,7 @@ export function ReconciliationPage() {
                       </td>
                       <td>
                         <div className="erp-actions">
-                          <Button onClick={() => setSelected(p)}>
+                          <Button disabled={p.status !== "UNMATCHED"} onClick={() => { setSelected(p); setChecked(previous => previous.includes(p.id) ? previous : [...previous, p.id]); }}>
                             {copy("erp290")}
                           </Button>
                           <Button
@@ -229,11 +230,11 @@ export function ReconciliationPage() {
               const d = new FormData(e.currentTarget);
               void form.run(async () => {
                 await adminApi.matchPayment({
-                  unmatchedPaymentId: selected.id,
+                  unmatchedPaymentIds: checked.length ? checked : [selected.id],
                   orderCode: requireTrimmed(d.get("code"), "Vui lòng nhập mã đơn hàng.", 255),
                   reason: requireTrimmed(d.get("reason"), "Vui lòng nhập lý do đối soát.", 1000),
                 });
-                setSelected(null);
+                setSelected(null); setChecked([]);
                 list.retry();
                 report.retry();
                 emitToast({ message: copy("erpToastPaymentMatched"), tone: "celestial" });
@@ -243,6 +244,7 @@ export function ReconciliationPage() {
             <p>
               {selected.amount.toLocaleString(locale)}{copy("erp163")}{" "}{selected.content}
             </p>
+            <p className="ww-notice">{copy("rematchExpiredHint")}</p><p>{copy("selectPayments")}: {checked.length || 1}</p>
             <Input label={copy("erp293")} name="code" maxLength={255} required />
             <Input label={copy("erp294")} name="reason" maxLength={1000} required />
             <ErpState error={form.error} />
