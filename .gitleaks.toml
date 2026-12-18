@@ -11,3 +11,10 @@ condition = "AND"
 paths = ['''(?:^|/)apps/api/tests/rbac-and-accounts\.test\.ts$''']
 regexTarget = "match"
 regexes = ['''DoNotLogThis123''']
+
+[[rules.allowlists]]
+description = "Documented, nonfunctional TOTP example placeholder only"
+condition = "AND"
+paths = ['''(?:^|/)apps/api/\.env\.example$''']
+regexTarget = "secret"
+regexes = ['''^replace-with-dedicated-totp-secret-min-32-chars$''']

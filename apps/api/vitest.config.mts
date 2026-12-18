@@ -7,6 +7,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.ts'],
     testTimeout: 15000,
     hookTimeout: 15000,
-    fileParallelism: false
+    fileParallelism: false,
+    pool: 'threads',
+    maxWorkers: 1
   }
 });
