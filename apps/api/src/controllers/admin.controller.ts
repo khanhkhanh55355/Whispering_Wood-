@@ -108,6 +108,12 @@ export async function restoreAccount(req: Request, res: Response) {
     data: await service.restoreAccount(req.user!, String(req.params.id), req.body.reason),
   });
 }
+export async function resetStaffTotp(req: Request, res: Response) {
+  res.json({
+    success: true,
+    data: await service.resetStaffTotp(req.user!, String(req.params.id), req.body.reason),
+  });
+}
 export async function createProduct(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.createProduct(req.user!, req.body) });
 }

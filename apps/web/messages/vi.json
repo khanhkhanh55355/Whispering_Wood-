@@ -1247,6 +1247,27 @@
     "checkoutCooldown": "Bạn vừa hủy hoặc để hết hạn nhiều đơn. Vui lòng thử lại sau 30 phút kể từ lần gần nhất.",
     "orderQuantityLimit": "Số lượng vượt giới hạn mua mỗi đơn. Vui lòng giảm số lượng trong giỏ.",
     "studioConflict": "Tên hoặc slug Studio đã được sử dụng. Vui lòng chọn tên khác.",
-    "rematchUnavailable": "Không đủ tồn kho hoặc điểm để khớp lại đơn. Vui lòng kiểm tra trước khi thử lại."
+    "rematchUnavailable": "Không đủ tồn kho hoặc điểm để khớp lại đơn. Vui lòng kiểm tra trước khi thử lại.",
+    "erpTotpNav": "Bảo mật 2FA",
+    "erpTotpTitle": "Xác thực 2 lớp (Google Authenticator)",
+    "erpTotpEnabled": "2FA đang bật",
+    "erpTotpDisabled": "2FA chưa bật",
+    "erpTotpStart": "Thiết lập 2FA",
+    "erpTotpScanHint": "Quét mã QR bằng Google Authenticator hoặc ứng dụng TOTP tương thích, sau đó nhập mã 6 chữ số để kích hoạt.",
+    "erpTotpSecretLabel": "Mã khóa thiết lập thủ công",
+    "erpTotpCodeLabel": "Mã xác thực 6 chữ số",
+    "erpTotpCodeHint": "Nhập 6 chữ số hiển thị trong ứng dụng Google Authenticator.",
+    "erpTotpConfirm": "Xác nhận bật 2FA",
+    "erpTotpDisable": "Tắt xác thực 2FA",
+    "erpTotpDisableHint": "Cần nhập mật khẩu hiện tại và mã 6 chữ số từ ứng dụng xác thực để tắt 2FA.",
+    "erpTotpCurrentPassword": "Mật khẩu hiện tại",
+    "erpTotpSaved": "Đã bật xác thực 2FA cho tài khoản của bạn.",
+    "erpTotpDisabledDone": "Đã tắt xác thực 2FA.",
+    "erpTotpRequired": "Tài khoản này đã bật 2FA. Vui lòng nhập mã 6 chữ số từ Google Authenticator.",
+    "erpTotpInvalid": "Mã xác thực 2FA không đúng hoặc đã được sử dụng.",
+    "erpTotpReset": "Gỡ 2FA nhân sự",
+    "erpTotpResetHint": "Chỉ dùng khi nhân sự mất thiết bị xác thực. Bắt buộc nhập lý do ở trên; phiên cũ của nhân sự sẽ bị đăng xuất ngay.",
+    "erpTotpSelfResetError": "Không thể tự gỡ 2FA tại đây. Hãy tắt 2FA trong mục Bảo mật 2FA bằng mật khẩu và mã xác thực.",
+    "erpTotpBadgeOn": "2FA"
   }
 }

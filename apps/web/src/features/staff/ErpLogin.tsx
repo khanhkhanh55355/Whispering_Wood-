@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
 import { useRouter } from "next/navigation";
 import { useAccount } from "@/features/account/AppProviders";
@@ -14,6 +15,7 @@ export function ErpLogin() {
   const { user, acceptSession } = useAccount();
   const router = useRouter();
   const form = useAuthForm();
+  const [needTotp, setNeedTotp] = useState(false);
   const change = user?.role !== "MEMBER" && user?.mustChangePassword;
   return (
     <section className="erp-panel erp-form">
@@ -38,15 +40,27 @@ export function ErpLogin() {
             const email = String(data.get("email") ?? "").trim().toLowerCase();
             if (!change && !isValidEmail(email))
               failValidation("Email không đúng định dạng.");
-            const result = change
-              ? await authApi.changePassword({
-                  currentPassword: String(data.get("currentPassword")),
-                  password,
-                })
-              : await authApi.login({
-                  email,
-                  password,
-                });
+            const totpCode = String(data.get("totpCode") ?? "").trim();
+            if (!change && needTotp && !/^\d{6}$/.test(totpCode))
+              failValidation(copy("erpTotpCodeHint"));
+            let result;
+            try {
+              result = change
+                ? await authApi.changePassword({
+                    currentPassword: String(data.get("currentPassword")),
+                    password,
+                  })
+                : await authApi.login({
+                    email,
+                    password,
+                    ...(totpCode ? { totpCode } : {}),
+                  });
+            } catch (err) {
+              if (err instanceof AppError && err.code === "TOTP_REQUIRED") {
+                setNeedTotp(true);
+              }
+              throw err;
+            }
             if (result.data.user.role === "MEMBER") {
               await authApi.logout();
               throw new AppError(
@@ -55,6 +69,7 @@ export function ErpLogin() {
                 403,
               );
             }
+            setNeedTotp(false);
             acceptSession(result.data);
             if (!result.data.user.mustChangePassword) router.replace("/admin");
           });
@@ -87,6 +102,18 @@ export function ErpLogin() {
           maxLength={72}
           required
         />
+        {!change && needTotp && (
+          <Input
+            label={copy("erpTotpCodeLabel")}
+            name="totpCode"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6}"
+            maxLength={6}
+            hint={copy("erpTotpCodeHint")}
+            required
+          />
+        )}
         <ErpState error={form.error} />
         <Button type="submit" state={form.busy ? "loading" : "default"}>
           {change ? copy("erp329") : copy("erp330")}

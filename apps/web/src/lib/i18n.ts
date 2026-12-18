@@ -30,6 +30,7 @@ export function errorText(locale: Locale, error: Error | null | undefined) {
     PENDING_ORDER_LIMIT: 'pendingOrderHint', CHECKOUT_COOLDOWN: 'checkoutCooldown', ORDER_QUANTITY_LIMIT: 'orderQuantityLimit',
     INSUFFICIENT_STOCK_FOR_REMATCH: 'rematchUnavailable', INSUFFICIENT_POINTS_FOR_REMATCH: 'rematchUnavailable',
     FILE_TOO_LARGE: 'attachmentHint', TURNSTILE_REQUIRED: 'turnstileTitle', TURNSTILE_REJECTED: 'turnstileTitle', COLLECTOR_REQUIRES_IN_STOCK: 'collectorStockHint', STUDIO_ALREADY_EXISTS: 'studioConflict', INVENTORY_CHANGED_SINCE_DRY_RUN: 'checkSpreadsheetValue',
+    TOTP_REQUIRED: 'erpTotpRequired', AUTH_INVALID_TOTP: 'erpTotpInvalid', TOTP_SELF_RESET_FORBIDDEN: 'erpTotpSelfResetError',
   };
   if (specific[code]) return translate(locale, specific[code]);
   if (code === 'NETWORK_ERROR') key = 'networkError';

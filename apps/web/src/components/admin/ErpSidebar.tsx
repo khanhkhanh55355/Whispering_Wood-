@@ -3,7 +3,7 @@ import { useLocale } from "@/features/account/AppProviders";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { LogOut, Search, Store } from "lucide-react";
+import { LogOut, Search, ShieldCheck, Store } from "lucide-react";
 import { useAccount } from "@/features/account/AppProviders";
 import { useResource, useAuthForm, useVisiblePolling, ErpNotificationsContext } from "@/features/staff/useErp";
 import { staffApi } from "@/lib/api/staff.api";
@@ -13,6 +13,7 @@ import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/Button";
 import { ErpState, type StatusTone } from "./ErpUi";
 import { CommandPalette } from "./CommandPalette";
+import { TotpSecurityModal } from "./TotpSecurityModal";
 export function ErpSidebar({ children }: { children: React.ReactNode }) {
   const { t: copy, label } = useLocale();
 const navigation = [
@@ -31,6 +32,7 @@ const navigation = [
   const form = useAuthForm();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const [totpOpen, setTotpOpen] = useState(false);
   const prevBadgeCounts = useRef<Record<string, number>>({});
   const [pingedBadges, setPingedBadges] = useState<Record<string, boolean>>({});
   useEffect(() => setMenuOpen(false), [path]);
@@ -196,6 +198,14 @@ const navigation = [
           })}
         </nav>
         <div className="erp-sidebar-footer">
+          <Button
+            variant="secondary"
+            className="erp-sidebar-action"
+            onClick={() => setTotpOpen(true)}
+          >
+            <ShieldCheck size={16} aria-hidden="true" />
+            <span>{copy("erpTotpNav")}</span>
+          </Button>
           <Link href="/" className="erp-sidebar-action">
             <Store size={16} aria-hidden="true" />
             <span>{copy("erp27")}</span>
@@ -233,6 +243,7 @@ const navigation = [
           </div>
         </header>
         <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+        <TotpSecurityModal open={totpOpen} onClose={() => setTotpOpen(false)} />
         <main id="erp-main" className="erp-main">
           {adminOnly && user.role !== "ADMIN" ? (
             <div className="erp-panel" role="alert">

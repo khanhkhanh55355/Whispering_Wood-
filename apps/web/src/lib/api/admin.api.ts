@@ -36,7 +36,10 @@ export const adminApi = {
     ...accounts('customers'),
     restore: (id: string, body: A.ReasonRequest) => post<A.UserProfile>(`/admin/customers/${segment(id)}/restore`, body),
   },
-  staff: accounts('staff'),
+  staff: {
+    ...accounts('staff'),
+    resetTotp: (id: string, body: A.ReasonRequest) => post<A.UserProfile>(`/admin/staff/${segment(id)}/reset-totp`, body),
+  },
   list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
   detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
   createStudio: (body: C.StudioInput) => post<C.Studio>('/admin/studios', body),

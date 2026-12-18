@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { SupportConversation, User } from '@prisma/client';
 import type { z } from 'zod';
 import { prisma } from '../lib/prisma';
+import { hashToken } from '../lib/crypto';
 import { AppError } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { canAccessOrder, lockedUser, lockOrder } from './orders.service';
@@ -35,6 +36,8 @@ function customerRole(user?: User) {
   if (user && (user.role !== 'MEMBER' || user.mustChangePassword))
     throw new AppError(403, 'AUTH_FORBIDDEN', 'Chỉ thành viên được thực hiện thao tác này.');
 }
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 export async function openSession(
   input: z.infer<typeof sessionSchema>,
   user?: User,
@@ -48,36 +51,39 @@ export async function openSession(
       !(await tx.product.findFirst({ where: { id: input.contextProductId, isPublished: true } }))
     )
       throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
+    const tokenHash = !user && token && UUID_V4.test(token) ? hashToken(token) : null;
     let conversation = user
       ? await tx.supportConversation.findFirst({
           where: { userId: user.id, type: 'LIVE_CHAT', status: { not: 'CLOSED' } },
           orderBy: { createdAt: 'desc' },
         })
-      : token
+      : tokenHash
         ? await tx.supportConversation.findFirst({
-            where: { guestSessionToken: token, userId: null, type: 'LIVE_CHAT' },
+            where: { guestSessionToken: tokenHash, userId: null, type: 'LIVE_CHAT' },
           })
         : null;
     if (!user && token && !conversation)
       throw new AppError(401, 'CHAT_SESSION_INVALID', 'Phiên chat không hợp lệ.');
-    if (!conversation)
+    let rawGuestToken: string | null = user ? null : (token ?? null);
+    if (!conversation) {
+      rawGuestToken = user ? null : randomUUID();
       conversation = await tx.supportConversation.create({
         data: {
           type: 'LIVE_CHAT',
           userId: user?.id,
-          guestSessionToken: user ? null : randomUUID(),
+          guestSessionToken: rawGuestToken ? hashToken(rawGuestToken) : null,
           contextProductId: input.contextProductId,
           guestContact: input.guestContact,
         },
       });
-    else if (input.contextProductId || input.guestContact)
+    } else if (input.contextProductId || input.guestContact)
       conversation = await tx.supportConversation.update({
         where: { id: conversation.id },
         data: { contextProductId: input.contextProductId, guestContact: input.guestContact },
       });
     return {
       conversationId: conversation.id,
-      guestSessionToken: conversation.guestSessionToken,
+      guestSessionToken: rawGuestToken,
       status: conversation.status,
     };
   });
@@ -89,9 +95,9 @@ async function liveConversation(user?: User, token?: string) {
         where: { userId: user.id, type: 'LIVE_CHAT', status: { not: 'CLOSED' } },
         orderBy: { createdAt: 'desc' },
       })
-    : token && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(token)
+    : token && UUID_V4.test(token)
       ? await prisma.supportConversation.findFirst({
-          where: { guestSessionToken: token, userId: null, type: 'LIVE_CHAT' },
+          where: { guestSessionToken: hashToken(token), userId: null, type: 'LIVE_CHAT' },
         })
       : null;
   if (!conversation) throw new AppError(401, 'CHAT_SESSION_INVALID', 'Phiên chat không hợp lệ.');

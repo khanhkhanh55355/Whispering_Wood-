@@ -2,10 +2,13 @@
 export interface UserProfile {
  id: string; email: string; fullName: string; phone: string | null; role: Role; tier: MemberTier;
  availablePoints: number; lifetimePoints: number; birthday: ISODate | null; preferredLocale: Locale;
- emailVerifiedAt: ISODate | null; mustChangePassword: boolean; isSuspended: boolean; isDeleted: boolean; deletionScheduledAt: ISODate | null; createdAt: ISODate;
+ emailVerifiedAt: ISODate | null; mustChangePassword: boolean; totpEnabled?: boolean; isSuspended: boolean; isDeleted: boolean; deletionScheduledAt: ISODate | null; createdAt: ISODate;
 }
 export interface RegisterRequest { email: string; password: string; fullName: string; phone?: string; birthday?: ISODate; preferredLocale?: Locale }
-export interface LoginRequest { email: string; password: string }
+export interface LoginRequest { email: string; password: string; totpCode?: string }
+export interface TotpSetupResult { secret: string; otpauthUrl: string }
+export interface TotpConfirmRequest { code: string }
+export interface TotpDisableRequest { currentPassword: string; code: string }
 export interface GoogleLoginRequest { idToken: string }
 export interface AuthSession { user: UserProfile }
 export interface EmailRequest { email: string }

@@ -1247,6 +1247,27 @@
     "checkoutCooldown": "Several orders were cancelled or expired. Try again 30 minutes after the latest cancellation or expiry.",
     "orderQuantityLimit": "The quantity exceeds the per-order limit. Please reduce the quantity in your cart.",
     "studioConflict": "This Studio name or slug is already in use. Choose another.",
-    "rematchUnavailable": "Insufficient stock or points to rematch the order. Please check before retrying."
+    "rematchUnavailable": "Insufficient stock or points to rematch the order. Please check before retrying.",
+    "erpTotpNav": "2FA Security",
+    "erpTotpTitle": "Two-Factor Authentication (Google Authenticator)",
+    "erpTotpEnabled": "2FA enabled",
+    "erpTotpDisabled": "2FA disabled",
+    "erpTotpStart": "Set up 2FA",
+    "erpTotpScanHint": "Scan the QR code with Google Authenticator or any compatible TOTP app, then enter the 6-digit code to enable.",
+    "erpTotpSecretLabel": "Manual setup key",
+    "erpTotpCodeLabel": "6-digit authentication code",
+    "erpTotpCodeHint": "Enter the 6-digit code shown in your authenticator app.",
+    "erpTotpConfirm": "Verify & enable 2FA",
+    "erpTotpDisable": "Disable 2FA",
+    "erpTotpDisableHint": "Enter your current password and a valid 6-digit code from your authenticator app to disable 2FA.",
+    "erpTotpCurrentPassword": "Current password",
+    "erpTotpSaved": "Two-factor authentication is now enabled.",
+    "erpTotpDisabledDone": "Two-factor authentication has been disabled.",
+    "erpTotpRequired": "This account requires 2FA. Enter the 6-digit code from Google Authenticator.",
+    "erpTotpInvalid": "Invalid or already used 2FA code.",
+    "erpTotpReset": "Reset staff 2FA",
+    "erpTotpResetHint": "Use only when staff lose their authenticator device. A reason above is required; active sessions will be revoked immediately.",
+    "erpTotpSelfResetError": "You cannot reset your own 2FA here. Disable it in 2FA Security with your password and code.",
+    "erpTotpBadgeOn": "2FA"
   }
 }

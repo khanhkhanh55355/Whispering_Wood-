@@ -35,8 +35,20 @@ export const registerSchema = z
     preferredLocale: localeSchema.optional(),
   })
   .strict();
+export const totpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{6}$/, 'Mã xác thực gồm 6 chữ số.');
 export const loginSchema = z
-  .object({ email: emailSchema, password: z.string().min(1).max(72) })
+  .object({
+    email: emailSchema,
+    password: z.string().min(1).max(72),
+    totpCode: totpCodeSchema.optional(),
+  })
+  .strict();
+export const totpConfirmSchema = z.object({ code: totpCodeSchema }).strict();
+export const totpDisableSchema = z
+  .object({ currentPassword: z.string().min(1).max(72), code: totpCodeSchema })
   .strict();
 export const googleSchema = z.object({ idToken: z.string().min(1).max(10000) }).strict();
 export const emailRequestSchema = z.object({ email: emailSchema }).strict();

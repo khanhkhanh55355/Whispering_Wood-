@@ -24,6 +24,13 @@ import {
   reserveLoginAlert,
 } from '../lib/login-abuse';
 import { verifyTurnstile } from '../integrations/turnstile.adapter';
+import {
+  buildTotpUri,
+  decryptTotpSecret,
+  encryptTotpSecret,
+  generateTotpSecret,
+  verifyTotpCode,
+} from '../lib/totp';
 export const publicUser = (user: User) => ({
   id: user.id,
   email: user.email,
@@ -37,6 +44,7 @@ export const publicUser = (user: User) => ({
   preferredLocale: user.preferredLocale,
   emailVerifiedAt: user.emailVerifiedAt,
   mustChangePassword: user.mustChangePassword,
+  totpEnabled: Boolean(user.totpEnabledAt),
   isSuspended: user.isSuspended,
   isDeleted: user.isDeleted,
   deletionScheduledAt: user.deletionScheduledAt,
@@ -97,7 +105,7 @@ export async function register(data: z.infer<typeof registerSchema>) {
 export async function login(
   email: string,
   password: string,
-  context: { ip: string; turnstileToken?: string } = { ip: 'unknown' },
+  context: { ip: string; turnstileToken?: string; totpCode?: string } = { ip: 'unknown' },
 ) {
   const user = await prisma.user.findUnique({ where: { email } });
   let challengeVerified = !env.TURNSTILE_SECRET_KEY && env.NODE_ENV !== 'production';
@@ -124,7 +132,7 @@ export async function login(
       current.tokenVersion !== user.tokenVersion ||
       current.passwordHash !== user.passwordHash
     )
-      return { user: null, alert: false };
+      return { user: null, alert: false, invalidTotp: false };
     // Concurrent attempts may have crossed the threshold while bcrypt was running.
     if (!challengeVerified && loginChallengeRequired(current.id, context.ip))
       throw new AppError(403, 'TURNSTILE_REQUIRED', 'Vui lòng hoàn tất xác minh.');
@@ -132,15 +140,54 @@ export async function login(
       (current.loginLockedUntil && current.loginLockedUntil > new Date()) ||
       loginPairLocked(current.id, context.ip)
     )
-      return { user: null, alert: false };
+      return { user: null, alert: false, invalidTotp: false };
     if (current.passwordHash && valid) {
       checkAccount(current);
+      let totpStep: number | undefined;
+      if (current.role !== 'MEMBER' && current.totpEnabledAt && current.totpSecretEnc) {
+        if (!context.totpCode)
+          throw new AppError(401, 'TOTP_REQUIRED', 'Vui lòng nhập mã xác thực 2FA 6 chữ số.');
+        let secret: string;
+        try {
+          secret = decryptTotpSecret(current.totpSecretEnc);
+        } catch {
+          throw new AppError(
+            500,
+            'TOTP_DECRYPT_FAILED',
+            'Không thể xác minh 2FA. Vui lòng liên hệ quản trị viên.',
+          );
+        }
+        const check = verifyTotpCode(secret, context.totpCode, {
+          lastUsedStep: current.totpLastUsedStep,
+        });
+        if (!check.valid) {
+          const failure = recordLoginFailure(current.id, context.ip);
+          await tx.user.update({
+            where: { id: current.id },
+            data: { failedLoginCount: failure.accountFailures },
+          });
+          return {
+            user: null,
+            alert: failure.pairFailures === 5 && reserveLoginAlert(current.id),
+            invalidTotp: true,
+          };
+        }
+        totpStep = check.step;
+      }
       const updated = await tx.user.update({
         where: { id: current.id },
-        data: { failedLoginCount: 0, loginLockedUntil: null },
+        data: {
+          failedLoginCount: 0,
+          loginLockedUntil: null,
+          ...(totpStep !== undefined ? { totpLastUsedStep: totpStep } : {}),
+        },
       });
       recordLoginSuccess(current.id, context.ip);
-      return { user: updated, alert: current.role !== 'MEMBER' && reserveLoginAlert(current.id) };
+      return {
+        user: updated,
+        alert: current.role !== 'MEMBER' && reserveLoginAlert(current.id),
+        invalidTotp: false,
+      };
     }
     const failure = recordLoginFailure(current.id, context.ip);
     const hardLock = current.role === 'MEMBER' && failure.accountFailures >= 5;
@@ -154,6 +201,7 @@ export async function login(
     return {
       user: null,
       alert: (hardLock || failure.pairFailures === 5) && reserveLoginAlert(current.id),
+      invalidTotp: false,
     };
   });
   if (outcome.alert) {
@@ -175,6 +223,8 @@ export async function login(
       logger.error('security_email_failed');
     }
   }
+  if (outcome.invalidTotp)
+    throw new AppError(401, 'AUTH_INVALID_TOTP', 'Mã xác thực 2FA không đúng hoặc đã sử dụng.');
   if (!outcome.user)
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
   return session(outcome.user);
@@ -360,4 +410,108 @@ export async function changePassword(user: User, currentPassword: string, passwo
 }
 export async function logout(user: User) {
   await prisma.user.update({ where: { id: user.id }, data: { tokenVersion: { increment: 1 } } });
+}
+export async function setupTotp(user: User) {
+  if (user.role === 'MEMBER')
+    throw new AppError(403, 'AUTH_FORBIDDEN', '2FA chỉ áp dụng cho tài khoản nội bộ.');
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (!current || current.isDeleted || current.isSuspended || current.role === 'MEMBER')
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    if (current.totpEnabledAt)
+      throw new AppError(
+        409,
+        'TOTP_ALREADY_ENABLED',
+        'Xác thực 2FA đã được bật. Vui lòng tắt trước khi thiết lập lại.',
+      );
+    const secret = generateTotpSecret();
+    await tx.user.update({
+      where: { id: current.id },
+      data: { totpSecretEnc: encryptTotpSecret(secret), totpLastUsedStep: null },
+    });
+    return { secret, otpauthUrl: buildTotpUri(current.email, secret) };
+  });
+}
+export async function confirmTotp(user: User, code: string) {
+  if (user.role === 'MEMBER')
+    throw new AppError(403, 'AUTH_FORBIDDEN', '2FA chỉ áp dụng cho tài khoản nội bộ.');
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (
+      !current ||
+      current.isDeleted ||
+      current.isSuspended ||
+      current.tokenVersion !== user.tokenVersion
+    )
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    if (current.totpEnabledAt)
+      throw new AppError(409, 'TOTP_ALREADY_ENABLED', 'Xác thực 2FA đã được bật.');
+    if (!current.totpSecretEnc)
+      throw new AppError(400, 'TOTP_SETUP_REQUIRED', 'Vui lòng khởi tạo mã 2FA trước.');
+    const check = verifyTotpCode(decryptTotpSecret(current.totpSecretEnc), code);
+    if (!check.valid) throw new AppError(401, 'AUTH_INVALID_TOTP', 'Mã xác thực 2FA không đúng.');
+    const updated = await tx.user.update({
+      where: { id: current.id },
+      data: {
+        totpEnabledAt: new Date(),
+        totpLastUsedStep: check.step,
+        tokenVersion: { increment: 1 },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: current.id,
+        actorRole: current.role,
+        action: 'TOTP_ENABLE',
+        entityType: 'User',
+        entityId: current.id,
+      },
+    });
+    return session(updated);
+  });
+}
+export async function disableTotp(user: User, currentPassword: string, code: string) {
+  if (user.role === 'MEMBER')
+    throw new AppError(403, 'AUTH_FORBIDDEN', '2FA chỉ áp dụng cho tài khoản nội bộ.');
+  if (!user.passwordHash || !(await verifyPassword(currentPassword, user.passwordHash)))
+    throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu hiện tại không đúng.');
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (
+      !current ||
+      current.isDeleted ||
+      current.isSuspended ||
+      current.tokenVersion !== user.tokenVersion
+    )
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    if (!current.totpEnabledAt || !current.totpSecretEnc)
+      throw new AppError(400, 'TOTP_NOT_ENABLED', 'Tài khoản chưa bật xác thực 2FA.');
+    const check = verifyTotpCode(decryptTotpSecret(current.totpSecretEnc), code, {
+      lastUsedStep: current.totpLastUsedStep,
+    });
+    if (!check.valid)
+      throw new AppError(401, 'AUTH_INVALID_TOTP', 'Mã xác thực 2FA không đúng hoặc đã sử dụng.');
+    const updated = await tx.user.update({
+      where: { id: current.id },
+      data: {
+        totpSecretEnc: null,
+        totpEnabledAt: null,
+        totpLastUsedStep: null,
+        tokenVersion: { increment: 1 },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: current.id,
+        actorRole: current.role,
+        action: 'TOTP_DISABLE',
+        entityType: 'User',
+        entityId: current.id,
+      },
+    });
+    return session(updated);
+  });
 }

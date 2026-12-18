@@ -17,6 +17,7 @@ export async function login(req: Request, res: Response) {
     await service.login(req.body.email, req.body.password, {
       ip: requestClientIp(req),
       turnstileToken: req.get('x-turnstile-token'),
+      totpCode: req.body.totpCode,
     }),
   );
 }
@@ -56,4 +57,16 @@ export async function changePassword(req: Request, res: Response) {
 export async function logout(req: Request, res: Response) {
   await service.logout(req.user!);
   res.clearCookie('accessToken', cookieOptions).json({ success: true, data: null });
+}
+export async function setupTotp(req: Request, res: Response) {
+  res.json({ success: true, data: await service.setupTotp(req.user!) });
+}
+export async function confirmTotp(req: Request, res: Response) {
+  respondSession(res, await service.confirmTotp(req.user!, req.body.code));
+}
+export async function disableTotp(req: Request, res: Response) {
+  respondSession(
+    res,
+    await service.disableTotp(req.user!, req.body.currentPassword, req.body.code),
+  );
 }

@@ -3,6 +3,7 @@ import * as controller from '../controllers/auth.controller';
 import * as schema from '../validators/auth.schema';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 import { requireAuth } from '../middlewares/auth.middleware';
+import { requireRole } from '../middlewares/rbac.middleware';
 import { authRateLimit } from '../middlewares/rateLimit.middleware';
 import { turnstile } from '../middlewares/turnstile.middleware';
 export const authRouter = Router();
@@ -38,3 +39,23 @@ authRouter.post(
   asyncHandler(controller.changePassword),
 );
 authRouter.post('/logout', requireAuth, asyncHandler(controller.logout));
+authRouter.post(
+  '/totp/setup',
+  requireAuth,
+  requireRole('ADMIN', 'STAFF'),
+  asyncHandler(controller.setupTotp),
+);
+authRouter.post(
+  '/totp/confirm',
+  requireAuth,
+  requireRole('ADMIN', 'STAFF'),
+  validate(schema.totpConfirmSchema),
+  asyncHandler(controller.confirmTotp),
+);
+authRouter.post(
+  '/totp/disable',
+  requireAuth,
+  requireRole('ADMIN', 'STAFF'),
+  validate(schema.totpDisableSchema),
+  asyncHandler(controller.disableTotp),
+);

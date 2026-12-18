@@ -103,6 +103,12 @@ adminRouter.post(
   asyncHandler(controller.restoreAccount),
 );
 adminRouter.post(
+  '/staff/:id/reset-totp',
+  validate(idParams, 'params'),
+  validate(schema.reasonSchema),
+  asyncHandler(controller.resetStaffTotp),
+);
+adminRouter.post(
   '/products',
   validate(schema.productCreateSchema),
   asyncHandler(controller.createProduct),

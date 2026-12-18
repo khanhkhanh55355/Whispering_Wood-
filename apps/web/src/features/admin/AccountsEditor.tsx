@@ -1,5 +1,5 @@
 "use client";
-import { useLocale } from "@/features/account/AppProviders";
+import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { useState, useRef } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
@@ -130,6 +130,11 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                             {copy("erpMustChangePassword")}
                           </StatusBadge>
                         )}
+                        {group === "staff" && u.totpEnabled && (
+                          <StatusBadge tone="celestial">
+                            {copy("erpTotpBadgeOn")}
+                          </StatusBadge>
+                        )}
                       </div>
                     </td>
                     {group === "customers" && (
@@ -185,6 +190,7 @@ function AccountForm({
   saved: () => void;
 }) {
   const { t: copy, locale } = useLocale();
+  const { user: actor } = useAccount();
   const u = account === "new" ? undefined : account;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
@@ -195,6 +201,15 @@ function AccountForm({
     void form.run(async () => {
       const reason = requireTrimmed(rawReason, "Vui lòng nhập lý do thao tác.", 1000);
       await adminApi.customers.restore(u.id, { reason });
+      saved();
+    });
+  };
+  const handleResetTotp = () => {
+    if (!u || group !== "staff") return;
+    const rawReason = formRef.current ? new FormData(formRef.current).get("reason") : "";
+    void form.run(async () => {
+      const reason = requireTrimmed(rawReason, "Vui lòng nhập lý do thao tác.", 1000);
+      await adminApi.staff.resetTotp(u.id, { reason });
       saved();
     });
   };
@@ -351,6 +366,19 @@ function AccountForm({
                   onClick={handleRestore}
                 >
                   {copy("erpRestoreAccount")}
+                </Button>
+              </div>
+            )}
+            {group === "staff" && u.totpEnabled && actor?.id !== u.id && (
+              <div className="erp-panel">
+                <p>{copy("erpTotpResetHint")}</p>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  state={form.busy ? "loading" : "default"}
+                  onClick={handleResetTotp}
+                >
+                  {copy("erpTotpReset")}
                 </Button>
               </div>
             )}

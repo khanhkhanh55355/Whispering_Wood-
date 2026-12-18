@@ -5,6 +5,8 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/errors';
 import { hashPassword } from '../../lib/crypto';
 import { canonicalEmail } from '../../lib/canonical';
+import { sendEmail } from '../../integrations/resend.adapter';
+import { logger } from '../../lib/logger';
 import { publicUser } from '.././auth.service';
 
 export async function listAccounts(group: 'customers' | 'staff', page: number, limit: number) {
@@ -144,6 +146,9 @@ export async function changeAccount(
               phone: null,
               birthday: null,
               passwordHash: null,
+              totpSecretEnc: null,
+              totpEnabledAt: null,
+              totpLastUsedStep: null,
               googleId: null,
               isDeleted: true,
               deletedAt: new Date(),
@@ -231,4 +236,55 @@ export async function restoreAccount(actor: User, id: string, reason: string) {
     });
     return publicUser(after);
   });
+}
+
+export async function resetStaffTotp(actor: User, id: string, reason: string) {
+  if (id === actor.id)
+    throw new AppError(
+      400,
+      'TOTP_SELF_RESET_FORBIDDEN',
+      'Không thể tự gỡ 2FA qua mục quản trị. Hãy dùng chức năng tắt 2FA trong tài khoản của bạn.',
+    );
+  const { user, notifyEmail } = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.user.findFirst({
+      where: { id, role: { in: ['STAFF', 'ADMIN'] }, isDeleted: false },
+    });
+    if (!before) throw new AppError(404, 'ACCOUNT_NOT_FOUND', 'Tài khoản không tồn tại.');
+    if (!before.totpEnabledAt && !before.totpSecretEnc)
+      throw new AppError(400, 'TOTP_NOT_ENABLED', 'Tài khoản này chưa bật xác thực 2FA.');
+    const after = await tx.user.update({
+      where: { id },
+      data: {
+        totpSecretEnc: null,
+        totpEnabledAt: null,
+        totpLastUsedStep: null,
+        tokenVersion: { increment: 1 },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: actor.id,
+        actorRole: actor.role,
+        action: 'TOTP_RESET',
+        entityType: 'User',
+        entityId: id,
+        beforeJson: JSON.parse(JSON.stringify(publicUser(before))),
+        afterJson: JSON.parse(JSON.stringify(publicUser(after))),
+        reason,
+      },
+    });
+    return { user: publicUser(after), notifyEmail: after.email };
+  });
+  try {
+    await sendEmail('SECURITY_ALERT', notifyEmail, {
+      title: 'Cảnh báo bảo mật tài khoản nội bộ',
+      event: 'Quản trị viên đã gỡ xác thực 2FA khỏi tài khoản của bạn.',
+      actionHint:
+        'Nếu bạn không yêu cầu thao tác này, hãy đổi mật khẩu và liên hệ chủ shop ngay lập tức.',
+    });
+  } catch {
+    logger.error('security_email_failed');
+  }
+  return user;
 }

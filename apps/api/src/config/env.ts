@@ -19,6 +19,7 @@ export const envSchema = z
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     TEST_DATABASE_URL: z.string().optional(),
     JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
+    TOTP_ENCRYPTION_KEY: z.string().min(1).optional(),
     JWT_ACCESS_EXPIRES_IN: z
       .string()
       .regex(/^\d+[smhd]$/)
@@ -120,6 +121,17 @@ export const envSchema = z
         code: 'custom',
         path: ['JWT_ACCESS_SECRET'],
         message: 'Production requires a strong dedicated JWT secret.',
+      });
+    if (
+      v.TOTP_ENCRYPTION_KEY &&
+      (v.TOTP_ENCRYPTION_KEY.length < 32 ||
+        v.TOTP_ENCRYPTION_KEY.startsWith('change-me') ||
+        v.TOTP_ENCRYPTION_KEY.startsWith('dev-'))
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TOTP_ENCRYPTION_KEY'],
+        message: 'Production TOTP_ENCRYPTION_KEY must be at least 32 characters.',
       });
   });
 

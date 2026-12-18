@@ -22,7 +22,8 @@
     "lucide-react": "^0.475.0",
     "next": "^15.2.4",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@opennextjs/cloudflare": "^1.21.1",
