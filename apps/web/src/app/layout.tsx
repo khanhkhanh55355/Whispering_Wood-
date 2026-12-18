@@ -19,7 +19,7 @@ const philosopher = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'Whispering Woods — Tarot & Spiritual Sanctuary',
+  title: 'Whispering Woods — Authentic Tarot & Oracle',
   description: 'Cửa hàng bài Tarot chính hãng tại Việt Nam.',
 };
 

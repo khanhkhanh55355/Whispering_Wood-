@@ -9,11 +9,13 @@ export async function verifyGoogleIdToken(idToken: string) {
     const ticket = await client.verifyIdToken({ idToken, audience: env.GOOGLE_CLIENT_ID });
     const p = ticket.getPayload();
     if (!p?.sub || !p.email || !p.email_verified) throw new Error('Unverified Google email');
+    const email = p.email.toLowerCase();
     return {
       googleId: p.sub,
-      email: p.email.toLowerCase(),
-      fullName: p.name || p.email,
-      authoritativeEmail: p.email.endsWith('@gmail.com') || Boolean(p.hd),
+      email,
+      fullName: p.name || email,
+      authoritativeEmail:
+        email.endsWith('@gmail.com') || email.endsWith('@googlemail.com') || Boolean(p.hd),
     };
   } catch {
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Google ID Token không hợp lệ.');

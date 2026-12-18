@@ -591,11 +591,11 @@ export function drawMushroomsLayer(
       const bend = cp.tilt + m.spring.x;
       const capX = mx + Math.sin(bend) * cp.h;
       const capY = my - Math.cos(bend) * cp.h;
-      const glowCol = cp.tone === "teal" ? palette.teal : palette.lavender;
+      const glowCol = cp.tone === "celestialAccent" ? palette.celestialAccent : palette.goldAccent;
 
       if (isDarkTheme) {
         const pulse = 0.75 + 0.25 * Math.sin(time * 2.2 + m.phase + cp.dx);
-        const mSprite = cp.tone === "teal" ? assets.glowSprites.teal : assets.glowSprites.lavender;
+        const mSprite = cp.tone === "celestialAccent" ? assets.glowSprites.celestialAccent : assets.glowSprites.goldAccent;
         if (mSprite) {
           const ar = cp.w * 3.1;
           ctx.globalAlpha = 0.45 * pulse;
@@ -615,7 +615,7 @@ export function drawMushroomsLayer(
       const cos = Math.cos(bend);
       const sin = Math.sin(bend);
       ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, capX * dpr, capY * dpr);
-      ctx.fillStyle = isDarkTheme ? glowCol : cp.tone === "teal" ? palette.midBark : palette.lavender;
+      ctx.fillStyle = isDarkTheme ? glowCol : cp.tone === "celestialAccent" ? palette.midBark : palette.goldAccent;
       ctx.beginPath();
       ctx.moveTo(-cp.w, 1);
       ctx.quadraticCurveTo(-cp.w * 0.85, -cp.w * 0.95, 0, -cp.w * 0.92);

@@ -24,7 +24,6 @@ class ExpiringMap<T> {
 }
 const failures = new ExpiringMap<number[]>();
 const pairLocks = new ExpiringMap<boolean>();
-const knownIps = new ExpiringMap<boolean>();
 const alerts = new ExpiringMap<boolean>();
 const accountKey = (id: string) => `account:${id}`;
 const ipKey = (ip: string) => `ip:${hashToken(ip)}`;
@@ -46,17 +45,16 @@ export function loginPairLocked(userId: string, ip: string) {
 }
 export function recordLoginFailure(userId: string | undefined, ip: string) {
   fail(ipKey(ip));
-  if (!userId) return { accountFailures: 0, pairFailures: 0, knownIp: false };
+  if (!userId) return { accountFailures: 0, pairFailures: 0 };
   const accountFailures = fail(accountKey(userId));
   const key = pairKey(userId, ip);
   const pairFailures = fail(key);
   if (pairFailures >= 5) pairLocks.set(key, true);
-  return { accountFailures, pairFailures, knownIp: Boolean(knownIps.get(key)) };
+  return { accountFailures, pairFailures };
 }
 export function recordLoginSuccess(userId: string, ip: string) {
   failures.delete(accountKey(userId));
   failures.delete(pairKey(userId, ip));
-  knownIps.set(pairKey(userId, ip), true);
 }
 export function reserveLoginAlert(userId: string) {
   if (alerts.get(userId)) return false;

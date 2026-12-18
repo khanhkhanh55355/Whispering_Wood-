@@ -8,7 +8,7 @@ datasource db {
 }
 
 // ============================================================================
-// ENUMS (Synced with docs/BUSINESS_DICTIONARY.md & docs/DATABASE_DESIGN.md)
+// ENUMS (Synced with docs/01-specs/BUSINESS_DICTIONARY.md & docs/02-architecture/DATABASE_DESIGN.md)
 // ============================================================================
 
 enum Role {
@@ -755,7 +755,6 @@ model StoreSetting {
   birthdayShopOffer       Json?
   maxOrderDiscountPercent Int?
   messengerPageUrl        String?
-  b2bHotline              String?
   updatedAt               DateTime @updatedAt @db.Timestamptz(6)
 }
 

@@ -53,7 +53,6 @@ async function mockStorefront(page: Page, banners: MockBanner[], categories: Moc
         isMaintenanceMode: false,
         maintenanceMessage: null,
         messengerPageUrl: 'https://m.me/test-shop',
-        b2bHotline: '0909123456',
         banners,
         categories,
       };
@@ -228,7 +227,7 @@ test('Admin creates/toggles Hero slide with translations and updates/clears Cate
     if (path === '/me') {
       data = { id: 'admin-1', role: 'ADMIN', fullName: 'Chủ Shop', email: 'admin@example.test', preferredLocale: 'vi', mustChangePassword: false };
     } else if (path === '/admin/settings') {
-      data = { id: 'default', reservationMinutes: 10, isMaintenanceMode: false, maintenanceMessage: null, holidayDates: [], shopBirthdayMonth: 12, shopBirthdayDay: 29, birthdayUserOffer: null, birthdayShopOffer: null, maxOrderDiscountPercent: null, messengerPageUrl: null, b2bHotline: null, updatedAt: '2026-12-09T00:00:00Z' };
+      data = { id: 'default', reservationMinutes: 10, isMaintenanceMode: false, maintenanceMessage: null, holidayDates: [], shopBirthdayMonth: 12, shopBirthdayDay: 29, birthdayUserOffer: null, birthdayShopOffer: null, maxOrderDiscountPercent: null, messengerPageUrl: null, updatedAt: '2026-12-09T00:00:00Z' };
     } else if (path === '/admin/banners' && method === 'GET') {
       data = banners;
       meta.total = banners.length;

@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { AppError } from '../lib/errors';
 import { verifyPassword } from '../lib/crypto';
 import { publicUser } from './auth.service';
+import { publicOrder } from './orders.service';
 import { verifyGoogleIdToken } from '../integrations/google-oauth.adapter';
 import { productInclude, productView } from './catalog.service';
 import type { z } from 'zod';
@@ -198,12 +199,7 @@ export async function listMyOrders(userId: string, query: z.infer<typeof paginat
     prisma.order.count({ where }),
   ]);
   return {
-    data: orders.map((order) => ({
-      ...order,
-      isTicketWindowOpen: order.completedAt
-        ? Date.now() - order.completedAt.getTime() <= 48 * 3600_000
-        : order.status !== 'COMPLETED',
-    })),
+    data: orders.map((order) => publicOrder(order)),
     meta: { page, limit, total },
   };
 }

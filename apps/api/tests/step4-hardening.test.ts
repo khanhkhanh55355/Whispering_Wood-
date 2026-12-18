@@ -171,6 +171,7 @@ describe('Step4 support identity and atomic quotas', () => {
   });
   it('verified Guest ticket context is scoped to its order, even when contact matches other orders', async () => {
     const a = await order('PENDING_PAYMENT');
+    await prisma.order.update({ where: { id: a.id }, data: { userId: null } });
     await order('PENDING_PAYMENT');
     const ticket = await support.createTicket({
       orderCode: a.orderCode,

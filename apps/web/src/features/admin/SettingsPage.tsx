@@ -12,7 +12,7 @@ import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { emitToast } from "@/lib/toast";
-import { HTTPS_URL_PATTERN, SLUG_PATTERN, failValidation, isValidHotline, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
+import { HTTPS_URL_PATTERN, SLUG_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
 import type { PolicyPage, PolicyInput } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
 
@@ -89,8 +89,6 @@ export function SettingsPage() {
                   if (maintenanceMessage && maintenanceMessage.length > 2000) failValidation("Thông báo tạm nghỉ tối đa 2000 ký tự.");
                   const messengerPageUrl = optionalTrimmed(d.get("messenger"));
                   if (messengerPageUrl && !isValidHttpsUrl(messengerPageUrl)) failValidation("Liên kết Messenger phải dùng HTTPS hợp lệ.");
-                  const b2bHotline = optionalTrimmed(d.get("hotline"));
-                  if (b2bHotline && !isValidHotline(b2bHotline)) failValidation("Hotline phải là số điện thoại VN hợp lệ (10 số hoặc đầu số 1800/1900).");
                   const shopBirthdayMonth = Number(d.get("month"));
                   const shopBirthdayDay = Number(d.get("day"));
                   if (!isValidMonthDay(shopBirthdayMonth, shopBirthdayDay)) {
@@ -102,7 +100,6 @@ export function SettingsPage() {
                     maintenanceMessage,
                     holidayDates,
                     messengerPageUrl,
-                    b2bHotline,
                     shopBirthdayMonth,
                     shopBirthdayDay,
                   });
@@ -148,23 +145,14 @@ export function SettingsPage() {
                 maxLength={2000}
                 defaultValue={settings.data.data.maintenanceMessage ?? ""}
               />
-              <div className="erp-grid">
-                <Input
-                  label={copy("messengerLink")}
-                  name="messenger"
-                  type="url"
-                  pattern={HTTPS_URL_PATTERN}
-                  maxLength={2000}
-                  defaultValue={settings.data.data.messengerPageUrl ?? ""}
-                />
-                <Input
-                  label={copy("cooperationPhone")}
-                  name="hotline"
-                  type="tel"
-                  maxLength={30}
-                  defaultValue={settings.data.data.b2bHotline ?? ""}
-                />
-              </div>
+              <Input
+                label={copy("messengerLink")}
+                name="messenger"
+                type="url"
+                pattern={HTTPS_URL_PATTERN}
+                maxLength={2000}
+                defaultValue={settings.data.data.messengerPageUrl ?? ""}
+              />
               <div className="erp-grid">
                 <Input
                   label={copy("erp305")}

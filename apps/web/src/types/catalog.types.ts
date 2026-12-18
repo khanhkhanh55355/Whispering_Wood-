@@ -80,13 +80,14 @@ export interface Voucher {
 }
 export type VoucherInput = Pick<Voucher, 'code' | 'discountType' | 'discountValue' | 'startAt' | 'endAt'> & Partial<Pick<Voucher, 'maxDiscount' | 'minOrderValue' | 'scope' | 'scopeTargetIds' | 'usageLimit' | 'perUserLimit' | 'isActive'>> & { excludeSaleItems?: true };
 export interface BirthdayOffer { discountType: DiscountType; discountValue: number; maxDiscount?: Vnd | null; minOrderValue: Vnd; daysBefore: number; daysAfter: number }
+export interface BirthdayShopOffer extends BirthdayOffer { perUserLimit?: number }
 export interface StoreSetting {
   id: string; reservationMinutes: number; isMaintenanceMode: boolean; maintenanceMessage: string | null; holidayDates: string[] | null; shopBirthdayMonth: number; shopBirthdayDay: number;
-  birthdayUserOffer: BirthdayOffer | null; birthdayShopOffer: BirthdayOffer | null; maxOrderDiscountPercent: number | null;
-  messengerPageUrl: string | null; b2bHotline: string | null; updatedAt: ISODate;
+  birthdayUserOffer: BirthdayOffer | null; birthdayShopOffer: BirthdayShopOffer | null; maxOrderDiscountPercent: number | null;
+  messengerPageUrl: string | null; updatedAt: ISODate;
 }
 export type SettingsInput = Partial<Omit<StoreSetting, 'id' | 'updatedAt'>>;
-export interface StoreConfig { studios: (Studio & {productCount: number})[]; isMaintenanceMode: boolean; maintenanceMessage: string | null; messengerPageUrl: string | null; b2bHotline: string | null; banners: Banner[]; categories: (Category & { productCount: number })[] }
+export interface StoreConfig { studios: (Studio & {productCount: number})[]; isMaintenanceMode: boolean; maintenanceMessage: string | null; messengerPageUrl: string | null; banners: Banner[]; categories: (Category & { productCount: number })[] }
 export interface InventoryAdjustment { variantId: string; delta: number; reason: string }
 export interface InventoryChange { waitingRestockQty: number; row: number; sku: string; beforeStock: number | null; afterStock: number; beforePrice: Vnd | null; afterPrice: Vnd; isNew: boolean }
 export interface InventoryImportResult { dryRunSnapshotHash: string; dryRun: boolean; errors: { row: number; field: string; issue: string }[]; changes: InventoryChange[]; imported: number }

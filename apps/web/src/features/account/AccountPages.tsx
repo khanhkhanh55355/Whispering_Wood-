@@ -295,12 +295,12 @@ export function ProfilePage() {
         <p>{t('deleteAccountHint')}</p>
         <p className="ww-muted">
           {t('deleteAccountGraceNote')}{' '}
-          <Link className="ww-text-link" href="/ho-tro" onClick={() => setConfirmDelete(false)}>
+          <Link className="ww-text-link" href="/tai-khoan/ho-tro" onClick={() => setConfirmDelete(false)}>
             {t('support')} ↗
           </Link>
         </p>
         <p className="ww-muted">{t('deleteGoogleHint')}</p>
-        <GoogleSignIn onCredential={async googleIdToken => { await authApi.deleteAccount({ googleIdToken }); await refresh(); router.replace('/'); }} />
+        <GoogleSignIn onCredential={async googleIdToken => { await form.run(async () => { await authApi.deleteAccount({ googleIdToken }); await refresh(); router.replace('/'); }); }} />
         <form
           className="ww-stack"
           onSubmit={event => {

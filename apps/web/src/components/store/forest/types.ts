@@ -1,9 +1,9 @@
 export type TreeSpecies = "oak" | "birch" | "willow" | "windswept" | "twin";
 export type FarArchetype = "oak" | "birch" | "twin" | "windswept";
 export type DepthLayerName = "far" | "mid" | "near";
-export type AccentTone = "lavender" | "rose" | "gold" | "celestial" | "teal";
+export type AccentTone = "goldAccent" | "rose" | "gold" | "celestial" | "celestialAccent";
 export type FlowerKind = "star" | "bell" | "mooncup";
-export type FlowerAccent = "lavender" | "rose" | "gold" | "celestial";
+export type FlowerAccent = "goldAccent" | "rose" | "gold" | "celestial";
 
 export interface SpringState {
   x: number;
@@ -74,10 +74,10 @@ export interface ForestPalette {
   deerRim: string;
   deerAntler: string;
   gold: string;
-  lavender: string;
+  goldAccent: string;
   rose: string;
   celestial: string;
-  teal: string;
+  celestialAccent: string;
   textPrimary: string;
   textSecondary: string;
 }
@@ -90,8 +90,8 @@ export interface ForestAssets {
   moonSprite: HTMLCanvasElement | null;
   glowSprites: {
     gold?: HTMLCanvasElement;
-    teal?: HTMLCanvasElement;
-    lavender?: HTMLCanvasElement;
+    celestialAccent?: HTMLCanvasElement;
+    goldAccent?: HTMLCanvasElement;
     moonHalo?: HTMLCanvasElement;
     sunHalo?: HTMLCanvasElement;
     sunCorona?: HTMLCanvasElement;
@@ -314,7 +314,7 @@ export interface MushroomCap {
   h: number;
   w: number;
   tilt: number;
-  tone: "teal" | "lavender";
+  tone: "celestialAccent" | "goldAccent";
 }
 
 export interface MushroomPatch {
@@ -351,7 +351,7 @@ export interface FireflyEntity {
   r: number;
   phase: number;
   speed: number;
-  tone: "gold" | "teal";
+  tone: "gold" | "celestialAccent";
   trail: FireflyPoint[];
 }
 
@@ -365,7 +365,7 @@ export interface DriftingLeaf {
   size: number;
   life: number;
   decay: number;
-  accentChoice: "gold" | "lavender" | "leaf";
+  accentChoice: "gold" | "goldAccent" | "leaf";
 }
 
 export interface StarEntity {

@@ -1,10 +1,21 @@
-import { PrismaClient, CategoryCode, OriginCountry, TarotSystem, SkillLevel, GuidebookType, Role, Locale } from '@prisma/client';
+import { PrismaClient, CategoryCode, OriginCountry, TarotSystem, SkillLevel, GuidebookType, Role, Locale, MediaType, MediaRole } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+import { canonicalEmail } from '../src/lib/canonical';
 
 const prisma = new PrismaClient();
 
 async function main() {
   await prisma.studio.upsert({where: {slug: 'other'}, create: {slug: 'other', name: 'Studio khác', sortOrder: 9999, isActive: true}, update: {name: 'Studio khác', sortOrder: 9999, isActive: true}});
+  const fogAlleyStudio = await prisma.studio.upsert({
+    where: { slug: 'fog-alley-studio' },
+    create: { slug: 'fog-alley-studio', name: 'Fog Alley Studio', sortOrder: 10, isActive: true },
+    update: { name: 'Fog Alley Studio', isActive: true },
+  });
+  const whisperingStudio = await prisma.studio.upsert({
+    where: { slug: 'whispering-woods-studio' },
+    create: { slug: 'whispering-woods-studio', name: 'Whispering Woods Studio', sortOrder: 20, isActive: true },
+    update: { name: 'Whispering Woods Studio', isActive: true },
+  });
   // 1. StoreSetting (singleton)
   await prisma.storeSetting.upsert({
     where: { id: 'default' },
@@ -17,7 +28,6 @@ async function main() {
       shopBirthdayMonth: 12,
       shopBirthdayDay: 29,
       messengerPageUrl: 'https://m.me/whisperingwoods.tarot',
-      b2bHotline: '0900 000 000',
     },
   });
 
@@ -47,9 +57,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: 'admin@whisperingwoods.vn' },
-    update: {},
+    update: { canonicalEmail: canonicalEmail('admin@whisperingwoods.vn') },
     create: {
       email: 'admin@whisperingwoods.vn',
+      canonicalEmail: canonicalEmail('admin@whisperingwoods.vn'),
       passwordHash: adminPass,
       fullName: 'Chủ Shop Whispering',
       phone: '0901000001',
@@ -61,9 +72,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: 'staff@whisperingwoods.vn' },
-    update: {},
+    update: { canonicalEmail: canonicalEmail('staff@whisperingwoods.vn') },
     create: {
       email: 'staff@whisperingwoods.vn',
+      canonicalEmail: canonicalEmail('staff@whisperingwoods.vn'),
       passwordHash: staffPass,
       fullName: 'Nhân viên CSKH & Kho',
       phone: '0901000002',
@@ -75,9 +87,10 @@ async function main() {
 
   await prisma.user.upsert({
     where: { email: 'member@whisperingwoods.vn' },
-    update: {},
+    update: { canonicalEmail: canonicalEmail('member@whisperingwoods.vn') },
     create: {
       email: 'member@whisperingwoods.vn',
+      canonicalEmail: canonicalEmail('member@whisperingwoods.vn'),
       passwordHash: memberPass,
       fullName: 'Khách Thành Viên Mẫu',
       phone: '0909123456',
@@ -118,7 +131,7 @@ async function main() {
             '',
             '## 3. Về giao hàng',
             '- **Đơn vị vận chuyển:** **SPX** (gửi mã vận đơn để khách theo dõi khi yêu cầu; đơn đặt qua website được gửi email mã vận đơn tự động).',
-            '- **Ưu đãi Freeship:** Đơn hàng từ **2 bộ trở lên** qua SPX tiêu chuẩn được tự động miễn phí vận chuyển.',
+            '- **Ưu đãi Freeship:** Đơn hàng có từ **2 bộ bài trở lên** (Tarot, Oracle, Lenormand — tính cả thành phần trong Combo) qua SPX tiêu chuẩn được tự động miễn phí vận chuyển; phụ kiện/vật phẩm khác đi kèm cùng đơn đủ 2 bộ bài cũng được miễn phí ship.',
             '- **Khu vực TP. HCM:** Hỗ trợ giao hỏa tốc qua **Grab, Xanh SM, Be** (nhắn tin Fanpage sau khi thanh toán tiền hàng để chốt giờ giao và phí ship).',
             '- **Đơn hoàn về:** Nếu đơn hàng bị hoàn về do khách không thể nhận hàng, phí ship phát sinh khi gửi lại sẽ do khách hỗ trợ.',
             '- **Thời tiết xấu:** Trong thời tiết xấu, thời gian giao hàng có thể chậm hơn dự kiến **1–2 ngày**.',
@@ -156,7 +169,7 @@ async function main() {
             '',
             '## 3. Shipping & Delivery',
             '- **Standard carrier:** **SPX** (tracking code provided upon request, and emailed automatically for website orders).',
-            '- **Automatic Free Shipping:** Orders of **2 or more decks** qualify automatically for free standard SPX shipping.',
+            '- **Automatic Free Shipping:** Orders with **2 or more decks** (Tarot, Oracle, Lenormand — including decks inside Combos) qualify automatically for free standard SPX shipping; accessories or other items in the same qualifying order also ship free.',
             '- **Ho Chi Minh City Express:** Instant courier delivery available via **Grab, Xanh SM, or Be** (message our Fanpage after payment to arrange timing and courier fee).',
             '- **Returned parcels:** If a parcel is returned because the recipient could not receive it, reshipping fees are covered by the customer.',
             '- **Severe weather:** Delivery may be delayed by **1–2 days** during bad weather.',
@@ -194,7 +207,7 @@ async function main() {
             '',
             '## 3. 配送与发货时效',
             '- **标准物流：** **SPX**（可提供运单号查询；网站订单发货后将自动通过邮件发送运单号）。',
-            '- **满件免运费：** 购买 **2 副及以上** 自动享受 SPX 标准免运费。',
+            '- **满副免运费：** 订单包含 **2 副及以上牌组**（Tarot、Oracle、Lenormand，含套装内牌组）即自动享受 SPX 标准免运费；同单随附的配件或其他商品亦一同免运费。',
             '- **胡志明市同城急送：** 支持 **Grab、Xanh SM、Be** 闪送（付清货款后请联系粉丝专页确认配送时间与运费）。',
             '- **退件重寄：** 如因顾客无法收件导致包裹退回，重新寄出产生的运费需由顾客承担。',
             '- **恶劣天气：** 遇恶劣天气时，配送时效可能较预计顺延 **1–2 天**。',
@@ -232,7 +245,7 @@ async function main() {
             '',
             '## 3. 배송 안내',
             '- **기본 택배사:** **SPX** (요청 시 운송장 번호 제공, 웹사이트 주문은 이메일 자동 발송).',
-            '- **무료배송 혜택:** **2개 이상** 구매 시 SPX 기본 배송비가 자동 무료 적용됩니다.',
+            '- **무료배송 혜택:** **덱 2개 이상**(Tarot, Oracle, Lenormand — 콤보 내 덱 포함) 주문 시 SPX 기본 배송비가 자동 무료 적용되며, 해당 주문에 함께 담긴 액세서리/기타 상품도 무료배송됩니다.',
             '- **호찌민시 퀵배송:** **Grab, Xanh SM, Be** 당일 퀵배송 지원 (상품 결제 후 팬페이지에서 시간 및 배송비 협의).',
             '- **반송 시 재발송비:** 수령 불가로 인해 상품이 반송된 경우, 재발송에 발생하는 배송비는 고객 부담입니다.',
             '- **악천후 지연:** 기상 악화 시 배송이 예정보다 **1–2일** 지연될 수 있습니다.',
@@ -411,10 +424,10 @@ async function main() {
     }
   }
 
-  // 5. Bộ bài Tarot mẫu (3 bộ đa nguồn gốc & biến thể)
+  // 5. Bộ bài Tarot mẫu (2 bộ đa nguồn gốc & biến thể)
   const luminous = await prisma.product.upsert({
     where: { slug: 'luminous-realms-tarot' },
-    update: {},
+    update: { studioId: fogAlleyStudio.id, publisher: fogAlleyStudio.name },
     create: {
       categoryId: categoryMap[CategoryCode.TAROT],
       slug: 'luminous-realms-tarot',
@@ -424,7 +437,8 @@ async function main() {
       isOwnBrand: false,
       tarotSystem: TarotSystem.RWS,
       skillLevel: SkillLevel.BEGINNER,
-      publisher: 'Fog Alley Studio',
+      studioId: fogAlleyStudio.id,
+      publisher: fogAlleyStudio.name,
       author: 'Linnea Thorne',
       illustrator: 'Linnea Thorne',
       isPublished: true,
@@ -502,7 +516,7 @@ async function main() {
 
   const whisperingDeck = await prisma.product.upsert({
     where: { slug: 'whispering-forest-tarot' },
-    update: {},
+    update: { studioId: whisperingStudio.id, publisher: whisperingStudio.name },
     create: {
       categoryId: categoryMap[CategoryCode.TAROT],
       slug: 'whispering-forest-tarot',
@@ -512,12 +526,38 @@ async function main() {
       isOwnBrand: true,
       tarotSystem: TarotSystem.RWS,
       skillLevel: SkillLevel.BEGINNER,
-      publisher: 'Whispering Woods Studio',
+      studioId: whisperingStudio.id,
+      publisher: whisperingStudio.name,
       author: 'Whispering Woods',
       illustrator: 'Whispering Woods',
       isPublished: true,
     },
   });
+
+  await prisma.productTranslation.upsert({
+    where: { productId_locale: { productId: whisperingDeck.id, locale: Locale.vi } },
+    update: {},
+    create: {
+      productId: whisperingDeck.id,
+      locale: Locale.vi,
+      title: 'Whispering Forest Tarot : Khu Rừng Thì Thầm',
+      shortSummary: 'Ấn bản độc quyền từ Whispering Woods với cảm hứng khu rừng đêm tĩnh lặng và chi tiết mạ bạc dịu.',
+      storyMarkdown: 'Mỗi lá bài khắc họa thanh âm dịu nhẹ của khu rừng đêm, đồng hành cùng hành trình tự vấn.',
+    },
+  });
+
+  for (const prod of [luminous, whisperingDeck]) {
+    const existingMedia = await prisma.productMedia.count({ where: { productId: prod.id } });
+    if (existingMedia === 0) {
+      await prisma.productMedia.createMany({
+        data: [
+          { productId: prod.id, mediaType: MediaType.IMAGE, role: MediaRole.COVER, url: '/assets/placeholders/deck-placeholder.png', sortOrder: 1 },
+          { productId: prod.id, mediaType: MediaType.IMAGE, role: MediaRole.CARD_ART, url: '/assets/placeholders/deck-placeholder.png', sortOrder: 2 },
+          { productId: prod.id, mediaType: MediaType.IMAGE, role: MediaRole.PACKAGING, url: '/assets/placeholders/deck-placeholder.png', sortOrder: 3 },
+        ],
+      });
+    }
+  }
 
   await prisma.productVariant.upsert({
     where: { sku: 'WW-FOR-STD' },

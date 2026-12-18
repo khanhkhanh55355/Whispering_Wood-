@@ -95,7 +95,7 @@ export function ProductGeneralTab({
               (author && author.length > 255) ||
               (illustrator && illustrator.length > 255)
             ) {
-              failValidation("Nhà xuất bản, tác giả, họa sĩ tối đa 255 ký tự.");
+              failValidation("Tác giả và họa sĩ tối đa 255 ký tự.");
             }
             const freeGuidebookUrl = optionalTrimmed(d.get("freeGuidebookUrl"));
             if (freeGuidebookUrl && !isValidHttpsUrl(freeGuidebookUrl)) {
@@ -123,6 +123,7 @@ export function ProductGeneralTab({
                 ))
             )
               failValidation(copy("collectorStockHint"));
+            const isCollectorHighlight = d.has("isCollectorHighlight");
             const body: C.ProductInput = {
               categoryId,
               slug,
@@ -131,9 +132,10 @@ export function ProductGeneralTab({
               tarotSystem: d.get("tarotSystem") as C.TarotSystem,
               skillLevel: d.get("skillLevel") as C.SkillLevel,
               studioId,
-              isCollectorHighlight: d.has("isCollectorHighlight"),
-              collectorBadge: (optionalTrimmed(d.get("collectorBadge")) ??
-                null) as C.CollectorBadge | null,
+              isCollectorHighlight,
+              collectorBadge: isCollectorHighlight
+                ? ((optionalTrimmed(d.get("collectorBadge")) ?? "LIMITED") as C.CollectorBadge)
+                : null,
               collectorSortOrder: Number(d.get("collectorSortOrder") ?? 0),
               author,
               illustrator,
@@ -237,9 +239,15 @@ export function ProductGeneralTab({
               className="ww-input"
               name="studioId"
               disabled={!studios.data}
-              defaultValue={current?.studioId ?? ""}
+              defaultValue={
+                current?.studioId ??
+                studios.data?.find((studio) => studio.slug === "other")?.id ??
+                ""
+              }
             >
-              <option value="">{copy("studioOther")}</option>
+              {!studios.data?.some((studio) => studio.slug === "other") && (
+                <option value="">{copy("studioOther")}</option>
+              )}
               {studios.data?.map((studio) => (
                 <option
                   key={studio.id}

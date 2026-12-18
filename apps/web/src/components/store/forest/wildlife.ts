@@ -12,7 +12,7 @@ export function maybeSpawnLeaf(state: ForestState, x: number, y: number, vx: num
   if (state.driftingLeaves.length > 26 || state.reducedMotion) return;
   const speed = Math.hypot(vx, vy);
   if (speed < 480 || Math.random() > 0.22) return;
-  const accentChoice = Math.random() < 0.22 ? "gold" : Math.random() < 0.5 ? "lavender" : "leaf";
+  const accentChoice = Math.random() < 0.22 ? "gold" : Math.random() < 0.5 ? "goldAccent" : "leaf";
   state.driftingLeaves.push({
     x,
     y,
@@ -610,7 +610,7 @@ export function drawButterflies(
       if (bf.y > height - 16) bf.vy -= 55 * dt;
     }
 
-    const wingCol = palette[bf.tone] || palette.lavender;
+    const wingCol = palette[bf.tone] || palette.goldAccent;
     const trimCol = mixHex(wingCol, palette.barkShadow, 0.45);
     const flap = reducedMotion ? 0.8 : 0.22 + 0.78 * Math.abs(Math.sin(bf.wingPhase));
     const heading = Math.atan2(bf.vy, bf.vx);
@@ -742,7 +742,7 @@ export function drawFireflies(
       continue;
     }
 
-    const col = ff.tone === "gold" ? palette.gold : palette.teal;
+    const col = ff.tone === "gold" ? palette.gold : palette.celestialAccent;
 
     if (ff.trail.length > 1) {
       ctx.globalAlpha = pulse * 0.24;
@@ -758,7 +758,7 @@ export function drawFireflies(
     }
 
     const glowR = ff.r * 4.4;
-    const gSprite = ff.tone === "gold" ? assets.glowSprites.gold : assets.glowSprites.teal;
+    const gSprite = ff.tone === "gold" ? assets.glowSprites.gold : assets.glowSprites.celestialAccent;
     if (gSprite) {
       ctx.globalAlpha = pulse;
       ctx.drawImage(gSprite, ff.x - glowR, ff.y - glowR, glowR * 2, glowR * 2);
@@ -795,8 +795,8 @@ export function drawDriftingLeaves(
     const col =
       dl.accentChoice === "gold"
         ? palette.gold
-        : dl.accentChoice === "lavender"
-          ? palette.lavender
+        : dl.accentChoice === "goldAccent"
+          ? palette.goldAccent
           : palette.leafSage;
     drawLeaf(ctx, dl.x, dl.y, dl.rot, dl.size, 0.4, col, palette.leafRim, dl.life * 0.8);
   }

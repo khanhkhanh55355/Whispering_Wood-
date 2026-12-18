@@ -4,7 +4,6 @@ const STORE_CONFIG = {
   isMaintenanceMode: false,
   maintenanceMessage: null,
   messengerPageUrl: 'https://m.me/test-shop',
-  b2bHotline: null,
   banners: [],
   categories: [],
 };

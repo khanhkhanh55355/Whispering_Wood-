@@ -34,7 +34,7 @@ export const catalogQuery = catalogPagination
         (v) =>
           /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) ||
           /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
-        'Studio ph?i l? slug ho?c UUID.',
+        'Studio phải là slug hoặc UUID.',
       )
       .optional(),
     collectorHighlight: z

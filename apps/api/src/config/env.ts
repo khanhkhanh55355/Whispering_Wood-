@@ -15,6 +15,7 @@ export const envSchema = z
       .optional(),
     TURNSTILE_SECRET_KEY: z.string().min(1).optional(),
     ORIGIN_VERIFY_SECRET: z.string().min(1).optional(),
+    ALLOW_UNVERIFIED_ORIGIN: z.enum(['true', 'false']).optional(),
     DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
     TEST_DATABASE_URL: z.string().optional(),
     JWT_ACCESS_SECRET: z.string().min(16, 'JWT_ACCESS_SECRET must be at least 16 characters'),
@@ -67,8 +68,31 @@ export const envSchema = z
       issue('DATABASE_URL', 'Invalid database URL.');
     }
     if (!v.TURNSTILE_SECRET_KEY) issue('TURNSTILE_SECRET_KEY', 'Production requires Turnstile.');
+    if (!v.CLOUDINARY_CLOUD_NAME)
+      issue('CLOUDINARY_CLOUD_NAME', 'Production requires Cloudinary cloud name.');
+    if (!v.CLOUDINARY_API_KEY)
+      issue('CLOUDINARY_API_KEY', 'Production requires Cloudinary API key.');
+    if (!v.CLOUDINARY_API_SECRET)
+      issue('CLOUDINARY_API_SECRET', 'Production requires Cloudinary API secret.');
     if (!v.CLOUDINARY_UPLOAD_PRESET)
       issue('CLOUDINARY_UPLOAD_PRESET', 'Production requires a restricted signed upload preset.');
+    if (v.ORIGIN_VERIFY_SECRET) {
+      if (
+        v.ORIGIN_VERIFY_SECRET.length < 32 ||
+        v.ORIGIN_VERIFY_SECRET.startsWith('change-me') ||
+        v.ORIGIN_VERIFY_SECRET.startsWith('replace-with') ||
+        v.ORIGIN_VERIFY_SECRET.startsWith('dev-')
+      )
+        issue(
+          'ORIGIN_VERIFY_SECRET',
+          'Production requires a dedicated origin verify secret of at least 32 characters.',
+        );
+    } else if (v.ALLOW_UNVERIFIED_ORIGIN !== 'true') {
+      issue(
+        'ORIGIN_VERIFY_SECRET',
+        'Production requires ORIGIN_VERIFY_SECRET (or explicit ALLOW_UNVERIFIED_ORIGIN=true on staging only).',
+      );
+    }
     if (
       v.SEPAY_WEBHOOK_SECRET.length < 32 ||
       v.SEPAY_WEBHOOK_SECRET === 'dev-sepay-secret' ||

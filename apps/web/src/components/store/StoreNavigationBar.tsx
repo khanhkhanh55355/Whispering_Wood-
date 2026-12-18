@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Mail, Phone, Search, X } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { CATEGORY_NAV_ITEMS, resolveCategoryItem } from "@/features/catalog/categoryNav";
+import { useStoreConfig } from "@/features/catalog/useStoreConfig";
 import { getDictionary, type MessageKey } from "@/lib/i18n";
 
 export const UTILITY_TICKER_KEYS: readonly MessageKey[] = [
@@ -34,6 +35,7 @@ export function StoreNavigationBar({
   onToggleSearch: () => void;
 }) {
   const { t, locale } = useLocale();
+  const { config } = useStoreConfig();
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const productsBtnRef = useRef<HTMLButtonElement>(null);
@@ -189,7 +191,7 @@ export function StoreNavigationBar({
               </div>
               <a
                 className="ww-button ww-nav-contact-cta"
-                href={SHOP_FANPAGE_URL}
+                href={config?.messengerPageUrl || SHOP_FANPAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setOpenMenu(null)}

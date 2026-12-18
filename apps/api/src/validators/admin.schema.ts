@@ -334,6 +334,13 @@ export const adminMediaSignSchema = z
         path: ['mimeType'],
         message: 'Banner và danh mục chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
       });
+    const maxBytes = (v.mimeType.startsWith('video/') ? 50 : 10) * 1024 * 1024;
+    if (v.sizeBytes > maxBytes)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['sizeBytes'],
+        message: 'Ảnh tối đa 10 MB; video tối đa 50 MB.',
+      });
   });
 export const policySlugParams = z.object({ slug });
 export const policySchema = z
@@ -386,15 +393,6 @@ const voucherCodeSchema = z
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/, 'Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới.')
   .transform((v) => v.toUpperCase());
-const hotlineSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(30)
-  .refine((v) => {
-    const digits = v.replace(/[\s.-]/g, '');
-    return /^(?:0[35789][0-9]{8}|1[89]00[0-9]{4,6})$/.test(digits);
-  }, 'Hotline phải là số điện thoại VN hợp lệ (10 số hoặc đầu số 1800/1900).');
 export const voucherFields = offerFields
   .extend({
     code: voucherCodeSchema,
@@ -454,7 +452,6 @@ export const settingsSchema = z
     birthdayUserOffer: birthdayOfferSchema.nullable().optional(),
     birthdayShopOffer: birthdayShopOfferSchema.nullable().optional(),
     messengerPageUrl: httpsUrl.nullable().optional(),
-    b2bHotline: hotlineSchema.nullable().optional(),
     maxOrderDiscountPercent: z.number().int().min(0).max(99).nullable().optional(),
   })
   .strict();

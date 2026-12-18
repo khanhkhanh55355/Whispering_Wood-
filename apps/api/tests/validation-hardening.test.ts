@@ -93,7 +93,7 @@ describe('Validation hardening across API schemas', () => {
     ).toBe(false);
   });
 
-  it('enforces policy slug regex, non-empty policy markdown, hotline format, and unique holiday dates', () => {
+  it('enforces policy slug regex, non-empty policy markdown, and unique holiday dates', () => {
     expect(policySlugParams.safeParse({ slug: 'Return Policy!' }).success).toBe(false);
     expect(policySlugParams.safeParse({ slug: 'return-policy' }).success).toBe(true);
 
@@ -107,10 +107,6 @@ describe('Validation hardening across API schemas', () => {
         translations: [{ locale: 'vi', title: 'Chính sách', bodyMarkdown: 'Nội dung chuẩn' }],
       }).success,
     ).toBe(true);
-
-    expect(settingsSchema.safeParse({ b2bHotline: 'not-a-phone' }).success).toBe(false);
-    expect(settingsSchema.safeParse({ b2bHotline: '091 704 05 48' }).success).toBe(true);
-    expect(settingsSchema.safeParse({ b2bHotline: '1900 1234' }).success).toBe(true);
 
     expect(settingsSchema.safeParse({ holidayDates: ['2027-01-01', '2027-01-01'] }).success).toBe(
       false,

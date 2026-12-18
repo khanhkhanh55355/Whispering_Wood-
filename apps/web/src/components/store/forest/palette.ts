@@ -32,10 +32,10 @@ const DARK_FALLBACK: ForestPalette = {
   deerRim: "#C7C2B6",
   deerAntler: "#D6BC83",
   gold: "#D6BC83",
-  lavender: "#D6BC83",
+  goldAccent: "#D6BC83",
   rose: "#C98DA4",
   celestial: "#88B2C9",
-  teal: "#88B2C9",
+  celestialAccent: "#88B2C9",
   textPrimary: "#EAE4D7",
   textSecondary: "#B5B1A6"
 };
@@ -72,10 +72,10 @@ const LIGHT_FALLBACK: ForestPalette = {
   deerRim: "#F6E5B6",
   deerAntler: "#4A3729",
   gold: "#8A6A28",
-  lavender: "#8A6A28",
+  goldAccent: "#8A6A28",
   rose: "#8F4A66",
   celestial: "#2B5E7B",
-  teal: "#2B5E7B",
+  celestialAccent: "#2B5E7B",
   textPrimary: "#14191F",
   textSecondary: "#464A4F"
 };
@@ -134,7 +134,7 @@ export function isDarkModeActive(): boolean {
   return document.documentElement.getAttribute("data-theme") !== "light";
 }
 
-/** Reads Noctra Woods CSS tokens from :root / [data-theme] with exact fallback tokens (no lavender/teal). */
+/** Reads Noctra Woods CSS tokens from :root / [data-theme] with exact fallback tokens (no lavender/celestialAccent). */
 export function readForestPalette(isDark: boolean): ForestPalette {
   const fb = isDark ? DARK_FALLBACK : LIGHT_FALLBACK;
   const cs = getComputedStyle(document.documentElement);
@@ -172,10 +172,10 @@ export function readForestPalette(isDark: boolean): ForestPalette {
     deerRim: pick("--deer-rim", fb.deerRim),
     deerAntler: pick("--deer-antler", fb.deerAntler),
     gold: pick("--accent-gold", fb.gold),
-    lavender: pick("--accent-gold", fb.lavender),
+    goldAccent: pick("--accent-gold", fb.goldAccent),
     rose: pick("--accent-rose", fb.rose),
     celestial: pick("--accent-celestial", fb.celestial),
-    teal: pick("--accent-celestial", fb.teal),
+    celestialAccent: pick("--accent-celestial", fb.celestialAccent),
     textPrimary: pick("--text-primary", fb.textPrimary),
     textSecondary: pick("--text-secondary", fb.textSecondary)
   };

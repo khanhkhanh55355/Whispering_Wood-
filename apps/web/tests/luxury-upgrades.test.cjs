@@ -94,55 +94,6 @@ test('buildMediaLookup maps variants and combos cleanly and falls back safely', 
   });
 });
 
-test('selectEditorialSpotlight prefers published combo with savings, falls back to limited product, or returns null', () => {
-  const combos = [
-    {
-      id: 'c1',
-      slug: 'collector-combo',
-      titleVi: 'Combo Trăng Rằm',
-      titleEn: 'Full Moon Combo',
-      description: 'Hai bộ bài chọn lọc.',
-      comboPrice: 1400000,
-      coverUrl: 'https://cdn.test/combo.webp',
-      isPublished: true,
-      effectiveStockMode: 'IN_STOCK',
-      items: [
-        { quantity: 1, variant: { price: 800000 } },
-        { quantity: 1, variant: { price: 750000 } },
-      ],
-    },
-  ];
-  const limitedProduct = {
-    id: 'p1',
-    slug: 'gold-tarot',
-    title: 'Gold Tarot',
-    titleVi: 'Gold Tarot',
-    titleEn: 'Gold Tarot EN',
-    shortSummary: 'Bản giới hạn mạ vàng.',
-    isPublished: true,
-    media: [{ id: 'm1', mediaType: 'IMAGE', role: 'COVER', url: 'https://cdn.test/gold.webp' }],
-    variants: [
-      { id: 'v1', isLimited: true, effectivePrice: 1200000, price: 1200000, stockMode: 'IN_STOCK', etaText: null },
-    ],
-  };
-
-  const fromCombo = helpers.selectEditorialSpotlight(combos, [limitedProduct], 'en');
-  assert.equal(fromCombo.kind, 'COMBO');
-  assert.equal(fromCombo.title, 'Full Moon Combo');
-  assert.equal(fromCombo.href, '/combo/collector-combo');
-  assert.equal(fromCombo.price, 1400000);
-  assert.equal(fromCombo.originalPrice, 1550000);
-  assert.equal(fromCombo.savings, 150000);
-
-  const fromLimited = helpers.selectEditorialSpotlight([], [limitedProduct], 'vi');
-  assert.equal(fromLimited.kind, 'EDITION');
-  assert.equal(fromLimited.href, '/san-pham/gold-tarot?variant=v1');
-  assert.equal(fromLimited.price, 1200000);
-  assert.equal(fromLimited.savings, 0);
-
-  assert.equal(helpers.selectEditorialSpotlight([], [], 'vi'), null);
-});
-
 test('selectForestPicks prioritizes PRE_ORDER products, fills with newest available, skips duplicates/unpublished, and falls back safely', () => {
   const mk = (id, stockModes, isPublished = true) => ({
     id,

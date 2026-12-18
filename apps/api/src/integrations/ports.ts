@@ -37,6 +37,7 @@ export interface MediaSignature {
     overwrite: boolean;
     allowed_formats: string;
     timestamp: number;
+    tags?: string;
     upload_preset?: string;
   };
   signature: string;

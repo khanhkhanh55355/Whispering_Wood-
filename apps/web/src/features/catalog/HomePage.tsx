@@ -10,7 +10,6 @@ import { optimizeCloudinaryUrl } from '@/lib/media';
 import { DeckCard } from '@/components/store/DeckCard';
 import { StoreStates } from '@/components/store/StoreStates';
 import { Reviews } from './CatalogPages';
-import { Button } from '@/components/ui/Button';
 import { ScrollReveal } from '@/components/ui/ScrollReveal';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { DeckGridFixture } from '@/components/ui/SkeletonFixtures';
@@ -378,16 +377,6 @@ export function HomePage() {
           <Reviews reviews={reviews.data ?? []} />
         </ScrollReveal>
       </div>
-
-      <ScrollReveal>
-        <section className="ww-b2b ww-panel">
-          <div>
-            <h2>{t('b2bTitle')}</h2>
-            <p className="ww-muted">{t('b2bIntro')}</p>
-          </div>
-          <Button onClick={() => window.dispatchEvent(new Event('ww:open-chat'))}>{t('b2bAction')} ↗</Button>
-        </section>
-      </ScrollReveal>
     </main>
   );
 }

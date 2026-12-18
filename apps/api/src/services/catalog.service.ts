@@ -328,6 +328,7 @@ export async function notifyBackInStock(variantIds: string[]) {
     where: {
       id: { in: uniqueIds },
       isActive: true,
+      isPreOrder: false,
       stockQuantity: { gt: 0 },
       product: { isPublished: true },
     },
@@ -425,7 +426,6 @@ async function loadStoreConfig() {
     isMaintenanceMode: settings?.isMaintenanceMode ?? false,
     maintenanceMessage: settings?.maintenanceMessage ?? null,
     messengerPageUrl: settings?.messengerPageUrl ?? null,
-    b2bHotline: settings?.b2bHotline ?? null,
     banners,
     studios: studios.map(({ _count, ...studio }) => ({ ...studio, productCount: _count.products })),
     categories: categories.map(({ _count, ...category }) => ({

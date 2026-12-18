@@ -305,6 +305,11 @@ export async function importInventory(
           );
         const batchId = randomUUID();
         const restockedIds: string[] = [];
+        const defaultStudio = await tx.studio.upsert({
+          where: { slug: 'other' },
+          create: { slug: 'other', name: 'Studio khác', sortOrder: 9999, isActive: true },
+          update: {},
+        });
         for (const { data } of parsed) {
           const before = variants.get(data.sku);
           const values = {
@@ -329,6 +334,8 @@ export async function importInventory(
                 data: {
                   slug: data.productSlug!,
                   categoryId: categories.find((c) => c.code === data.categoryCode)!.id,
+                  studioId: defaultStudio.id,
+                  publisher: defaultStudio.name,
                   titleVi: data.titleVi!,
                   titleEn: data.titleEn!,
                   translations: { create: { locale: 'vi', title: data.titleVi! } },

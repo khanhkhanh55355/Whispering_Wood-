@@ -12,7 +12,7 @@ export type Query = object;
 // Coalesce concurrent reads only; never retain resolved data or share a read across mutations.
 const inFlightGets = new Map<string, Promise<ApiSuccess<unknown>>>();
 export interface ApiOptions extends Omit<RequestInit, 'body'> {
-  body?: unknown; query?: Query; guestChatToken?: string | null; guestOrderToken?: string | null;
+  body?: unknown; query?: Query; guestChatToken?: string | null; guestOrderToken?: string | null; guestTicketToken?: string | null;
   quiet?: boolean; binary?: boolean; antiBot?: string;
 }
 export function queryString(query?: Query) {
@@ -33,7 +33,7 @@ export async function api(path: string, options: ApiOptions & { binary: true }):
 export async function api<T>(path: string, options?: ApiOptions): Promise<ApiSuccess<T>>;
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiSuccess<T> | Blob> {
   if (options.method && options.method !== 'GET') inFlightGets.clear();
-  const { body, query, guestChatToken, guestOrderToken, quiet, binary, antiBot, ...init } = options;
+  const { body, query, guestChatToken, guestOrderToken, guestTicketToken, quiet, binary, antiBot, ...init } = options;
   const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
   if (!base) throw report(new AppError('API_NOT_CONFIGURED', 'Chưa cấu hình kết nối cửa hàng.'), quiet);
   const headers = new Headers(init.headers);
@@ -44,6 +44,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
   }
   if (guestChatToken) headers.set('x-guest-chat-token', guestChatToken);
   if (guestOrderToken) headers.set('x-guest-order-token', guestOrderToken);
+  if (guestTicketToken) headers.set('x-guest-ticket-token', guestTicketToken);
   const raw = body instanceof Blob || body instanceof FormData || typeof body === 'string';
   if (body !== undefined && !raw) headers.set('Content-Type', 'application/json');
   let response: Response;

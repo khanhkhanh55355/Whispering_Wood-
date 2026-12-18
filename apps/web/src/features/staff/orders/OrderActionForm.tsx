@@ -196,8 +196,12 @@ export function OrderActionForm({
               {copy("erp360")} {pointsPreview} {copy("erp361")}
             </p>
           )}
-          {order.status === "CANCELLED_BY_ADMIN" && !!order.voucherId && !order.shippedAt && Number(refundAmount) === finance.data?.data.refundableAmount && (finance.data?.data.totalRefunded ?? 0) + Number(refundAmount) >= order.finalAmount && <label className="ww-check"><input name="restoreVoucher" type="checkbox" />{copy("restoreVoucher")}</label>}
-          <p className="ww-muted">{copy("restoreVoucherHint")}</p>
+          {order.status === "CANCELLED_BY_ADMIN" && !!order.voucherId && !order.shippedAt && Number(refundAmount) === finance.data?.data.refundableAmount && (finance.data?.data.totalRefunded ?? 0) + Number(refundAmount) >= order.finalAmount && (
+            <>
+              <label className="ww-check"><input name="restoreVoucher" type="checkbox" />{copy("restoreVoucher")}</label>
+              <p className="ww-muted">{copy("restoreVoucherHint")}</p>
+            </>
+          )}
           <Input label={copy("erp362")} name="reference" maxLength={255} required />
           <p className="ww-muted">{copy("erp363")}</p>
         </>

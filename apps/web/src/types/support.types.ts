@@ -12,7 +12,7 @@ export interface SupportMessageRequest { body: string; attachments?: string[] }
 export interface TicketCredentials { contact?: string; guestOrderToken?: string }
 export interface CreateTicketRequest extends SupportMessageRequest, TicketCredentials { orderCode: string; subject: string }
 export interface TicketMessageRequest extends SupportMessageRequest, TicketCredentials {}
-export interface MessageQuery extends TicketCredentials { limit?: number; before?: string }
+export interface MessageQuery { limit?: number; before?: string }
 export interface SupportMessage {
   id: string; conversationId: string; senderType: 'CUSTOMER' | 'STAFF' | 'SYSTEM'; senderId: string | null;
   body: string; attachments: string[] | null; createdAt: ISODate;
@@ -23,7 +23,7 @@ export interface SupportConversation {
   guestContact: string | null; contextProductId: string | null; orderId: string | null; assignedStaffId: string | null;
   subject: string | null; lastMessageAt: ISODate; createdAt: ISODate;
 }
-export interface CreatedTicket extends SupportConversation { isTicketWindowOpen: true }
+export interface CreatedTicket extends SupportConversation { isTicketWindowOpen: true; guestTicketToken?: string | null }
 export interface StaffConversation extends SupportConversation {
   participantType: 'MEMBER' | 'GUEST';
   displayName: string;
@@ -41,7 +41,7 @@ export interface MediaSignRequest extends TicketCredentials {
 }
 export interface MediaUploadSignature {
   uploadUrl: string; resourceType: 'image' | 'video'; cloudName: string; apiKey: string;
-  params: { folder: string; public_id: string; overwrite: false; allowed_formats: string; timestamp: number; upload_preset?: string };
+  params: { folder: string; public_id: string; overwrite: false; allowed_formats: string; timestamp: number; tags?: string; upload_preset?: string };
   signature: string; expiresAt: ISODate; declaredSizeBytes: number;
 }
 export interface StaffDashboard { awaitingConfirmation: number; lateOrders: number; openLiveChats: number; openTickets: number }
@@ -80,12 +80,19 @@ export interface StaffInventoryItem {
 }
 export interface StaffProductQuery { page?: number; limit?: number; q?: string; category?: string; isPublished?: boolean }
 export interface StaffProductVariant extends ProductVariant { effectivePrice: Vnd; isOnSale: boolean; stockMode: StockMode }
-export interface StaffProduct extends Product {
+export interface StaffProduct extends Omit<Product, 'studio' | 'translations' | 'tags' | 'title' | 'shortSummary' | 'storyMarkdown' | 'contentLocale'> {
   category: Category;
   media: ProductMedia[];
   variants: StaffProductVariant[];
+  studio?: Product['studio'];
+  translations?: ProductTranslation[];
+  tags?: Product['tags'];
+  title?: string;
+  shortSummary?: string | null;
+  storyMarkdown?: string | null;
+  contentLocale?: Product['contentLocale'];
 }
-export interface StaffProductDetail extends Omit<StaffProduct, 'tags'> {
+export interface StaffProductDetail extends Omit<StaffProduct, 'tags' | 'translations'> {
   translations: ProductTranslation[];
-  tags: { tagId: string; tag: { id: string; slug: string; nameVi: string; nameEn: string } }[];
+  tags: { tagId: string; tag: { id: string; slug: string; nameVi: string; nameEn: string | null } }[];
 }

@@ -159,9 +159,17 @@ export async function login(
   if (outcome.alert) {
     try {
       await sendEmail('SECURITY_ALERT', user.email, {
+        title:
+          user.role === 'MEMBER'
+            ? 'Cảnh báo bảo mật tài khoản'
+            : 'Cảnh báo bảo mật tài khoản nội bộ',
         event: outcome.user
           ? 'Đăng nhập tài khoản nội bộ thành công.'
           : 'Nhiều lần đăng nhập sai. Vui lòng kiểm tra bảo mật tài khoản.',
+        actionHint:
+          user.role === 'MEMBER'
+            ? 'Nếu không phải bạn, hãy đặt lại mật khẩu và liên hệ CSKH Whispering Woods ngay.'
+            : 'Nếu không phải bạn, hãy đổi mật khẩu và liên hệ chủ shop ngay.',
       });
     } catch {
       logger.error('security_email_failed');
@@ -222,7 +230,10 @@ export async function googleLogin(idToken: string) {
       if (existing.emailVerifiedAt !== null) {
         try {
           await sendEmail('SECURITY_ALERT', user.email, {
+            title: 'Cảnh báo bảo mật tài khoản',
             event: 'Tài khoản vừa liên kết đăng nhập Google.',
+            actionHint:
+              'Nếu không phải bạn thực hiện, hãy đổi mật khẩu và liên hệ CSKH Whispering Woods ngay.',
           });
         } catch {
           logger.error('security_email_failed');

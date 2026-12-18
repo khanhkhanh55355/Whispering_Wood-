@@ -96,7 +96,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   const leafDefs = [
     { base: palette.leafEmerald, tip: palette.leafSage, rim: palette.leafRim, shape: "serrated" },
     { base: palette.leafMoss, tip: palette.leafSage, rim: palette.leafRim, shape: "lance" },
-    { base: palette.leafSage, tip: palette.teal, rim: palette.celestial, shape: "curved" },
+    { base: palette.leafSage, tip: palette.celestialAccent, rim: palette.celestial, shape: "curved" },
     { base: palette.leafEmerald, tip: palette.leafMoss, rim: palette.leafRim, shape: "oak" },
     { base: palette.leafMoss, tip: palette.leafOlive, rim: palette.leafRim, shape: "serrated" },
     { base: palette.leafOlive, tip: mixHex(palette.leafOlive, palette.gold, 0.38), rim: palette.leafRim, shape: "curved" }
@@ -147,7 +147,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     { cDark: mixHex(palette.leafEmerald, palette.barkShadow, 0.32), cMid: palette.leafEmerald, cLight: palette.leafMoss, mode: "wide" },
     { cDark: mixHex(palette.leafMoss, palette.barkShadow, 0.28), cMid: palette.leafMoss, cLight: palette.leafSage, mode: "airy" },
     { cDark: mixHex(palette.leafEmerald, palette.barkShadow, 0.28), cMid: palette.leafMoss, cLight: palette.leafOlive, mode: "oak" },
-    { cDark: mixHex(palette.leafEmerald, palette.barkShadow, 0.34), cMid: palette.leafSage, cLight: palette.teal, mode: "droop" },
+    { cDark: mixHex(palette.leafEmerald, palette.barkShadow, 0.34), cMid: palette.leafSage, cLight: palette.celestialAccent, mode: "droop" },
     { cDark: mixHex(palette.leafMoss, palette.barkShadow, 0.3), cMid: palette.leafSage, cLight: palette.leafOlive, mode: "skew" },
     { cDark: mixHex(palette.leafEmerald, palette.barkShadow, 0.3), cMid: palette.leafEmerald, cLight: palette.leafSage, mode: "fan" }
   ];
@@ -315,8 +315,8 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
 
   assets.glowSprites = {
     gold: makeGlowSprite(palette.gold, 0.85, 0.32, 64),
-    teal: makeGlowSprite(palette.teal, 0.82, 0.3, 64),
-    lavender: makeGlowSprite(palette.lavender, 0.78, 0.28, 64),
+    celestialAccent: makeGlowSprite(palette.celestialAccent, 0.82, 0.3, 64),
+    goldAccent: makeGlowSprite(palette.goldAccent, 0.78, 0.28, 64),
     moonHalo: makeGlowSprite(palette.celestial, 0.32, 0.14, 128),
     sunHalo: makeGlowSprite(palette.sunGlow, 0.84, 0.36, 128),
     sunCorona: makeGlowSprite(palette.sunCore, 0.94, 0.44, 128),
@@ -405,10 +405,10 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   assets.beamSprite = bc;
 
   assets.flowerStamps = {};
-  const flowerAccents = ["lavender", "rose", "gold", "celestial"] as const;
+  const flowerAccents = ["goldAccent", "rose", "gold", "celestial"] as const;
   const refSize = 14;
   for (const acc of flowerAccents) {
-    const bloomColor = palette[acc] || palette.lavender;
+    const bloomColor = palette[acc] || palette.goldAccent;
     for (const kind of ["star", "bell", "mooncup"] as const) {
       const fc = document.createElement("canvas");
       fc.width = 48;
@@ -523,8 +523,8 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
 
       const chimes = [
         { dx: -4.2, len: 12, col: palette.celestial },
-        { dx: 0, len: 16, col: palette.lavender },
-        { dx: 4.2, len: 11, col: palette.teal }
+        { dx: 0, len: 16, col: palette.goldAccent },
+        { dx: 4.2, len: 11, col: palette.celestialAccent }
       ];
       for (const ch of chimes) {
         octx.beginPath();
@@ -567,9 +567,9 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
       octx.fill();
 
       const feathers = [
-        { dx: -4, len: 10, col: palette.lavender, tilt: 0.14 },
+        { dx: -4, len: 10, col: palette.goldAccent, tilt: 0.14 },
         { dx: 0, len: 13, col: palette.rose, tilt: 0 },
-        { dx: 4, len: 10, col: palette.teal, tilt: -0.14 }
+        { dx: 4, len: 10, col: palette.celestialAccent, tilt: -0.14 }
       ];
       for (const fe of feathers) {
         octx.save();

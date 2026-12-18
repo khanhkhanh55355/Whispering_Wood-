@@ -10,12 +10,12 @@ import {
 
 afterEach(() => vi.useRealTimers());
 
-it('tracks sliding failures, isolates pair locks, remembers a successful IP and expires state', () => {
+it('tracks sliding failures, isolates pair locks, and expires state', () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   const user = randomUUID();
   const ip = randomUUID();
   recordLoginSuccess(user, ip);
-  expect(recordLoginFailure(user, ip).knownIp).toBe(true);
+  expect(recordLoginFailure(user, ip)).toMatchObject({ accountFailures: 1, pairFailures: 1 });
   expect(loginChallengeRequired(user, ip)).toBe(false);
   recordLoginFailure(user, ip);
   expect(loginChallengeRequired(user, randomUUID())).toBe(true);
@@ -26,7 +26,6 @@ it('tracks sliding failures, isolates pair locks, remembers a successful IP and 
   expect(loginChallengeRequired(user, ip)).toBe(false);
   expect(loginPairLocked(user, ip)).toBe(false);
   expect(recordLoginFailure(user, ip)).toMatchObject({
-    knownIp: false,
     accountFailures: 1,
     pairFailures: 1,
   });

@@ -1,5 +1,5 @@
-import type { Combo, Product, ProductMedia, StockMode } from '@/types/catalog.types';
-import type { Locale, MemberTier, Vnd } from '@/types/common.types';
+import type { Combo, Product, ProductMedia } from '@/types/catalog.types';
+import type { MemberTier } from '@/types/common.types';
 import type { Order, OrderItem } from '@/types/orders.types';
 import type { MessageKey } from '@/lib/i18n';
 
@@ -14,20 +14,6 @@ export interface MediaEntry {
 export interface MediaLookup {
   byVariantId: Map<string, MediaEntry>;
   byComboId: Map<string, MediaEntry>;
-}
-
-export interface EditorialSpotlight {
-  kind: 'COMBO' | 'EDITION';
-  id: string;
-  title: string;
-  description: string | null;
-  href: string;
-  coverUrl: string;
-  stockMode: StockMode;
-  etaText: string | null;
-  price: Vnd;
-  originalPrice: Vnd | null;
-  savings: Vnd;
 }
 
 export interface OwnedDeckItem {
@@ -133,60 +119,6 @@ export function buildMediaLookup(
   }
 
   return { byVariantId, byComboId };
-}
-
-export function selectEditorialSpotlight(
-  combos: readonly Combo[],
-  products: readonly Product[],
-  locale: Locale,
-): EditorialSpotlight | null {
-  const publishedCombo = combos.find(combo => combo.isPublished !== false);
-  if (publishedCombo) {
-    const originalTotal = publishedCombo.items.reduce(
-      (sum, item) => sum + (item.variant?.price ?? 0) * item.quantity,
-      0,
-    );
-    const savings = Math.max(0, originalTotal - publishedCombo.comboPrice);
-    const title = locale === 'en' ? publishedCombo.titleEn || publishedCombo.titleVi : publishedCombo.titleVi;
-    return {
-      kind: 'COMBO',
-      id: publishedCombo.id,
-      title,
-      description: publishedCombo.description,
-      href: `/combo/${publishedCombo.slug}`,
-      coverUrl: publishedCombo.coverUrl || PLACEHOLDER_COVER_URL,
-      stockMode: publishedCombo.effectiveStockMode,
-      etaText: null,
-      price: publishedCombo.comboPrice,
-      originalPrice: savings > 0 ? originalTotal : null,
-      savings,
-    };
-  }
-
-  const limitedProduct = products.find(
-    product => product.isPublished !== false && product.variants.some(variant => variant.isLimited),
-  );
-  if (limitedProduct) {
-    const featuredVariant =
-      limitedProduct.variants.find(variant => variant.isLimited) ?? limitedProduct.variants[0];
-    if (!featuredVariant) return null;
-    const savings = Math.max(0, featuredVariant.price - featuredVariant.effectivePrice);
-    return {
-      kind: 'EDITION',
-      id: limitedProduct.id,
-      title: limitedProduct.title || (locale === 'en' ? limitedProduct.titleEn || limitedProduct.titleVi : limitedProduct.titleVi),
-      description: limitedProduct.shortSummary,
-      href: `/san-pham/${limitedProduct.slug}?variant=${encodeURIComponent(featuredVariant.slug || featuredVariant.id)}`,
-      coverUrl: resolveCoverMedia(limitedProduct.media),
-      stockMode: featuredVariant.stockMode,
-      etaText: featuredVariant.etaText,
-      price: featuredVariant.effectivePrice,
-      originalPrice: savings > 0 ? featuredVariant.price : null,
-      savings,
-    };
-  }
-
-  return null;
 }
 
 export function buildOwnedCollection(

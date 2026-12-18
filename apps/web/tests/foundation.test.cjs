@@ -194,6 +194,25 @@ test('sensitive public submissions wait for a fresh Turnstile challenge before s
  global.window = { dispatchEvent(event) { if (event.type === 'ww:turnstile') { actions.push(event.detail.action); event.detail.resolve('one-use-token'); } } };
  let sent;
  global.fetch = async (_url, init) => { sent = init; return json({ success: true, data: null }); };
- try { await client.post('/auth/register', {}); assert.deepEqual(actions, ['register']); assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token'); }
- finally { delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; }
+  try { await client.post('/auth/register', {}); assert.deepEqual(actions, ['register']); assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token'); }
+  finally { delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; }
+});
+test('guest ticket access exchanges contact in POST body and forwards ticket tokens only via headers', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const { supportApi } = load('src/lib/api/support.api.ts');
+  const requests = [];
+  global.fetch = async (url, init) => { requests.push({ url, init }); return json({ success: true, data: { guestTicketToken: 'ticket-tok-1' } }); };
+  const access = await supportApi.ticketAccess('TK-123', { contact: 'guest@example.test' });
+  await supportApi.ticketMessages('TK-123', { limit: 20 }, { guestTicketToken: access.data.guestTicketToken, guestOrderToken: 'order-tok-1' });
+  await supportApi.sendTicket('TK-123', { body: 'Follow up' }, { guestTicketToken: access.data.guestTicketToken });
+  await supportApi.sign({ mimeType: 'image/png', sizeBytes: 1024, purpose: 'ticket' }, null, { guestTicketToken: access.data.guestTicketToken });
+  assert.equal(requests[0].init.method, 'POST');
+  assert.match(requests[0].url, /\/support\/tickets\/TK-123\/access$/);
+  assert.equal(JSON.parse(requests[0].init.body).contact, 'guest@example.test');
+  assert.equal(requests[1].init.headers.get('x-guest-ticket-token'), 'ticket-tok-1');
+  assert.equal(requests[1].init.headers.get('x-guest-order-token'), 'order-tok-1');
+  assert.equal(new URL(requests[1].url).search, '?limit=20');
+  assert.equal(requests[2].init.headers.get('x-guest-ticket-token'), 'ticket-tok-1');
+  assert.equal(requests[3].init.headers.get('x-guest-ticket-token'), 'ticket-tok-1');
+  assert.ok(requests.every(req => !req.url.includes('guest@example.test') && !req.url.includes('ticket-tok-1') && !req.url.includes('order-tok-1')));
 });

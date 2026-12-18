@@ -84,19 +84,35 @@ describe('Pricing and discounts', () => {
       data: { updatedAt: new Date(Date.now() - 61 * 60000) },
     });
   });
-  it('rejects development payment credentials and empty receiving accounts in production', () => {
+  it('rejects development payment credentials, missing Cloudinary/origin secrets, and empty receiving accounts in production', () => {
     const base = {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://localhost/unused?sslmode=require',
       CORS_ORIGIN: 'https://shop.example.com',
       TURNSTILE_SECRET_KEY: 'fixture-turnstile-secret',
+      CLOUDINARY_CLOUD_NAME: 'fixture-cloud',
+      CLOUDINARY_API_KEY: 'fixture-key',
+      CLOUDINARY_API_SECRET: 'fixture-secret',
       CLOUDINARY_UPLOAD_PRESET: 'fixture-signed-preset',
+      ORIGIN_VERIFY_SECRET: 'test-only-origin-key-32-characters',
       JWT_ACCESS_SECRET: 'test-only-strong-key-32-characters-long',
       SEPAY_WEBHOOK_SECRET: 'test-only-payment-key-32-characters',
       SEPAY_BANK_CODE: 'MBBank',
       SEPAY_ACCOUNT_NUMBER: '123456789',
     };
     expect(envSchema.safeParse(base).success).toBe(true);
+    expect(envSchema.safeParse({ ...base, CLOUDINARY_CLOUD_NAME: undefined }).success).toBe(false);
+    expect(envSchema.safeParse({ ...base, ORIGIN_VERIFY_SECRET: undefined }).success).toBe(false);
+    expect(
+      envSchema.safeParse({
+        ...base,
+        ORIGIN_VERIFY_SECRET: undefined,
+        ALLOW_UNVERIFIED_ORIGIN: 'true',
+      }).success,
+    ).toBe(true);
+    expect(envSchema.safeParse({ ...base, ORIGIN_VERIFY_SECRET: 'x'.repeat(31) }).success).toBe(
+      false,
+    );
     expect(envSchema.safeParse({ ...base, SEPAY_WEBHOOK_SECRET: 'x'.repeat(31) }).success).toBe(
       false,
     );

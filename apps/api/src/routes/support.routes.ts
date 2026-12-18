@@ -12,7 +12,7 @@ import {
   lookupRateLimit,
 } from '../middlewares/rateLimit.middleware';
 const contactLookupLimit: RequestHandler = (req, res, next) =>
-  req.query.contact || req.body?.contact ? lookupRateLimit(req, res, next) : next();
+  req.body?.contact ? lookupRateLimit(req, res, next) : next();
 export const supportRouter = Router();
 supportRouter.use(optionalAuth);
 supportRouter.post(
@@ -41,9 +41,15 @@ supportRouter.post(
   validate(schema.ticketSchema),
   asyncHandler(controller.createTicket),
 );
+supportRouter.post(
+  '/tickets/:ticketCode/access',
+  lookupRateLimit,
+  validate(schema.ticketCodeParams, 'params'),
+  validate(schema.ticketAccessSchema),
+  asyncHandler(controller.ticketAccess),
+);
 supportRouter.get(
   '/tickets/:ticketCode/messages',
-  contactLookupLimit,
   validate(schema.ticketCodeParams, 'params'),
   validate(schema.messageQuerySchema, 'query'),
   asyncHandler(controller.ticketMessages),

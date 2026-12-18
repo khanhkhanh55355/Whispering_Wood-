@@ -889,8 +889,8 @@ test('ERP visual hierarchy: semantic KPI links, alerts, sidebar badges, StatusBa
   await expect(page.locator('.erp-kpi-card[href="/admin/don-hang?status=PAID"]')).toHaveAttribute('data-tone', 'gold');
   await expect(page.locator('.erp-kpi-card[href="/admin/doi-soat"]').nth(1)).toHaveAttribute('data-tone', 'error');
   await expect(page.locator('.erp-kpi-card[href="/admin/san-pham"]')).toHaveAttribute('data-tone', 'rose');
-  await expect(page.locator('.erp-kpi-card[href="/admin/don-hang?status=WAITING_RESTOCK"]')).toHaveAttribute('data-tone', 'error');
-  await expect(page.locator('.erp-kpi-card[href="/admin/don-hang?status=WAITING_RESTOCK"] .erp-kpi-value')).toHaveText('24');
+  await expect(page.locator('.erp-kpi-card[href="/admin/don-hang?overdueEta=true"]')).toHaveAttribute('data-tone', 'error');
+  await expect(page.locator('.erp-kpi-card[href="/admin/don-hang?overdueEta=true"] .erp-kpi-value')).toHaveText('24');
   await expect(page.locator('.erp-kpis')).not.toContainText('tối đa 20');
 
   // Alert panels render lowStock and lateOrders
@@ -1358,7 +1358,7 @@ test('Quick operations: Order row actions + copy modal, SupportInbox header/sync
   await page.getByRole('button', { name: 'Tạo mã giảm giá', exact: true }).click();
   const vDialog = page.getByRole('dialog');
   await vDialog.getByLabel('Mã giảm giá', { exact: true }).fill('TAROT5');
-  await vDialog.getByLabel('Mức giảm (thực tế không quá 5% tiền hàng)', { exact: true }).fill('5');
+  await vDialog.getByLabel('Mức giảm (thực tế không quá 5% phần hàng nguyên giá)', { exact: true }).fill('5');
   await vDialog.getByLabel('Số tiền giảm tối đa (bắt buộc nếu giảm theo %)', { exact: true }).fill('50000');
   await vDialog.getByRole('combobox', { name: 'Phạm vi áp dụng', exact: true }).selectOption('CATEGORY');
   await vDialog.getByRole('checkbox', { name: /Tarot \(tarot\)/ }).check();

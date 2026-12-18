@@ -7,7 +7,7 @@ import { ErpState } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { MAX_INT, failValidation } from "@/lib/validation";
-import type { BirthdayOffer, StoreSetting } from "@/types/catalog.types";
+import type { BirthdayOffer, BirthdayShopOffer, StoreSetting } from "@/types/catalog.types";
 
 export function DiscountFields({
   offer,
@@ -97,6 +97,7 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
           <BirthdayForm
             key={key}
             name={index ? copy("erp264") : copy("erp265")}
+            showPerUserLimit={key === "birthdayShopOffer"}
             offer={settings[key]}
             saved={async (offer) => {
               await adminApi.updateSettings({ [key]: offer });
@@ -111,12 +112,14 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
 
 export function BirthdayForm({
   name,
+  showPerUserLimit = false,
   offer,
   saved,
 }: {
   name: string;
-  offer: BirthdayOffer | null;
-  saved: (offer: BirthdayOffer | null) => Promise<void>;
+  showPerUserLimit?: boolean;
+  offer: BirthdayShopOffer | null;
+  saved: (offer: BirthdayOffer | BirthdayShopOffer | null) => Promise<void>;
 }) {
   const { t: copy } = useLocale();
   const form = useAuthForm();
@@ -170,6 +173,10 @@ export function BirthdayForm({
           ) {
             failValidation("Số ngày trước/sau sinh nhật phải từ 0 đến 366.");
           }
+          const perUserLimit = showPerUserLimit ? Number(d.get("perUserLimit") || 1) : undefined;
+          if (showPerUserLimit && (!Number.isInteger(perUserLimit) || perUserLimit! < 1 || perUserLimit! > MAX_INT)) {
+            failValidation("Lượt dùng mỗi thành viên phải là số nguyên dương.");
+          }
           await saved({
             discountType,
             discountValue,
@@ -177,6 +184,7 @@ export function BirthdayForm({
             minOrderValue,
             daysBefore,
             daysAfter,
+            ...(showPerUserLimit ? { perUserLimit } : {}),
           });
         });
       }}
@@ -221,6 +229,18 @@ export function BirthdayForm({
             defaultValue={offer?.daysAfter}
             required
           />
+          {showPerUserLimit && (
+            <Input
+              label={copy("perUserLimit")}
+              name="perUserLimit"
+              type="number"
+              min={1}
+              max={MAX_INT}
+              step={1}
+              defaultValue={offer?.perUserLimit ?? 1}
+              required
+            />
+          )}
         </>
       )}
       <ErpState error={form.error} />

@@ -10,7 +10,6 @@ import {
   comboInclude,
   comboView,
   updateReviewRating,
-  enqueueBackInStock,
   ensureDefaultStudio,
   disableUnavailableHighlights,
 } from '.././catalog.service';
@@ -150,10 +149,9 @@ export async function changeVariant(
     await disableUnavailableHighlights(tx, [productId]);
     await validatePublication(tx, productId);
     await catalogAudit(tx, actor, 'VARIANT_UPDATE', 'ProductVariant', id, before, after);
-    return { after, restocked: before.stockQuantity <= 0 && after.stockQuantity > 0 };
+    return after;
   });
-  if (result.restocked) enqueueBackInStock([id]);
-  return result.after;
+  return result;
 }
 
 export async function deleteVariant(actor: User, productId: string, id: string) {

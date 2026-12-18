@@ -51,11 +51,13 @@ it('denies anonymous and every wrong role on every registered admin/staff endpoi
         ).toBe(403);
       }
     }
-    mkdirSync('../../docs/verification/step-4a', { recursive: true });
-    writeFileSync(
-      '../../docs/verification/step-4a/privileged-endpoints.json',
-      JSON.stringify({ endpoints, assertions: endpoints.length * 3 }, null, 2),
-    );
+    if (process.env.WRITE_ENDPOINT_INVENTORY === '1') {
+      mkdirSync('../../docs/verification/step-4a', { recursive: true });
+      writeFileSync(
+        '../../docs/verification/step-4a/privileged-endpoints.json',
+        JSON.stringify({ endpoints, assertions: endpoints.length * 3 }, null, 2),
+      );
+    }
   } finally {
     await prisma.user.deleteMany({ where: { id: { in: users.map((u) => u.id) } } });
   }

@@ -114,7 +114,7 @@ export function Dashboard() {
               <Link
                 className="ww-button"
                 data-variant="secondary"
-                href="/admin/don-hang?status=WAITING_RESTOCK"
+                href="/admin/don-hang?overdueEta=true"
               >
                 {copy("erpAlertLateOrdersAction")}
               </Link>

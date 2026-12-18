@@ -215,10 +215,20 @@ export function ReconciliationPage() {
           </>
         )}
       </BoneSkeleton>
-      {selected && (
+      {selected && (() => {
+        const selectedIds = checked.length ? checked : [selected.id];
+        const selectedRows = (list.data?.data ?? []).filter((row) => selectedIds.includes(row.id));
+        const totalSelectedAmount = selectedRows.length
+          ? selectedRows.reduce((sum, row) => sum + row.amount, 0)
+          : selected.amount;
+        const modalTitle =
+          selectedIds.length > 1
+            ? `${copy("erp290")} (${selectedIds.length})`
+            : `${copy("erp290")} ${selected.sepayTxId}`;
+        return (
         <Modal
           open
-          title={`${copy("erp290")} ${selected.sepayTxId}`}
+          title={modalTitle}
           onClose={() => {
             if (!form.busy) setSelected(null);
           }}
@@ -230,7 +240,7 @@ export function ReconciliationPage() {
               const d = new FormData(e.currentTarget);
               void form.run(async () => {
                 await adminApi.matchPayment({
-                  unmatchedPaymentIds: checked.length ? checked : [selected.id],
+                  unmatchedPaymentIds: selectedIds,
                   orderCode: requireTrimmed(d.get("code"), "Vui lòng nhập mã đơn hàng.", 255),
                   reason: requireTrimmed(d.get("reason"), "Vui lòng nhập lý do đối soát.", 1000),
                 });
@@ -241,10 +251,13 @@ export function ReconciliationPage() {
               });
             }}
           >
-            <p>
-              {selected.amount.toLocaleString(locale)}{copy("erp163")}{" "}{selected.content}
+            <p className="tabular-nums">
+              {totalSelectedAmount.toLocaleString(locale)}{copy("erp163")}{" "}
+              {selectedIds.length > 1
+                ? selectedRows.map((row) => row.sepayTxId).join(", ")
+                : selected.content}
             </p>
-            <p className="ww-notice">{copy("rematchExpiredHint")}</p><p>{copy("selectPayments")}: {checked.length || 1}</p>
+            <p className="ww-notice">{copy("rematchExpiredHint")}</p><p>{copy("selectPayments")}: {selectedIds.length}</p>
             <Input label={copy("erp293")} name="code" maxLength={255} required />
             <Input label={copy("erp294")} name="reason" maxLength={1000} required />
             <ErpState error={form.error} />
@@ -252,7 +265,8 @@ export function ReconciliationPage() {
               {copy("erp295")}</Button>
           </form>
         </Modal>
-      )}
+        );
+      })()}
       <section className="erp-panel">
         <h2>{copy("erp296")}</h2>
         <p>

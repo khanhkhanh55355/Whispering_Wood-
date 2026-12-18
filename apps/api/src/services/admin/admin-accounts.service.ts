@@ -4,6 +4,7 @@ import type { accountCreateSchema, accountPatchSchema } from '../../validators/a
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/errors';
 import { hashPassword } from '../../lib/crypto';
+import { canonicalEmail } from '../../lib/canonical';
 import { publicUser } from '.././auth.service';
 
 export async function listAccounts(group: 'customers' | 'staff', page: number, limit: number) {
@@ -48,7 +49,13 @@ export async function createAccount(
   try {
     return await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
-        data: { ...profile, role, passwordHash, mustChangePassword: role !== 'MEMBER' },
+        data: {
+          ...profile,
+          canonicalEmail: canonicalEmail(profile.email),
+          role,
+          passwordHash,
+          mustChangePassword: role !== 'MEMBER',
+        },
       });
       await tx.auditLog.create({
         data: {
@@ -117,7 +124,11 @@ export async function changeAccount(
         throw new AppError(400, 'VALIDATION_ERROR', 'Trường không hợp lệ cho nhóm tài khoản.');
       const { password: _password, pointsAdjustment, reason, ...profile } = input;
       if (input.email && input.email !== before.email) {
-        Object.assign(profile, { emailVerifiedAt: null, googleId: null });
+        Object.assign(profile, {
+          canonicalEmail: canonicalEmail(input.email),
+          emailVerifiedAt: null,
+          googleId: null,
+        });
       }
       const adjusted = before.availablePoints + (pointsAdjustment ?? 0);
       if (adjusted < 0 || adjusted > 2147483647)
@@ -127,6 +138,8 @@ export async function changeAccount(
         data: remove
           ? {
               email: `deleted-${id}@anonymized.invalid`,
+              canonicalEmail: null,
+              emailVerifiedAt: null,
               fullName: 'Tài khoản đã xóa',
               phone: null,
               birthday: null,

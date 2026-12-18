@@ -35,8 +35,9 @@ export function FloatingLiveChatPanel({
   const attachments = useAttachments();
   const panel = useRef<HTMLElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const remaining = Math.max(0, 15 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
-  const canAttach = Boolean(chat.session) && !chat.busy && !attachments.uploading && remaining > attachments.files.length && attachments.files.length < 5;
+  const committedRemaining = Math.max(0, 15 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
+  const remaining = Math.max(0, committedRemaining - attachments.files.length);
+  const canAttach = Boolean(chat.session) && !chat.busy && !attachments.uploading && remaining > 0 && attachments.files.length < 5;
 
   useEffect(() => {
     attachments.clear();
@@ -264,7 +265,7 @@ export function FloatingLiveChatPanel({
                 onChange={event => {
                   const input = event.currentTarget;
                   void attachments
-                    .upload(input.files, { conversationId: chat.session?.conversationId }, chat.session?.guestSessionToken, remaining)
+                    .upload(input.files, { conversationId: chat.session?.conversationId }, chat.session?.guestSessionToken, committedRemaining)
                     .catch(chat.fail)
                     .finally(() => {
                       input.value = '';

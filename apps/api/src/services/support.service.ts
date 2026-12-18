@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 import { logger } from '../lib/logger';
 import { canAccessOrder, lockedUser, lockOrder } from './orders.service';
+import { guestTicketToken, validGuestTicketToken } from '../lib/guest-order-token';
 import { sendEmail } from '../integrations/resend.adapter';
 import {
   cloudinaryAsset,
@@ -199,7 +200,11 @@ export async function sendLiveMessage(
 ) {
   return appendMessage((await liveConversation(user, token)).id, input, 'CUSTOMER', user);
 }
-export async function createTicket(input: z.infer<typeof ticketSchema>, user?: User) {
+export async function createTicket(
+  input: z.infer<typeof ticketSchema>,
+  user?: User,
+  headerOrderToken?: string,
+) {
   customerRole(user);
   return prisma
     .$transaction(async (tx) => {
@@ -210,7 +215,13 @@ export async function createTicket(input: z.infer<typeof ticketSchema>, user?: U
       if (!found) throw new AppError(404, 'ORDER_LOOKUP_NOT_FOUND', 'Không tìm thấy đơn hàng.');
       const order = await lockOrder(tx, found.id);
       if (user) await lockedUser(tx, user);
-      if (!canAccessOrder(order, user, input.contact, input.guestOrderToken))
+      if (!user && order.userId)
+        throw new AppError(
+          403,
+          'AUTH_FORBIDDEN',
+          'Đơn hàng thuộc tài khoản thành viên; vui lòng đăng nhập.',
+        );
+      if (!canAccessOrder(order, user, input.contact, headerOrderToken ?? input.guestOrderToken))
         throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập đơn hàng.');
       if (!ticketWindowOpen(order))
         throw new AppError(
@@ -249,14 +260,28 @@ export async function createTicket(input: z.infer<typeof ticketSchema>, user?: U
           },
         },
       });
-      return { ...conversationView(ticket), isTicketWindowOpen: true };
+      return {
+        ...conversationView(ticket),
+        isTicketWindowOpen: true,
+        guestTicketToken: user ? null : guestTicketToken(ticket),
+      };
     })
     .then((ticket) => {
       confirmCloudinaryAssets(input.attachments ?? []);
       return ticket;
     });
 }
-async function ticketAccess(ticketCode: string, user?: User, contact?: string, token?: string) {
+interface GuestTicketHeaders {
+  orderToken?: string;
+  ticketToken?: string;
+}
+async function ticketAccess(
+  ticketCode: string,
+  user?: User,
+  contact?: string,
+  orderToken?: string,
+  ticketToken?: string,
+) {
   const conversation = await prisma.supportConversation.findUnique({
     where: { ticketCode },
     include: { order: true },
@@ -265,17 +290,57 @@ async function ticketAccess(ticketCode: string, user?: User, contact?: string, t
     throw new AppError(404, 'CONVERSATION_NOT_FOUND', 'Không tìm thấy Ticket.');
   if (user?.role === 'STAFF' && !user.mustChangePassword) return conversation;
   customerRole(user);
-  if (!canAccessOrder(conversation.order, user, contact, token))
+  if (!user && (conversation.userId || conversation.order.userId))
+    throw new AppError(
+      403,
+      'AUTH_FORBIDDEN',
+      'Ticket thuộc tài khoản thành viên; vui lòng đăng nhập.',
+    );
+  if (!user && validGuestTicketToken(conversation, ticketToken)) return conversation;
+  if (!canAccessOrder(conversation.order, user, contact, orderToken))
     throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền truy cập Ticket.');
   return conversation;
+}
+export async function issueGuestTicketToken(
+  ticketCode: string,
+  input: { contact?: string; guestOrderToken?: string },
+  user?: User,
+  headerOrderToken?: string,
+) {
+  if (user)
+    throw new AppError(403, 'AUTH_FORBIDDEN', 'Tài khoản thành viên không cần mã truy cập khách.');
+  const conversation = await prisma.supportConversation.findUnique({
+    where: { ticketCode },
+    include: { order: true },
+  });
+  if (
+    !conversation ||
+    conversation.type !== 'ORDER_TICKET' ||
+    !conversation.order ||
+    conversation.userId ||
+    conversation.order.userId ||
+    !canAccessOrder(
+      conversation.order,
+      undefined,
+      input.contact,
+      headerOrderToken ?? input.guestOrderToken,
+    )
+  )
+    throw new AppError(
+      404,
+      'TICKET_ACCESS_NOT_FOUND',
+      'Không tìm thấy Ticket khớp thông tin xác nhận.',
+    );
+  return { guestTicketToken: guestTicketToken(conversation) };
 }
 export async function ticketMessages(
   ticketCode: string,
   query: z.infer<typeof messageQuerySchema>,
   user?: User,
+  headers?: GuestTicketHeaders,
 ) {
   return messages(
-    (await ticketAccess(ticketCode, user, query.contact, query.guestOrderToken)).id,
+    (await ticketAccess(ticketCode, user, undefined, headers?.orderToken, headers?.ticketToken)).id,
     query,
   );
 }
@@ -283,8 +348,15 @@ export async function sendTicketMessage(
   ticketCode: string,
   input: z.infer<typeof messageSchema> & { contact?: string; guestOrderToken?: string },
   user?: User,
+  headers?: GuestTicketHeaders,
 ) {
-  const ticket = await ticketAccess(ticketCode, user, input.contact, input.guestOrderToken);
+  const ticket = await ticketAccess(
+    ticketCode,
+    user,
+    input.contact,
+    headers?.orderToken ?? input.guestOrderToken,
+    headers?.ticketToken,
+  );
   return user?.role === 'STAFF'
     ? reply(ticket.id, input, user)
     : appendMessage(ticket.id, input, 'CUSTOMER', user);
@@ -488,6 +560,7 @@ export async function mediaSignature(
   input: z.infer<typeof mediaSignSchema>,
   user?: User,
   token?: string,
+  headers?: GuestTicketHeaders,
 ) {
   if (input.purpose === 'review') {
     customerRole(user);
@@ -522,7 +595,13 @@ export async function mediaSignature(
     if (user?.role === 'STAFF' && !user.mustChangePassword) {
       /* Staff operates through the same signed upload endpoint. */
     } else if (conversation.type === 'ORDER_TICKET' && conversation.ticketCode)
-      await ticketAccess(conversation.ticketCode, user, input.contact, input.guestOrderToken);
+      await ticketAccess(
+        conversation.ticketCode,
+        user,
+        input.contact,
+        headers?.orderToken ?? input.guestOrderToken,
+        headers?.ticketToken,
+      );
     else if ((await liveConversation(user, token)).id !== conversation.id)
       throw new AppError(403, 'AUTH_FORBIDDEN', 'Không có quyền tải ảnh cho hội thoại.');
     return signConversationMedia(conversation.id, input);

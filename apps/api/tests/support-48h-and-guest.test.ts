@@ -896,7 +896,7 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
       ),
     ).toBe(10);
   });
-  for (const endpoint of ['read', 'write', 'media'] as const)
+  for (const endpoint of ['access', 'write', 'media'] as const)
     it(`bounds contact guesses on ticket ${endpoint} despite rotated Guest headers`, async () => {
       const order = await paidOrder();
       const created = await request(app)
@@ -911,11 +911,11 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
       };
       const attempt = () => {
         const header = { 'x-guest-chat-token': randomUUID() };
-        if (endpoint === 'read')
+        if (endpoint === 'access')
           return request(app)
-            .get(`/api/v1/support/tickets/${code}/messages`)
+            .post(`/api/v1/support/tickets/${code}/access`)
             .set(header)
-            .query({ contact: 'wrong@example.com' });
+            .send({ contact: 'wrong@example.com' });
         if (endpoint === 'write')
           return request(app)
             .post(`/api/v1/support/tickets/${code}/messages`)
@@ -930,7 +930,8 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
       };
       reset();
       try {
-        for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(403);
+        const expectedStatus = endpoint === 'access' ? 404 : 403;
+        for (let i = 0; i < 10; i++) expect((await attempt()).status).toBe(expectedStatus);
         expect((await attempt()).status).toBe(429);
         // Owner authentication does not consume or depend on the contact-guess allowance.
         expect(
@@ -941,6 +942,85 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
         reset();
       }
     });
+  it('issues scoped guestTicketToken via headers, rejects query credentials, and revokes guest ticket access after order claim', async () => {
+    const guestEmail = `guest-ticket-${randomUUID()}@example.com`;
+    const order = await prisma.order.create({
+      data: {
+        orderCode: `WW${Date.now()}${randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}`,
+        customerName: 'Guest Ticket',
+        customerPhone: '0909888777',
+        customerEmail: guestEmail,
+        province: 'TP.HCM',
+        district: 'Q1',
+        ward: 'P1',
+        street: '100 Le Loi',
+        subtotal: 500000,
+        finalAmount: 500000,
+        shippingMethod: 'SPX_STANDARD',
+        status: 'COMPLETED',
+        paymentStatus: 'PAID',
+        expiresAt: new Date(Date.now() - 71 * 3600_000),
+        completedAt: new Date(Date.now() - 2 * 3600_000),
+        createdAt: new Date(Date.now() - 72 * 3600_000),
+      },
+    });
+    const created = await request(app).post('/api/v1/support/tickets').send({
+      orderCode: order.orderCode,
+      contact: guestEmail,
+      subject: 'Unbox 48h',
+      body: 'Cần hỗ trợ đơn sau 72h đặt hàng',
+    });
+    expect(created.status).toBe(201);
+    const code = created.body.data.ticketCode as string;
+    const ticketToken = created.body.data.guestTicketToken as string;
+    expect(ticketToken).toBeTruthy();
+    // Query-string credentials must never authorize GET ticket messages.
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/support/tickets/${code}/messages`)
+          .query({ contact: guestEmail })
+      ).status,
+    ).toBe(403);
+    // Scoped guestTicketToken via header works for reading and replying.
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/support/tickets/${code}/messages`)
+          .set('x-guest-ticket-token', ticketToken)
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/support/tickets/${code}/messages`)
+          .set('x-guest-ticket-token', ticketToken)
+          .send({ body: 'Bổ sung thông tin' })
+      ).status,
+    ).toBe(201);
+    // POST /access re-issues a fresh guestTicketToken from POST body contact.
+    const refreshed = await request(app)
+      .post(`/api/v1/support/tickets/${code}/access`)
+      .send({ contact: guestEmail });
+    expect(refreshed.status).toBe(200);
+    expect(refreshed.body.data.guestTicketToken).toBeTruthy();
+    // Once the order is claimed by a Member, guest tokens/contact are revoked.
+    await prisma.order.update({ where: { id: order.id }, data: { userId: memberId } });
+    expect(
+      (
+        await request(app)
+          .get(`/api/v1/support/tickets/${code}/messages`)
+          .set('x-guest-ticket-token', refreshed.body.data.guestTicketToken)
+      ).status,
+    ).toBe(403);
+    expect(
+      (
+        await request(app)
+          .post(`/api/v1/support/tickets/${code}/access`)
+          .send({ contact: guestEmail })
+      ).status,
+    ).toBe(404);
+  });
   it('reports integer revenue above the per-order PostgreSQL Int range', async () => {
     const baseline = await request(app).get('/api/v1/admin/dashboard').set(auth(adminId));
     for (let i = 0; i < 2; i++) {

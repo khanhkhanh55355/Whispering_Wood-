@@ -1,6 +1,6 @@
 import { test, expect, type Page } from './security.fixture';
 const user = { id: 'member-1', fullName: 'Test Member', role: 'MEMBER', preferredLocale: 'vi', mustChangePassword: false };
-const config = { isMaintenanceMode: false, maintenanceMessage: null, messengerPageUrl: 'https://m.me/test-shop', b2bHotline: null, banners: [], categories: [] };
+const config = { isMaintenanceMode: false, maintenanceMessage: null, messengerPageUrl: 'https://m.me/test-shop', banners: [], categories: [] };
 type Call = { path: string; method: string; body: Record<string, unknown> | null; headers: Record<string, string> };
 async function mockApi(page: Page, options: { member?: boolean; attachments?: number; completedHours?: number } = {}) {
   const calls: Call[] = []; let loggedIn = !!options.member; const messages: { id: string; body: string; senderType: string; attachments: string[]; createdAt: string }[] = [];
@@ -147,7 +147,9 @@ for (const hours of [47, 49]) test(`order ticket respects the original completio
   await page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true }).click(); const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible();
   {
     await dialog.getByLabel('Tiêu đề yêu cầu').fill('Hỏi đơn hàng'); await dialog.getByLabel('Tin nhắn', { exact: true }).fill('Mình cần hỗ trợ'); await dialog.getByRole('button', { name: 'Gửi yêu cầu hỗ trợ' }).click(); await expect(dialog.getByText(/TK123/)).toBeVisible(); await expect(dialog.getByLabel('Ảnh / video')).toBeDisabled();
-    expect(calls.find(call => call.path === '/support/tickets')?.body).toMatchObject({ orderCode: 'WW123', guestOrderToken: 'order-guest-token' });
+    const ticketCall = calls.find(call => call.path === '/support/tickets');
+    expect(ticketCall?.body).toMatchObject({ orderCode: 'WW123' });
+    expect(ticketCall?.headers['x-guest-order-token']).toBe('order-guest-token');
   }
   await page.keyboard.press('Escape'); await expect(dialog).not.toBeVisible(); await expect(page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true })).toBeFocused();
 });

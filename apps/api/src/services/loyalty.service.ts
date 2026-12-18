@@ -1,4 +1,4 @@
-import { awardCompletedOrderPoints } from './loyalty-points';
+import { awardCompletedOrderPoints, VIP_LIFETIME_POINTS_THRESHOLD } from './loyalty-points';
 import type { Prisma, User, Order } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
@@ -128,7 +128,10 @@ export async function adjustPointsForRefund(
       data: {
         availablePoints: { increment: restore - revoke },
         ...(revoke > 0
-          ? { lifetimePoints: nextLifetime, tier: nextLifetime >= 10000 ? 'VIP' : 'STANDARD' }
+          ? {
+              lifetimePoints: nextLifetime,
+              tier: nextLifetime >= VIP_LIFETIME_POINTS_THRESHOLD ? 'VIP' : 'STANDARD',
+            }
           : {}),
       },
     });

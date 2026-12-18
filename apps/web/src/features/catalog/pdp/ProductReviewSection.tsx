@@ -2,16 +2,19 @@
 import { useState } from "react";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { useResource } from "../useResource";
+import { useAttachments } from "@/features/support/useAttachments";
 import { authApi } from "@/lib/api/auth.api";
 import { catalogApi } from "@/lib/api/catalog.api";
 import { AppError } from "@/lib/api/client";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
 import { Reviews } from "./ProductReviews";
 import type { ProductDetail, PublicReview } from "@/types/catalog.types";
 
 export function ProductReviewSection({ product }: { product: ProductDetail }) {
   const { user } = useAccount();
   const { locale, t, errorText } = useLocale();
+  const attachments = useAttachments();
   const [extra, setExtra] = useState<PublicReview[]>([]);
   const [page, setPage] = useState(product.reviewsMeta?.page ?? 1);
   const [busy, setBusy] = useState(false);
@@ -27,10 +30,15 @@ export function ProductReviewSection({ product }: { product: ProductDetail }) {
           limit: 100,
         });
         if (
-          result.data.some((o) =>
-            o.items.some((i) =>
-              product.variants.some((v) => v.id === i.variantId),
-            ),
+          result.data.some(
+            (o) =>
+              o.paymentStatus !== "REFUNDED" &&
+              o.items.some(
+                (i) =>
+                  product.variants.some((v) => v.id === i.variantId) ||
+                  i.productTitle === product.titleVi ||
+                  i.productTitle === product.titleEn,
+              ),
           )
         )
           return true;
@@ -82,8 +90,12 @@ export function ProductReviewSection({ product }: { product: ProductDetail }) {
               .review(product.id, {
                 rating: Number(data.get("rating")),
                 comment: String(data.get("comment") ?? "").trim(),
+                mediaUrls: attachments.files.map((file) => file.url),
               })
-              .then(() => setSent(true))
+              .then(() => {
+                attachments.clear();
+                setSent(true);
+              })
               .catch((cause) => {
                 setError(cause);
                 if (
@@ -119,7 +131,33 @@ export function ProductReviewSection({ product }: { product: ProductDetail }) {
               maxLength={5000}
             />
           </label>
-          <Button type="submit" disabled={busy}>
+          <Input
+            label={t("attachment")}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            multiple
+            disabled={busy || attachments.uploading || attachments.files.length >= 5}
+            hint={t("attachmentHint")}
+            onChange={(event) => {
+              const input = event.currentTarget;
+              void attachments
+                .upload(input.files, { purpose: "review", productId: product.id }, undefined, 5)
+                .catch(setError)
+                .finally(() => {
+                  input.value = "";
+                });
+            }}
+          />
+          {attachments.files.map((file) => (
+            <Button
+              key={file.url}
+              variant="secondary"
+              onClick={() => attachments.remove(file.url)}
+            >
+              {t("removeFile")} · {file.name.slice(0, 12)}
+            </Button>
+          ))}
+          <Button type="submit" disabled={busy || attachments.uploading}>
             {t("sendReview")}
           </Button>
         </form>

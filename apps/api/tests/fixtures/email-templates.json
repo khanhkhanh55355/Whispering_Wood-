@@ -180,5 +180,18 @@
     "template": "BACK_IN_STOCK",
     "data": {},
     "text": "Sản phẩm bạn quan tâm đã có hàng lại\n\nBộ bài:  — \n\nPhiên bản bạn đăng ký nhận thông báo hiện đã có sẵn hàng tại Whispering Woods.\n\nXem chi tiết & đặt ngay: \n\nWhispering Woods"
+  },
+  {
+    "template": "SECURITY_ALERT",
+    "data": {
+      "event": "Có giao dịch SEPay chưa khớp cần đối soát thủ công.",
+      "actionHint": "Vui lòng mở mục Đối soát trên Admin ERP để kiểm tra giao dịch."
+    },
+    "text": "Cảnh báo bảo mật & vận hành\n\nCó giao dịch SEPay chưa khớp cần đối soát thủ công.\n\nVui lòng mở mục Đối soát trên Admin ERP để kiểm tra giao dịch.\n\nWhispering Woods"
+  },
+  {
+    "template": "SECURITY_ALERT",
+    "data": {},
+    "text": "Cảnh báo bảo mật & vận hành\n\nĐã có hoạt động cần kiểm tra trên tài khoản hoặc hệ thống.\n\nNếu không phải bạn thực hiện, hãy đổi mật khẩu và liên hệ hỗ trợ Whispering Woods ngay.\n\nWhispering Woods"
   }
 ]

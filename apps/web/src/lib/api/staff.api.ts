@@ -26,6 +26,4 @@ export const staffApi = {
   conversationContext: (id: string) => get<S.ConversationContext>(`${conversation(id)}/context`),
   reply: (id: string, body: S.SupportMessageRequest) => post<S.SupportMessage>(`${conversation(id)}/messages`, body),
   updateConversation: (id: string, body: S.ConversationPatchRequest) => patch<S.SupportConversation>(conversation(id), body),
-  replyAlias: (body: S.SupportMessageRequest & { conversationId: string }) => post<S.SupportMessage>('/staff/support/conversations', body),
-  updateConversationAlias: (body: S.ConversationPatchRequest & { conversationId: string }) => patch<S.SupportConversation>('/staff/support/conversations', body),
 };

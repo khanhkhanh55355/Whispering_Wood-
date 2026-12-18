@@ -535,7 +535,7 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
         h: 9 + rng() * 11,
         w: 4.5 + rng() * 4.5,
         tilt: (rng() - 0.5) * 0.28,
-        tone: (rng() < 0.55 ? "teal" : "lavender") as "teal" | "lavender"
+        tone: (rng() < 0.55 ? "celestialAccent" : "goldAccent") as "celestialAccent" | "goldAccent"
       });
     }
     state.mushrooms.push({
@@ -605,7 +605,7 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
 
   const flowerCount = isMobile ? 18 : 36;
   const kinds = ["star", "bell", "mooncup"] as const;
-  const accentTypes = ["lavender", "rose", "gold", "celestial"] as const;
+  const accentTypes = ["goldAccent", "rose", "gold", "celestial"] as const;
   for (let i = 0; i < flowerCount; i++) {
     let xFrac = rng();
     if (Math.abs(xFrac - 0.5) < 0.15 && rng() < 0.4) {
@@ -674,13 +674,13 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
       r: 1.8 + rng() * 2.1,
       phase: rng() * Math.PI * 2,
       speed: 0.9 + rng() * 1.1,
-      tone: rng() < 0.72 ? "gold" : "teal",
+      tone: rng() < 0.72 ? "gold" : "celestialAccent",
       trail: []
     });
   }
 
   const butterflyCount = isMobile ? 7 : 12;
-  const bfColors = ["lavender", "celestial", "gold", "rose", "teal"] as const;
+  const bfColors = ["goldAccent", "celestial", "gold", "rose", "celestialAccent"] as const;
   for (let i = 0; i < butterflyCount; i++) {
     state.butterflies.push({
       x: rng() * width,

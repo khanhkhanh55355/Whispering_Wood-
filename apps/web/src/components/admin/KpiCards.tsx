@@ -66,7 +66,7 @@ export function KpiCards({
           key: "lateOrders",
           label: copy("erp64"),
           value: lateOrdersTotal,
-          href: "/admin/don-hang?status=WAITING_RESTOCK",
+          href: "/admin/don-hang?overdueEta=true",
           tone: lateOrdersTotal > 0 ? "error" : "neutral",
         },
       ]
@@ -96,7 +96,7 @@ export function KpiCards({
           key: "lateOrders",
           label: copy("erp67"),
           value: staff?.lateOrders,
-          href: "/admin/don-hang?status=WAITING_RESTOCK",
+          href: "/admin/don-hang?overdueEta=true",
           tone: (staff?.lateOrders ?? 0) > 0 ? "error" : "neutral",
         },
         {

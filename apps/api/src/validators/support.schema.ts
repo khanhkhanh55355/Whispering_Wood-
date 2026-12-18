@@ -20,10 +20,10 @@ export const ticketSchema = z
   .object({ ...messageFields, ...ticketAccessFields, orderCode: text, subject: text })
   .strict();
 export const ticketMessageSchema = z.object({ ...messageFields, ...ticketAccessFields }).strict();
+export const ticketAccessSchema = z.object(ticketAccessFields).strict();
 export const messageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(100),
   before: z.string().uuid().optional(),
-  ...ticketAccessFields,
 });
 export const ticketCodeParams = z.object({ ticketCode: text });
 export const conversationParams = z.object({ id: z.string().uuid() });

@@ -234,31 +234,29 @@ export async function priceAndValidateItems(
   const allDemand = new Map<string, number>();
   for (const item of items)
     allDemand.set(item.variantId, (allDemand.get(item.variantId) ?? 0) + item.quantity);
-  if (lock) {
-    if (totalQuantity > 20)
-      throw new AppError(400, 'ORDER_QUANTITY_LIMIT', 'Mỗi đơn tối đa 20 sản phẩm.');
-    const limited = await tx.productVariant.findMany({
-      where: {
-        id: { in: [...allDemand.keys()] },
-        OR: [
-          { isLimited: true },
-          { product: { isCollectorHighlight: true } },
-          { product: { collectorBadge: { not: null } } },
-        ],
-      },
-      select: { id: true },
-    });
-    const limitedIds = new Set(limited.map((v) => v.id));
-    for (const [id, quantity] of allDemand)
-      if (quantity > (limitedIds.has(id) ? 2 : 5))
-        throw new AppError(
-          400,
-          'ORDER_QUANTITY_LIMIT',
-          limitedIds.has(id)
-            ? 'Sản phẩm giới hạn chỉ được đặt tối đa 2 bộ mỗi đơn.'
-            : 'Mỗi sản phẩm chỉ được đặt tối đa 5 bộ mỗi đơn.',
-        );
-  }
+  if (totalQuantity > 20)
+    throw new AppError(400, 'ORDER_QUANTITY_LIMIT', 'Mỗi đơn tối đa 20 sản phẩm.');
+  const limited = await tx.productVariant.findMany({
+    where: {
+      id: { in: [...allDemand.keys()] },
+      OR: [
+        { isLimited: true },
+        { product: { isCollectorHighlight: true } },
+        { product: { collectorBadge: { not: null } } },
+      ],
+    },
+    select: { id: true },
+  });
+  const limitedIds = new Set(limited.map((v) => v.id));
+  for (const [id, quantity] of allDemand)
+    if (quantity > (limitedIds.has(id) ? 2 : 5))
+      throw new AppError(
+        400,
+        'ORDER_QUANTITY_LIMIT',
+        limitedIds.has(id)
+          ? 'Sản phẩm giới hạn chỉ được đặt tối đa 2 bộ mỗi đơn.'
+          : 'Mỗi sản phẩm chỉ được đặt tối đa 5 bộ mỗi đơn.',
+      );
   for (const [id, quantity] of allDemand) {
     const variant = variantMap.get(id)!;
     if (!variant.isPreOrder && !variant.allowOrder && quantity > variant.stockQuantity)

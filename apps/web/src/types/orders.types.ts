@@ -8,7 +8,7 @@ export type ShippingMethod = 'SPX_STANDARD' | 'EXPRESS_HCM';
 export type DiscountSource = 'VOUCHER' | 'BIRTHDAY_USER' | 'BIRTHDAY_SHOP' | 'POINTS' | 'SALE_OFF' | 'VOUCHER_POINTS' | 'BIRTHDAY_USER_POINTS' | 'BIRTHDAY_SHOP_POINTS';
 export type BasketItem = ({ variantId: string; comboId?: never } | { comboId: string; variantId?: never }) & { quantity: number; previousUnitPrice?: Vnd };
 export interface PendingOrder { orderCode: string; finalAmount: Vnd; expiresAt: ISODate; itemCount: number }
-/** One promotion (max 5% of subtotal), then points (max 5% of the same subtotal); both use only remaining full-price value and Admin budget. */
+/** One promotion (max 5% of eligible full-price subtotal), then points (max 5% of the same eligible subtotal); both respect remaining full-price value and Admin budget. */
 export interface BasketRequest { items: BasketItem[]; shippingMethod?: ShippingMethod; voucherCode?: string; voucherCodes?: string[]; redeemPoints?: number; locale?: Locale }
 export interface CheckoutRequest extends BasketRequest {
   customerName?: string; customerPhone?: string; customerEmail?: string; province?: string; district?: string; ward?: string; street?: string;
@@ -39,7 +39,7 @@ export interface CreatedOrder extends OrderDetail { qrUrl: string; warnings: str
 export interface GuestOrderLookup { orderCode: string; contact: string }
 export interface CancelOrderRequest { contact?: string; guestOrderToken?: string }
 export interface ClaimAccountRequest { password: string; guestOrderToken?: string }
-export interface ClaimAccountResponse { user: UserProfile; order: Order & { items: OrderItem[] }; pointsAwarded: number; estimatedPoints: number }
+export interface ClaimAccountResponse { user: UserProfile; order: Order & { items: OrderItem[] }; pointsAwarded: number; estimatedPoints: number; emailVerificationSent?: boolean }
 export interface CloudCartItem { id: string; userId: string; variantId: string | null; comboId: string | null; quantity: number; updatedAt: ISODate }
 export interface CloudCart { items: CloudCartItem[] }
 export interface CartWriteRequest { items: BasketItem[] }

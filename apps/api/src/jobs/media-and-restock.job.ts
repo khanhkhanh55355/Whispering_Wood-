@@ -7,7 +7,12 @@ export async function runMediaAndRestockMaintenance() {
   const waiting = await prisma.backInStockSubscription.findMany({
     where: {
       notifiedAt: null,
-      variant: { stockQuantity: { gt: 0 }, isActive: true, product: { isPublished: true } },
+      variant: {
+        stockQuantity: { gt: 0 },
+        isActive: true,
+        isPreOrder: false,
+        product: { isPublished: true },
+      },
     },
     distinct: ['variantId'],
     select: { variantId: true },

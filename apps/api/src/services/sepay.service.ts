@@ -83,7 +83,9 @@ async function alertUnmatchedAdmins() {
   const sent = await Promise.allSettled(
     admins.map((admin) =>
       sendEmail('SECURITY_ALERT', admin.email, {
+        title: 'Cảnh báo đối soát SEPay',
         event: 'Có giao dịch SEPay chưa khớp cần đối soát thủ công.',
+        actionHint: 'Vui lòng mở mục Đối soát trên Admin ERP để kiểm tra giao dịch.',
       }),
     ),
   );
@@ -240,7 +242,10 @@ export async function handleSepay(payload: SepayPayload) {
         finalAmount: paidOrder.finalAmount,
         actualPaid: payment.amount,
         items: paidOrder.items
-          .map((i) => `${i.productTitle} — ${i.variantName}: ${i.quantity} × ${i.unitPrice} VNĐ`)
+          .map(
+            (i) =>
+              `${i.productTitle} — ${i.variantName}: ${i.quantity} × ${new Intl.NumberFormat('vi-VN').format(i.unitPrice)} VNĐ`,
+          )
           .join('\n'),
         expectedEtaText: paidOrder.expectedEtaText,
         shippingMethod: paidOrder.shippingMethod,
@@ -364,7 +369,10 @@ export async function matchUnmatched(
         finalAmount: order.order.finalAmount,
         actualPaid: order.actualPaid,
         items: order.order.items
-          .map((i) => `${i.productTitle} — ${i.variantName}: ${i.quantity} × ${i.unitPrice} VNĐ`)
+          .map(
+            (i) =>
+              `${i.productTitle} — ${i.variantName}: ${i.quantity} × ${new Intl.NumberFormat('vi-VN').format(i.unitPrice)} VNĐ`,
+          )
           .join('\n'),
         expectedEtaText: order.order.expectedEtaText,
         shippingMethod: order.order.shippingMethod,

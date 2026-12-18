@@ -414,4 +414,95 @@ describe('Security regression v4 — real HTTP boundaries', () => {
     expect(highlight.status).toBe(400);
     expect(highlight.body.error.code).toBe('COLLECTOR_REQUIRES_IN_STOCK');
   });
+
+  it('Drift-Audit: strips internal Order fields on GET /me/orders, returns qrUrl on lookup, syncs canonicalEmail on Admin account CRUD, and enforces preview quantity & admin media caps', async () => {
+    const admin = await member('ADMIN');
+    const createdEmail = `A.B+drift-${randomUUID().slice(0, 6)}@gmail.com`;
+    const createdAcc = await request(app).post('/api/v1/admin/customers').set(auth(admin)).send({
+      email: createdEmail,
+      password: 'Password123',
+      fullName: 'Drift Customer',
+    });
+    expect(createdAcc.status).toBe(201);
+    const createdUserId = createdAcc.body.data.id as string;
+    users.push(createdUserId);
+    const dbUser1 = await prisma.user.findUniqueOrThrow({ where: { id: createdUserId } });
+    expect(dbUser1.canonicalEmail).toBe(canonicalEmail(createdEmail));
+
+    const nextEmail = `C.D+drift-${randomUUID().slice(0, 6)}@googlemail.com`;
+    const patchedAcc = await request(app)
+      .patch(`/api/v1/admin/customers/${createdUserId}`)
+      .set(auth(admin))
+      .send({ email: nextEmail, reason: 'Cập nhật email khách' });
+    expect(patchedAcc.status).toBe(200);
+    const dbUser2 = await prisma.user.findUniqueOrThrow({ where: { id: createdUserId } });
+    expect(dbUser2.canonicalEmail).toBe(canonicalEmail(nextEmail));
+
+    const p = await product();
+    const previewOver = await request(app)
+      .post('/api/v1/orders/preview')
+      .send({ items: [{ variantId: p.variants[0]!.id, quantity: 6 }] });
+    expect(previewOver.status).toBe(400);
+    expect(previewOver.body.error.code).toBe('ORDER_QUANTITY_LIMIT');
+
+    const adminMediaOver = await request(app)
+      .post('/api/v1/admin/media/sign')
+      .set(auth(admin))
+      .send({
+        mimeType: 'image/png',
+        sizeBytes: 10 * 1024 * 1024 + 1,
+        scope: 'product',
+        productId: p.id,
+      });
+    expect(adminMediaOver.status).toBe(400);
+
+    const createdOrder = await request(app)
+      .post('/api/v1/orders')
+      .set(auth(dbUser2))
+      .set('X-Real-IP', ip())
+      .send({
+        items: [{ variantId: p.variants[0]!.id, quantity: 1 }],
+        customerName: 'Drift Member',
+        customerPhone: phone(),
+        customerEmail: dbUser2.email,
+        province: 'TP.HCM',
+        district: 'Q1',
+        ward: 'P1',
+        street: '10 Nguyen Hue',
+        shippingMethod: 'SPX_STANDARD',
+        acceptedPolicy: true,
+      });
+    expect(createdOrder.status).toBe(201);
+    const orderCode = createdOrder.body.data.orderCode as string;
+
+    const myOrders = await request(app).get('/api/v1/me/orders').set(auth(dbUser2));
+    expect(myOrders.status).toBe(200);
+    const found = myOrders.body.data.find((o: { orderCode: string }) => o.orderCode === orderCode);
+    expect(found).toBeDefined();
+    for (const forbidden of [
+      'checkoutKey',
+      'checkoutHash',
+      'clientIpHash',
+      'canonicalEmail',
+      'checkoutWarnings',
+    ])
+      expect(found).not.toHaveProperty(forbidden);
+
+    const looked = await request(app)
+      .post('/api/v1/orders/lookup')
+      .set('X-Real-IP', ip())
+      .send({ orderCode, contact: dbUser2.email });
+    expect(looked.status).toBe(200);
+    expect(looked.body.data.qrUrl).toMatch(/^https:\/\/qr\.sepay\.vn\/img\?/);
+
+    await prisma.order.delete({ where: { orderCode } });
+    const removedAcc = await request(app)
+      .delete(`/api/v1/admin/customers/${createdUserId}`)
+      .set(auth(admin))
+      .send({ reason: 'Xóa tài khoản test' });
+    expect(removedAcc.status).toBe(200);
+    const dbUser3 = await prisma.user.findUniqueOrThrow({ where: { id: createdUserId } });
+    expect(dbUser3.canonicalEmail).toBeNull();
+    expect(dbUser3.emailVerifiedAt).toBeNull();
+  });
 });

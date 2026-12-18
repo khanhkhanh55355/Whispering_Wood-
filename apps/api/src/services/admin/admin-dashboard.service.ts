@@ -145,7 +145,7 @@ export async function dashboard() {
   const netRevenue = Number(financeRows[0]!.netRevenue),
     netBankCash = Number(financeRows[0]!.netBankCash);
   if (!Number.isSafeInteger(netRevenue) || !Number.isSafeInteger(netBankCash))
-    throw new AppError(500, 'METRIC_OVERFLOW', 'T?ng t?i ch?nh v??t gi?i h?n s? nguy?n an to?n.');
+    throw new AppError(500, 'METRIC_OVERFLOW', 'Tổng tài chính vượt giới hạn số nguyên an toàn.');
   return {
     netRevenue,
     netBankCash,

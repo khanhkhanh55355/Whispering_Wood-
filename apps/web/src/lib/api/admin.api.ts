@@ -74,7 +74,10 @@ export const adminApi = {
   updateSettings: (body: C.SettingsInput) => put<C.StoreSetting>('/admin/settings', body),
   auditLogs: (query?: PageQuery) => get<C.AuditLog[]>('/admin/audit-logs', query),
   adjustInventory: (body: C.InventoryAdjustment) => post<C.ProductVariant>('/admin/inventory/adjust', body),
-  importInventory: (file: Blob, dryRun = true, dryRunSnapshotHash?: string) => post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun, dryRunSnapshotHash }, headers: { 'Content-Type': file.type === 'text/csv' ? 'text/csv' : 'application/octet-stream' } }),
+  importInventory: (file: Blob, dryRun = true, dryRunSnapshotHash?: string) => {
+    const isCsv = file.type === 'text/csv' || ('name' in file && typeof (file as File).name === 'string' && (file as File).name.toLowerCase().endsWith('.csv'));
+    return post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun, dryRunSnapshotHash }, headers: { 'Content-Type': isCsv ? 'text/csv' : 'application/octet-stream' } });
+  },
   exportInventory: (format: 'xlsx' | 'csv' = 'xlsx') => api('/admin/inventory/export-excel', { query: { format }, binary: true }),
   signMedia: (body: AdminTypes.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
 };

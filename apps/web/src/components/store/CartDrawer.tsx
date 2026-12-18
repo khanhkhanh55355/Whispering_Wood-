@@ -116,6 +116,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   );
 
   const { config } = useStoreConfig();
+  const totalItems = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   const totalDecks = deckQuantity(quote.data, config?.categories);
 
   const suggestions = useResource(
@@ -165,7 +166,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         <header className="ww-cart-drawer-head">
           <div>
             <p className="ww-eyebrow">{t('cartEyebrow')}</p>
-            <h2>{t('cartDrawerTitle')} ({totalDecks})</h2>
+            <h2>{t('cartDrawerTitle')} ({totalItems})</h2>
           </div>
           <button type="button" className="ww-header-icon" aria-label={t('close')} onClick={onClose}>
             <X size={18} aria-hidden="true" />

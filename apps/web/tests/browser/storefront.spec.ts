@@ -188,8 +188,8 @@ test('refined storefront masthead, open sections and search work across locales 
         await expect(page.locator('.ww-utility-bar .ww-utility-message').first()).toBeVisible();
         await expect(page.locator('.ww-header button[aria-pressed]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
         await expect(page.locator('.ww-hero h1')).toHaveCSS('font-weight', '700');
-        await expect(page.locator('.ww-hero.ww-panel, .ww-b2b.ww-panel')).toHaveCount(2);
-        await expect(page.locator('.ww-hero, .ww-b2b, .ww-trust').first()).toHaveCSS('backdrop-filter', 'blur(10px)');
+        await expect(page.locator('.ww-hero.ww-panel')).toHaveCount(1);
+        await expect(page.locator('.ww-hero, .ww-trust').first()).toHaveCSS('backdrop-filter', 'blur(10px)');
         await expect(page.locator('.ww-hero')).toHaveCSS('border-top-width', '1px');
         await expect(page.locator('.ww-home .ww-section-head').first()).toHaveCSS('border-top-width', '0px');
         await expect(page.locator('.ww-home .ww-section-head').first()).toHaveCSS('border-bottom-width', '1px');
@@ -305,7 +305,7 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
   await expect(contactMenu).toContainText('091 704 05 48');
   await expect(contactMenu).toContainText('whisperingwoods291225@gmail.com');
   await expect(contactMenu.locator('a[href^="tel:"], a[href^="mailto:"]')).toHaveCount(0);
-  const fbLink = contactMenu.locator('a[href="https://www.facebook.com/profile.php?id=61585799369758"]');
+  const fbLink = contactMenu.locator('a[href="https://m.me/test-shop"]');
   await expect(fbLink).toHaveAttribute('target', '_blank');
   await expect(fbLink).toHaveAttribute('rel', 'noopener noreferrer');
   await page.keyboard.press('Escape');

@@ -216,7 +216,7 @@ export async function createOrder(
         throw new AppError(
           429,
           'VOUCHER_PENDING_LIMIT',
-          'M? ?u ??i ?ang ???c gi? cho m?t ??n ch? thanh to?n.',
+          'Mã ưu đãi đang được giữ cho một đơn chờ thanh toán.',
         );
       if (!current && quote.hasOrderItem)
         throw new AppError(
@@ -345,7 +345,11 @@ export async function lookupOrder(orderCode: string, contact: string) {
       'ORDER_LOOKUP_NOT_FOUND',
       'Không tìm thấy đơn khớp thông tin xác nhận.',
     );
-  return { ...publicOrder(order), guestOrderToken: guestOrderToken(order) };
+  return {
+    ...publicOrder(order),
+    qrUrl: order.status === 'PENDING_PAYMENT' ? sepayQrUrl(orderCode, order.finalAmount) : null,
+    guestOrderToken: guestOrderToken(order),
+  };
 }
 export async function releasePendingBenefits(tx: Prisma.TransactionClient, order: Order) {
   if (order.userId) {

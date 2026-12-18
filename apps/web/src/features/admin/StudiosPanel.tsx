@@ -66,7 +66,7 @@ export function StudiosPanel() {
           name="name"
           label={t("studioName")}
           required
-          maxLength={255}
+          maxLength={120}
           defaultValue={editing?.name ?? ""}
         />
         <Input
