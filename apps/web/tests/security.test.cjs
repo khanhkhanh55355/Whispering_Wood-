@@ -9,7 +9,7 @@ function config() {
  loaded._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
  return loaded.exports.default('phase-production-build');
 }
-test('HTML routes receive restrictive browser headers including CSP, COOP/CORP, and framing protection', async () => {
+test('HTML routes receive restrictive browser headers including nonce CSP in middleware, COOP/CORP, and framing protection', async () => {
  const prevNodeEnv = process.env.NODE_ENV;
  process.env.NODE_ENV = 'production';
  try {
@@ -22,10 +22,16 @@ test('HTML routes receive restrictive browser headers including CSP, COOP/CORP, 
   assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin-allow-popups');
   assert.equal(headers['Cross-Origin-Resource-Policy'], 'same-site');
   assert.equal(headers['X-Permitted-Cross-Domain-Policies'], 'none');
-  assert.match(headers['Content-Security-Policy'], /frame-ancestors 'none'/);
-  assert.match(headers['Content-Security-Policy'], /https:\/\/challenges.cloudflare.com/);
-  assert.match(headers['Content-Security-Policy'], /upgrade-insecure-requests/);
+  assert.equal(headers['Content-Security-Policy'], undefined);
   assert.match(headers['Strict-Transport-Security'], /max-age=/);
+  const { contentSecurityPolicy } = await import(require('node:url').pathToFileURL(require('node:path').resolve('security.config.mjs')).href);
+  const csp = contentSecurityPolicy('unit-nonce');
+  assert.match(csp, /script-src 'self' 'nonce-unit-nonce' /);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /https:\/\/challenges\.cloudflare\.com/);
+  assert.match(csp, /upgrade-insecure-requests/);
+  const mwSrc = fs.readFileSync(require('node:path').resolve('src/middleware.ts'), 'utf8');
+  assert.match(mwSrc, /response\.headers\.set\(['"]Content-Security-Policy['"],\s*policy\)/);
  } finally {
   process.env.NODE_ENV = prevNodeEnv;
  }
