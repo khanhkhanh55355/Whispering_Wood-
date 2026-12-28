@@ -41,23 +41,23 @@ function FilterSidebarForm({
       key: 'system',
       title: t('system'),
       tone: 'gold',
-      cols: 3,
+      cols: 2,
       options: [
         { value: 'RWS', label: t('systemRwsShort'), full: true },
         { value: 'THOTH', label: t('THOTH') },
         { value: 'MARSEILLE', label: t('MARSEILLE') },
-        { value: 'OTHER', label: t('OTHER') },
+        { value: 'OTHER', label: t('OTHER'), full: true },
       ],
     },
     {
       key: 'stockMode',
       title: t('status'),
       tone: 'celestial',
-      cols: 3,
+      cols: 2,
       options: [
         { value: 'IN_STOCK', label: t('IN_STOCK') },
         { value: 'ORDER', label: t('stockOrderShort') },
-        { value: 'PRE_ORDER', label: t('stockPreOrderShort') },
+        { value: 'PRE_ORDER', label: t('stockPreOrderShort'), full: true },
       ],
     },
     {

@@ -2,11 +2,12 @@
 import Script from 'next/script';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale } from '@/features/account/AppProviders';
-import type { TurnstileRequest } from '@/lib/turnstile';
+import { getTurnstileSiteKey, setRuntimeTurnstileSiteKey, type TurnstileRequest } from '@/lib/turnstile';
 import { Button } from './Button';
 type TurnstileApi = { render: (element: HTMLElement, options: { sitekey: string; action: string; theme: string; language: string; callback: (token: string) => void; 'error-callback': () => void; 'expired-callback': () => void }) => string; remove: (id: string) => void };
 declare global { interface Window { turnstile?: TurnstileApi } }
-export function TurnstilePrompt() {
+export function TurnstilePrompt({ siteKey }: { siteKey?: string }) {
+  if (siteKey !== undefined) setRuntimeTurnstileSiteKey(siteKey);
   const { t, locale } = useLocale();
   const [request, setRequest] = useState<TurnstileRequest | null>(null);
   const pending = useRef<TurnstileRequest | null>(null);
@@ -28,9 +29,12 @@ export function TurnstilePrompt() {
     window.addEventListener('ww:turnstile', listener);
     return () => { window.removeEventListener('ww:turnstile', listener); pending.current?.reject(new Error('TURNSTILE_CANCELLED')); };
   }, []);
+  useEffect(() => {
+    if (siteKey !== undefined) setRuntimeTurnstileSiteKey(siteKey);
+  }, [siteKey]);
   const render = useCallback(() => {
     if (!request || !target.current || !window.turnstile || widget.current) return;
-    widget.current = window.turnstile.render(target.current, { sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!, action: request.action, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', language: locale, callback: token => finish(token), 'error-callback': () => finish(), 'expired-callback': () => finish() });
+    widget.current = window.turnstile.render(target.current, { sitekey: getTurnstileSiteKey()!, action: request.action, theme: document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', language: locale, callback: token => finish(token), 'error-callback': () => finish(), 'expired-callback': () => finish() });
   }, [request, locale, finish]);
   useEffect(() => {
     if (!request) return;

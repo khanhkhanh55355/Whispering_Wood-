@@ -106,6 +106,7 @@
     "currentPassword": "Mật khẩu hiện tại",
     "changeRequired": "Bạn cần đổi mật khẩu trước khi tiếp tục.",
     "googleError": "Không tải được đăng nhập Google. Bạn có thể dùng email và mật khẩu.",
+    "authOr": "Hoặc",
     "removeFile": "Bỏ tệp",
     "catalogEmpty": "Danh mục sẽ được cập nhật trong thời gian tới.",
     "sale": "Đang giảm giá",

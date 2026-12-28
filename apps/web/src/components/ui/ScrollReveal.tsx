@@ -40,7 +40,7 @@ export function ScrollReveal({
           observer.disconnect();
         }
       },
-      { threshold: 0.06, rootMargin: '0px 0px -24px 0px' },
+      { threshold: 0.01, rootMargin: '0px 0px 120px 0px' },
     );
     observer.observe(node);
     return () => observer.disconnect();

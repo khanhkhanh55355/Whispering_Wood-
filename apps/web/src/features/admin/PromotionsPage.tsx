@@ -78,17 +78,19 @@ export function PromotionsPage() {
                       <tr key={v.id}>
                         <td>
                           <div className="erp-status-stack">
-                            <strong>{v.code}</strong>
+                            <strong className="whitespace-nowrap">{v.code}</strong>
                             <StatusBadge tone={v.isActive ? "celestial" : "rose"}>
                               {v.isActive ? copy("erp238") : copy("erp239")}
                             </StatusBadge>
                           </div>
                         </td>
-                        <td>
-                          {v.discountValue}
-                          {v.discountType === "PERCENT" ? "%" : "đ"}
+                        <td className="tabular-nums">
+                          {v.discountType === "PERCENT"
+                            ? `${v.discountValue}%`
+                            : `${v.discountValue.toLocaleString(locale)}đ`}
                           <br />
-                          {copy("erp240")} {v.maxDiscount ?? "—"}
+                          {copy("erp240")}{" "}
+                          {v.maxDiscount != null ? `${v.maxDiscount.toLocaleString(locale)}đ` : "—"}
                         </td>
                         <td>{v.minOrderValue.toLocaleString(locale)}đ</td>
                         <td>

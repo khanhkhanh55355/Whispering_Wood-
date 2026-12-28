@@ -37,7 +37,14 @@ export function Modal({ open, title, onClose, children, closeLabel, size = "md" 
         document.body.style.overflow = savedBodyOverflow ?? '';
         savedBodyOverflow = null;
       }
-      previous?.focus();
+      if (
+        previous &&
+        previous.isConnected &&
+        previous !== document.body &&
+        !previous.classList.contains('ww-skip')
+      ) {
+        previous.focus();
+      }
     };
   }, [open]);
   return <dialog ref={ref} aria-labelledby={titleId} className="ww-modal" data-size={size} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>

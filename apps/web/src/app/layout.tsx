@@ -28,6 +28,14 @@ const THEME_INIT_SCRIPT =
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? undefined;
+  const turnstileSiteKey =
+    process.env.TURNSTILE_SITE_KEY?.trim() ||
+    process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() ||
+    undefined;
+  const googleClientId =
+    process.env.GOOGLE_CLIENT_ID?.trim() ||
+    process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() ||
+    undefined;
   return (
     <html
       lang="vi"
@@ -40,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body><BoneyardRegistry /><AppProviders><TurnstilePrompt />{children}<ErrorPopup /><ToastViewport /></AppProviders></body>
+      <body><BoneyardRegistry /><AppProviders googleClientId={googleClientId}><TurnstilePrompt siteKey={turnstileSiteKey} />{children}<ErrorPopup /><ToastViewport /></AppProviders></body>
     </html>
   );
 }

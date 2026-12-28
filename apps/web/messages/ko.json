@@ -106,6 +106,7 @@
     "currentPassword": "현재 비밀번호",
     "changeRequired": "계속하려면 비밀번호를 변경해 주세요.",
     "googleError": "Google 로그인을 불러올 수 없습니다. 이메일로 로그인해 주세요.",
+    "authOr": "또는",
     "removeFile": "파일 제거",
     "catalogEmpty": "컬렉션이 곧 업데이트됩니다.",
     "sale": "할인",

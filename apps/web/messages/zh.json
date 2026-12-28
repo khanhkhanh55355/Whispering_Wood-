@@ -106,6 +106,7 @@
     "currentPassword": "当前密码",
     "changeRequired": "请先更改密码。",
     "googleError": "无法加载谷歌登录，请使用邮箱和密码。",
+    "authOr": "或",
     "removeFile": "移除文件",
     "catalogEmpty": "此分类即将更新。",
     "sale": "优惠",

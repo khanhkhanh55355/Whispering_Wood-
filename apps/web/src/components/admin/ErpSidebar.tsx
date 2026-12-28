@@ -238,7 +238,8 @@ const navigation = [
               onClick={() => setCmdOpen(true)}
             >
               <Search size={14} aria-hidden="true" />
-              <span>{copy("erpCmdOpen")}</span>
+              <span>{copy("erpCmdOpen").replace(/\s*\(Ctrl\+K\)\s*$/i, "")}</span>
+              <kbd className="erp-cmd-kbd" aria-hidden="true">Ctrl+K</kbd>
             </button>
             <LocaleSwitcher compact />
             <ThemeToggle compact className="ww-header-icon" />

@@ -8,28 +8,87 @@ import { AppError } from '@/lib/api/client';
 import { Input } from '@/components/ui/Input';
 import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from '@/components/ui/Button';
-import { useLocale, useAccount } from './AppProviders';
+import { useLocale, useAccount, useGoogleClientId } from './AppProviders';
 import { useAuthForm, validPassword, safeNext } from './useAuthForm';
 import { MIN_BIRTHDAY, PHONE_PATTERN, failValidation, isValidPhone, optionalTrimmed, requireTrimmed, todayVn } from '@/lib/validation';
-type GoogleApi = { accounts: { id: { initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void; renderButton: (element: HTMLElement, options: { theme: string; size: string; width: number }) => void } } };
+type GoogleApi = {
+  accounts: {
+    id: {
+      initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void;
+      renderButton: (
+        element: HTMLElement,
+        options: { theme: 'outline' | 'filled_black'; size: 'large'; width: number; text?: 'signin_with' | 'signup_with' | 'continue_with'; locale?: string },
+      ) => void;
+    };
+  };
+};
 declare global { interface Window { google?: GoogleApi } }
-export function GoogleSignIn({ onCredential }: { onCredential?: (credential: string) => Promise<void> } = {}) {
-  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID; const ref = useRef<HTMLDivElement>(null);
-  const { acceptSession } = useAccount(); const { t, errorText } = useLocale(); const router = useRouter(); const form = useAuthForm();
-  const [ready, setReady] = useState(false); const [failed, setFailed] = useState(false);
+export function GoogleSignIn({
+  onCredential,
+  showDivider = false,
+  buttonText = 'signin_with',
+}: {
+  onCredential?: (credential: string) => Promise<void>;
+  showDivider?: boolean;
+  buttonText?: 'signin_with' | 'signup_with' | 'continue_with';
+} = {}) {
+  const runtimeClientId = useGoogleClientId();
+  const clientId = runtimeClientId || process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim() || undefined;
+  const ref = useRef<HTMLDivElement>(null);
+  const { acceptSession } = useAccount();
+  const { t, locale, errorText } = useLocale();
+  const router = useRouter();
+  const form = useAuthForm();
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+
   useEffect(() => {
-    if (!ready || !clientId || !ref.current || !window.google) return;
-    window.google.accounts.id.initialize({ client_id: clientId, callback: response => { void form.run(async () => {
-      if (onCredential) { await onCredential(response.credential); return; }
-      const result = await authApi.google({ idToken: response.credential }); acceptSession(result.data);
-      router.replace(safeNext(new URLSearchParams(window.location.search).get('next')));
-    }); } });
-    window.google.accounts.id.renderButton(ref.current, { theme: 'outline', size: 'large', width: 240 });
+    if (typeof window !== 'undefined' && window.google?.accounts?.id) setReady(true);
+    const root = document.documentElement;
+    const syncTheme = () => setTheme(root.getAttribute('data-theme') === 'light' ? 'light' : 'dark');
+    syncTheme();
+    const observer = new MutationObserver(syncTheme);
+    observer.observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!ready || !clientId || !ref.current || !window.google?.accounts?.id) return;
+    ref.current.innerHTML = '';
+    const width = Math.max(220, Math.min(360, Math.floor(ref.current.clientWidth || 280)));
+    window.google.accounts.id.initialize({
+      client_id: clientId,
+      callback: response => {
+        void form.run(async () => {
+          if (onCredential) { await onCredential(response.credential); return; }
+          const result = await authApi.google({ idToken: response.credential });
+          acceptSession(result.data);
+          router.replace(safeNext(new URLSearchParams(window.location.search).get('next')));
+        });
+      },
+    });
+    window.google.accounts.id.renderButton(ref.current, {
+      theme: theme === 'dark' ? 'filled_black' : 'outline',
+      size: 'large',
+      width,
+      text: buttonText,
+      locale,
+    });
     // Google owns the button lifecycle; callback reads the current session provider.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, clientId]);
+  }, [ready, clientId, theme, locale, buttonText]);
+
   if (!clientId) return null;
-  return <div><Script src="https://accounts.google.com/gsi/client" onReady={() => setReady(true)} onError={() => setFailed(true)} /><div ref={ref} />{failed && <p className="ww-error">{t('googleError')}</p>}{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}</div>;
+  return (
+    <div className="ww-google-wrap">
+      {showDivider && <div className="ww-auth-divider" role="separator"><span>{t('authOr')}</span></div>}
+      <Script src="https://accounts.google.com/gsi/client" onReady={() => setReady(true)} onError={() => setFailed(true)} />
+      <div ref={ref} className="ww-google-btn-slot" />
+      {failed && <p className="ww-error">{t('googleError')}</p>}
+      {form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}
+    </div>
+  );
 }
 export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
   const { t, locale, errorText } = useLocale(); const { acceptSession } = useAccount(); const router = useRouter(); const form = useAuthForm();
@@ -75,7 +134,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
       {mode === 'register' && <><Input label={t('phone')} name="phone" type="tel" autoComplete="tel" pattern={PHONE_PATTERN} maxLength={10} /><Input label={t('birthday')} name="birthday" type="date" min={MIN_BIRTHDAY} max={todayVn()} /></>}
       <Button type="submit" state={form.busy ? 'loading' : form.error ? 'error' : form.success ? 'success' : 'default'}>{t(mode === 'forgot' ? tokens.reset ? 'reset' : 'sendReset' : mode)}</Button>
     </form>
-    {mode !== 'forgot' && <GoogleSignIn />}
+    {mode !== 'forgot' && <GoogleSignIn showDivider buttonText={mode === 'register' ? 'signup_with' : 'signin_with'} />}
     <div className="ww-actions"><Link href={mode === 'login' ? '/dang-ky' : '/dang-nhap'}>{t(mode === 'login' ? 'register' : 'login')}</Link>{mode === 'login' && <Link href="/quen-mat-khau">{t('forgot')}</Link>}</div>
     <ChangePasswordForm />
   </section></main>;
