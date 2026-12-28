@@ -1,6 +1,7 @@
 import { catalogMutationCommitted, catalogTransaction } from './cache';
 import { PrismaClient } from '@prisma/client';
 import { env } from '../config/env';
+import { getCurrentRequestIp } from './request-context';
 
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
@@ -38,6 +39,28 @@ const client = base.$extends({
   query: {
     $allModels: {
       async $allOperations({ model, operation, args, query }) {
+        if (model === 'AuditLog' && (operation === 'create' || operation === 'createMany')) {
+          const ip = getCurrentRequestIp();
+          if (ip && args && typeof args === 'object' && 'data' in args) {
+            const payload = (args as { data?: unknown }).data;
+            if (Array.isArray(payload)) {
+              for (const row of payload) {
+                if (
+                  row &&
+                  typeof row === 'object' &&
+                  (row as Record<string, unknown>).ipAddress === undefined
+                )
+                  (row as Record<string, unknown>).ipAddress = ip;
+              }
+            } else if (
+              payload &&
+              typeof payload === 'object' &&
+              (payload as Record<string, unknown>).ipAddress === undefined
+            ) {
+              (payload as Record<string, unknown>).ipAddress = ip;
+            }
+          }
+        }
         const result = await query(args);
         if (models.has(model) && writes.has(operation)) catalogMutationCommitted();
         return result;

@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -101,7 +102,7 @@ describe('Loyalty and refund ledger', () => {
       await prisma.refundRecord.deleteMany({ where: { orderId: order.id } });
       await prisma.paymentTransaction.deleteMany({ where: { orderId: order.id } });
       await prisma.pointTransaction.deleteMany({ where: { userId: member.id } });
-      await prisma.auditLog.deleteMany({ where: { actorId: { in: [admin.id, staff.id] } } });
+      await cleanupAuditLogs({ actorId: { in: [admin.id, staff.id] } });
       await prisma.order.delete({ where: { id: order.id } });
       await prisma.user.deleteMany({ where: { id: { in: [member.id, admin.id, staff.id] } } });
     }

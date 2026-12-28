@@ -1,6 +1,7 @@
 "use client";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
-import { useState, useRef } from "react";
+import { useState, useRef, type MouseEvent } from "react";
+import { ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
 import { formatDate } from "@/lib/format";
@@ -95,16 +96,33 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
               </thead>
               <tbody>
                 {list.data.data.map((u) => (
-                  <tr key={u.id}>
+                  <tr
+                    key={u.id}
+                    data-clickable="true"
+                    onClick={(event: MouseEvent<HTMLTableRowElement>) => {
+                      if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea, label, [role='button']")) return;
+                      if (window.getSelection()?.toString()) return;
+                      setSelected(u);
+                    }}
+                  >
                     <td>
-                      {u.fullName}
+                      <span className="erp-row-code">
+                        <span>{u.fullName}</span>
+                        <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
+                      </span>
                       <br />
                       {u.email}
                     </td>
                     <td>
-                      {group === "customers"
-                        ? `${label(u.role)} · ${label(u.tier)}`
-                        : label(u.role)}
+                      {group === "customers" ? (
+                        <>
+                          {label(u.role)}
+                          <br />
+                          <span className="ww-muted">{label(u.tier)}</span>
+                        </>
+                      ) : (
+                        label(u.role)
+                      )}
                     </td>
                     <td>
                       <div className="erp-status-stack">
@@ -114,13 +132,13 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                               ? "error"
                               : u.deletionScheduledAt
                                 ? "gold"
-                                : "celestial"
+                                : "neutral"
                           }
                         >
                           {u.isDeleted
                             ? copy("erp87")
                             : u.deletionScheduledAt
-                              ? `${copy("erpPendingDeletion")} · ${formatDate(u.deletionScheduledAt, locale)}`
+                              ? `${copy("erpPendingDeletion")} (${formatDate(u.deletionScheduledAt, locale)})`
                               : u.isSuspended
                                 ? copy("erp88")
                                 : copy("erp89")}
@@ -131,7 +149,7 @@ export function AccountsEditor({ group }: { group: "staff" | "customers" }) {
                           </StatusBadge>
                         )}
                         {group === "staff" && u.totpEnabled && (
-                          <StatusBadge tone="celestial">
+                          <StatusBadge tone="neutral">
                             {copy("erpTotpBadgeOn")}
                           </StatusBadge>
                         )}

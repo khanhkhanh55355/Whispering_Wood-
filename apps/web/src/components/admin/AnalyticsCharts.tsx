@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLocale } from '@/features/account/AppProviders';
 import { useAdminResource } from '@/features/admin/useAdmin';
 import { csvCell } from '@/features/admin/FinancialJournal';
@@ -30,13 +31,46 @@ function csvFileName(data: AdminAnalytics) {
   return `bao-cao-doanh-thu-${data.range}.csv`;
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_RE = /^\d{4}$/;
+
+function parseAnalyticsQuery(params: URLSearchParams): AnalyticsQuery {
+  const from = params.get('from');
+  const to = params.get('to');
+  if (from && to && DATE_RE.test(from) && DATE_RE.test(to) && from <= to) {
+    return { from, to };
+  }
+  const year = params.get('year');
+  if (year && YEAR_RE.test(year)) {
+    return { year: Number(year) };
+  }
+  return { year: currentVnYear() };
+}
+
 export function AnalyticsCharts() {
   const { t, locale } = useLocale();
-  const [query, setQuery] = useState<AnalyticsQuery>(() => ({ year: currentVnYear() }));
-  const [fromInput, setFromInput] = useState('');
-  const [toInput, setToInput] = useState('');
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [query, setQuery] = useState<AnalyticsQuery>(() => parseAnalyticsQuery(searchParams));
+  const [fromInput, setFromInput] = useState(() => (query.from ?? ''));
+  const [toInput, setToInput] = useState(() => (query.to ?? ''));
   const [rangeError, setRangeError] = useState('');
   const [knownYears, setKnownYears] = useState<number[]>(() => [currentVnYear()]);
+  const syncUrl = (nextQuery: AnalyticsQuery) => {
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete('year');
+    next.delete('from');
+    next.delete('to');
+    if (nextQuery.from && nextQuery.to) {
+      next.set('from', nextQuery.from);
+      next.set('to', nextQuery.to);
+    } else if (nextQuery.year !== undefined && nextQuery.year !== currentVnYear()) {
+      next.set('year', String(nextQuery.year));
+    }
+    const qs = next.toString();
+    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+  };
   const cacheKey = queryKey(query);
   const resource = useAdminResource(() => adminApi.analytics(query), cacheKey);
   const data = resource.data?.data;
@@ -112,7 +146,9 @@ export function AnalyticsCharts() {
             const year = picked ? Number(picked) : currentVnYear();
             setFromInput('');
             setToInput('');
-            setQuery({ year });
+            const nextQuery = { year };
+            setQuery(nextQuery);
+            syncUrl(nextQuery);
           }}
         >
           {query.year === undefined && <option value="">{t(key('chooseYear'))}</option>}
@@ -135,7 +171,9 @@ export function AnalyticsCharts() {
             return;
           }
           setRangeError('');
-          setQuery({ from: fromInput, to: toInput });
+          const nextQuery = { from: fromInput, to: toInput };
+          setQuery(nextQuery);
+          syncUrl(nextQuery);
         }}
       >
         <label>
@@ -180,12 +218,15 @@ export function AnalyticsCharts() {
       fixture={<ErpAnalyticsFixture />}
     >
       {data && !resource.loading && !resource.error && <>
-        <p className="analytics-period">{formatPeriodRange(data)} · {t(key('timezone'))}</p>
+        <p className="analytics-period">
+          <span>{formatPeriodRange(data)}</span>
+          <span>{t(key('timezone'))}</span>
+        </p>
         <dl className="analytics-summary">
           {metrics.map((metric, idx) => <div key={metric} style={{ '--sum-delay': `${idx * 35}ms` } as CSSProperties}>
             <dt>{t(key(metric))}</dt>
             <dd>{metric === 'netRevenue' || metric === 'netBankCash' || metric === 'averageOrderValue' ? money(data.summary[metric]) : data.summary[metric].toLocaleString(locale)}</dd>
-            <dd className="analytics-change">{data.comparison[metric] === null ? t(key('noComparison')) : `${data.comparison[metric]! > 0 ? '+' : ''}${data.comparison[metric]!.toLocaleString(locale, { maximumFractionDigits: 2 })}% · ${t(key('previous'))}`}</dd>
+            <dd className="analytics-change">{data.comparison[metric] === null ? t(key('noComparison')) : `${data.comparison[metric]! > 0 ? '+' : ''}${data.comparison[metric]!.toLocaleString(locale, { maximumFractionDigits: 2 })}% (${t(key('previous'))})`}</dd>
           </div>)}
         </dl>
         {!data.summary.totalOrders && <p className="erp-panel" role="status">{t(key('empty'))}</p>}
@@ -208,6 +249,14 @@ function AnalyticsPlots({ data }: { data: AdminAnalytics }) {
   const barColor = chartMode === 'revenue' ? 'var(--accent-gold)' : 'var(--accent-celestial)';
   const step = 920 / Math.max(1, series.length);
   const x = (index: number) => 40 + step * (index + 0.5);
+  const y = (value: number) => 220 - (value / scaleMax * 200);
+  const points = series.map((row, i) => {
+    const val = chartMode === 'revenue' ? row.netRevenue : row.orderCount;
+    return { row, index: i, cx: x(i), cy: y(val), val };
+  });
+  const linePath = points
+    .map((point, idx) => `${idx === 0 ? 'M' : 'L'} ${point.cx} ${point.cy}`)
+    .join(' ');
   const active = selected === null ? null : series[selected];
   const orderedCategories = [...data.revenueByCategory].sort(
     (a, b) => (a.category === 'OTHER' ? 1 : 0) - (b.category === 'OTHER' ? 1 : 0),
@@ -242,7 +291,7 @@ function AnalyticsPlots({ data }: { data: AdminAnalytics }) {
       </div>
       <div className="analytics-legend">
         <span style={{ color: barColor }}>
-          {chartMode === 'revenue' ? `${t(key('netRevenue'))} · ₫` : t(key('totalOrders'))}
+          {chartMode === 'revenue' ? `${t(key('netRevenue'))} (₫)` : t(key('totalOrders'))}
         </span>
         {peak > 0 && (
           <span className="ww-muted">
@@ -255,51 +304,65 @@ function AnalyticsPlots({ data }: { data: AdminAnalytics }) {
         {selected !== null && series[selected] && (
           <line className="analytics-crosshair" x1={x(selected)} x2={x(selected)} y1="14" y2="224" />
         )}
-        {series.map((row, i) => {
-          const val = chartMode === 'revenue' ? row.netRevenue : row.orderCount;
-          const height = val / scaleMax * 200;
-          const delay = Math.min(i * 12, 220);
+        {points.length > 1 && (
+          <path
+            key={chartMode}
+            className="analytics-line"
+            d={linePath}
+            stroke={barColor}
+          />
+        )}
+        {points.map((point) => {
+          const isSelected = selected === point.index;
+          const size = isSelected ? 9 : 7;
           return (
             <rect
-              key={`${chartMode}:${row.bucket}`}
-              className="analytics-bar"
-              style={{ '--bar-delay': `${delay}ms` } as CSSProperties}
-              x={x(i) - step * 0.3}
-              y={220 - height}
-              width={step * 0.6}
-              height={height}
-              fill={barColor}
-              opacity={selected === i ? 1 : 0.72}
+              key={`${chartMode}:${point.row.bucket}`}
+              className="analytics-point"
+              data-active={isSelected ? 'true' : undefined}
+              x={point.cx - size / 2}
+              y={point.cy - size / 2}
+              width={size}
+              height={size}
+              fill={isSelected ? barColor : 'var(--bg-surface)'}
+              stroke={barColor}
+              strokeWidth="2"
             />
           );
         })}
-        {selected !== null && series[selected] && (() => {
-          const val = chartMode === 'revenue' ? series[selected].netRevenue : series[selected].orderCount;
-          const topY = 220 - (val / scaleMax * 200);
-          return <circle className="analytics-marker" cx={x(selected)} cy={topY} r="4" fill={barColor} stroke="var(--bg-surface)" strokeWidth="1.5" />;
-        })()}
         {series.map((row, i) => <rect key={row.bucket} className="analytics-hit" x={40 + i * step} y="10" width={step} height="220" tabIndex={0} role="button" aria-label={`${date(row.bucket)}: ${money(row.netRevenue)}, ${row.orderCount} ${t(key('totalOrders'))}`} onMouseEnter={() => setSelected(i)} onFocus={() => setSelected(i)} onClick={() => setSelected(i)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setSelected(i); } }} />)}
       </svg>
       <div className="analytics-axis"><span>{date(series[0].bucket)}</span><span>{date(series[series.length - 1].bucket)}</span></div>
-      <p className="analytics-tooltip" role="status" aria-live="polite">{active ? `${date(active.bucket)} · ${t(key('netRevenue'))}: ${money(active.netRevenue)} · ${t(key('netBankCash'))}: ${money(active.netBankCash)} · ${active.orderCount} ${t(key('totalOrders'))}` : t(key('hover'))}</p>
+      <div className="analytics-tooltip" role="status" aria-live="polite">
+        {active ? (
+          <>
+            <strong>{date(active.bucket)}</strong>
+            <span>{t(key('netRevenue'))}: {money(active.netRevenue)}</span>
+            <span>{t(key('netBankCash'))}: {money(active.netBankCash)}</span>
+            <span>{active.orderCount} {t(key('totalOrders'))}</span>
+          </>
+        ) : (
+          <span>{t(key('hover'))}</span>
+        )}
+      </div>
     </section>
     <div className="analytics-columns">
       <section className="erp-panel"><h3>{t(key('status'))}</h3>
         <svg viewBox="0 0 500 30" preserveAspectRatio="none" className="analytics-stacked" role="img" aria-label={t(key('status'))}>
           {data.ordersByStatus.map((row, i, rows) => <rect key={row.status} className="analytics-hbar" style={{ '--bar-delay': `${i * 45}ms` } as CSSProperties} x={rows.slice(0, i).reduce((sum, r) => sum + r.orderCount, 0) / Math.max(1, data.summary.totalOrders) * 500} width={row.orderCount / Math.max(1, data.summary.totalOrders) * 500} height="30" fill={`var(${colors[i]})`}><title>{t(key(row.status))}: {row.orderCount}</title></rect>)}
         </svg>
-        <ul className="analytics-list">{data.ordersByStatus.map((row, i) => <li key={row.status}><span><i style={{ background: `var(${colors[i]})` }} />{t(key(row.status))}</span><span>{row.orderCount} · {percent(row.orderCount, data.summary.totalOrders)}<small>{money(row.totalAmount)}</small></span></li>)}</ul>
+        <ul className="analytics-list">{data.ordersByStatus.map((row, i) => <li key={row.status}><span><i style={{ background: `var(${colors[i]})` }} />{t(key(row.status))}</span><span><span className="analytics-metric-inline"><span>{row.orderCount}</span><span>{percent(row.orderCount, data.summary.totalOrders)}</span></span><small>{money(row.totalAmount)}</small></span></li>)}</ul>
       </section>
       <section className="erp-panel"><h3>{t(key('category'))}</h3>
         <ul className="analytics-list">{orderedCategories.map((row, idx) => {
           const unit = categoryUnit(row.category);
-          return <li className="analytics-bar-row" key={row.category}><div><span>{t(key(row.category))}</span><span>{money(row.revenue)} · {percent(row.revenue, totalCategory)}</span></div><svg viewBox="0 0 500 8" preserveAspectRatio="none" role="img" aria-label={`${row.unitsSold} ${unit}`}><rect width="500" height="8" fill="var(--bg-elevated)" /><rect className="analytics-hbar" style={{ '--bar-delay': `${idx * 45}ms` } as CSSProperties} width={row.revenue / maxCategory * 500} height="8" fill="var(--accent-gold)" /></svg><small>{row.unitsSold.toLocaleString(locale)} {unit}</small></li>;
+          return <li className="analytics-bar-row" key={row.category}><div><span>{t(key(row.category))}</span><span className="analytics-metric-inline"><span>{money(row.revenue)}</span><span>{percent(row.revenue, totalCategory)}</span></span></div><svg viewBox="0 0 500 8" preserveAspectRatio="none" role="img" aria-label={`${row.unitsSold} ${unit}`}><rect width="500" height="8" fill="var(--bg-elevated)" /><rect className="analytics-hbar" style={{ '--bar-delay': `${idx * 45}ms` } as CSSProperties} width={row.revenue / maxCategory * 500} height={8} fill="var(--accent-gold)" /></svg><small>{row.unitsSold.toLocaleString(locale)} {unit}</small></li>;
         })}</ul>
       </section>
     </div>
     <section className="erp-panel"><h3>{t(key('top'))}</h3>
       {!data.topProducts.length && <p>{t(key('emptyProducts'))}</p>}
-      <ol className="analytics-list analytics-products">{data.topProducts.map((row, idx) => <li className="analytics-bar-row" key={row.productId}><div><strong>{locale === 'vi' ? row.titleVi : row.titleEn || row.titleVi}</strong><span>{row.unitsSold.toLocaleString(locale)} {t(key('unitsSold'))} · {money(row.revenue)}</span></div><svg viewBox="0 0 500 6" preserveAspectRatio="none" role="img" aria-label={`${row.unitsSold} ${t(key('unitsSold'))}`}><rect width="500" height="6" fill="var(--bg-elevated)" /><rect className="analytics-hbar" style={{ '--bar-delay': `${idx * 45}ms` } as CSSProperties} width={row.unitsSold / maxUnits * 500} height="6" fill="var(--accent-celestial)" /></svg><small className={row.lowStock ? 'analytics-low-stock' : ''}>{t(key('stock'))}: {row.currentStock.toLocaleString(locale)}{row.lowStock && ` · ${t(key('lowStock'))}`}</small></li>)}</ol>
+      <ol className="analytics-list analytics-products">{data.topProducts.map((row, idx) => <li className="analytics-bar-row" key={row.productId}><div><strong>{locale === 'vi' ? row.titleVi : row.titleEn || row.titleVi}</strong><span className="analytics-metric-inline"><span>{row.unitsSold.toLocaleString(locale)} {t(key('unitsSold'))}</span><span>{money(row.revenue)}</span></span></div><svg viewBox="0 0 500 6" preserveAspectRatio="none" role="img" aria-label={`${row.unitsSold} ${t(key('unitsSold'))}`}><rect width="500" height="6" fill="var(--bg-elevated)" /><rect className="analytics-hbar" style={{ '--bar-delay': `${idx * 45}ms` } as CSSProperties} width={row.unitsSold / maxUnits * 500} height={6} fill="var(--accent-celestial)" /></svg><small className={row.lowStock ? 'analytics-low-stock' : ''}>{t(key('stock'))}: {row.currentStock.toLocaleString(locale)}{row.lowStock && ` (${t(key('lowStock'))})`}</small></li>)}</ol>
     </section>
     {(data.qrFunnel || data.customerMetrics || data.promotionMetrics) && (
       <div className="analytics-insights-grid">

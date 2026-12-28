@@ -14,17 +14,18 @@ import { Button } from "@/components/ui/Button";
 import { ErpState, type StatusTone } from "./ErpUi";
 import { CommandPalette } from "./CommandPalette";
 import { TotpSecurityModal } from "./TotpSecurityModal";
+import { StepUpTotpModal } from "./StepUpTotpModal";
 export function ErpSidebar({ children }: { children: React.ReactNode }) {
   const { t: copy, label } = useLocale();
 const navigation = [
-  ["01", "", copy("erp8")],
-  ["02", "/don-hang", copy("erp9")],
-  ["03", "/ho-tro", copy("erp10")],
-  ["04", "/san-pham", copy("erp11")],
-  ["05", "/khuyen-mai", copy("erp12")],
-  ["06", "/doi-soat", copy("erp13")],
-  ["07", "/tai-khoan", copy("erpAccountsNav")],
-  ["08", "/cai-dat", copy("erp14")],
+  ["dashboard", "", copy("erp8")],
+  ["orders", "/don-hang", copy("erp9")],
+  ["support", "/ho-tro", copy("erp10")],
+  ["products", "/san-pham", copy("erp11")],
+  ["promotions", "/khuyen-mai", copy("erp12")],
+  ["reconciliation", "/doi-soat", copy("erp13")],
+  ["accounts", "/tai-khoan", copy("erpAccountsNav")],
+  ["settings", "/cai-dat", copy("erp14")],
 ];
   const path = usePathname();
   const router = useRouter();
@@ -48,43 +49,44 @@ const navigation = [
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [login]);
+  const mustEnrollTotp = Boolean(!login && user && user.role !== "MEMBER" && user.totpRequired && !user.totpEnabled);
   const notifications = useResource(
     () => staffApi.dashboard(),
     `notifications:${user?.id}`,
-    !login && user?.role === "STAFF" && !user.mustChangePassword,
+    !login && !mustEnrollTotp && user?.role === "STAFF" && !user.mustChangePassword,
   );
   const retryNotifications = notifications.retry;
   const adminNotifications = useResource(
     () => adminApi.orders({ status: "PAID", limit: 1 }),
     `admin-notifications:${user?.id}`,
-    !login && user?.role === "ADMIN" && !user.mustChangePassword,
+    !login && !mustEnrollTotp && user?.role === "ADMIN" && !user.mustChangePassword,
   );
   const adminDashboard = useResource(
     () => adminApi.dashboard(),
     `admin-dashboard:${user?.id}`,
-    !login && user?.role === "ADMIN" && !user.mustChangePassword,
+    !login && !mustEnrollTotp && user?.role === "ADMIN" && !user.mustChangePassword,
   );
   const retryAdminNotifications = adminNotifications.retry;
   const retryAdminDashboard = adminDashboard.retry;
-  useVisiblePolling(retryAdminNotifications, 15000, !login && user?.role === "ADMIN" && !user.mustChangePassword);
-  useVisiblePolling(retryAdminDashboard, 15000, !login && user?.role === "ADMIN" && !user.mustChangePassword);
+  useVisiblePolling(retryAdminNotifications, 15000, !login && !mustEnrollTotp && user?.role === "ADMIN" && !user.mustChangePassword);
+  useVisiblePolling(retryAdminDashboard, 15000, !login && !mustEnrollTotp && user?.role === "ADMIN" && !user.mustChangePassword);
   useEffect(() => {
     if (!loading && !login && (!user || user.mustChangePassword))
       router.replace("/admin/dang-nhap");
   }, [loading, login, user, router]);
-  useVisiblePolling(retryNotifications, 15000, !login && user?.role === "STAFF" && !user.mustChangePassword);
+  useVisiblePolling(retryNotifications, 15000, !login && !mustEnrollTotp && user?.role === "STAFF" && !user.mustChangePassword);
   const navBadges: Partial<Record<string, { count: number; tone: StatusTone }>> = {};
   if (user?.role === "STAFF" && notifications.data) {
     const d = notifications.data.data;
     if (d.awaitingConfirmation > 0)
-      navBadges["02"] = { count: d.awaitingConfirmation, tone: "gold" };
+      navBadges["orders"] = { count: d.awaitingConfirmation, tone: "gold" };
     const openSupport = d.openLiveChats + d.openTickets;
     if (openSupport > 0)
-      navBadges["03"] = { count: openSupport, tone: "celestial" };
+      navBadges["support"] = { count: openSupport, tone: "celestial" };
   }
   if (user?.role === "ADMIN") {
     const awaiting = adminNotifications.data?.meta?.total ?? 0;
-    if (awaiting > 0) navBadges["02"] = { count: awaiting, tone: "gold" };
+    if (awaiting > 0) navBadges["orders"] = { count: awaiting, tone: "gold" };
     const d = adminDashboard.data?.data;
     if (d) {
       const lowStockTotal =
@@ -94,18 +96,18 @@ const navigation = [
             ? d.lowStock.length
             : 0;
       if (lowStockTotal > 0)
-        navBadges["04"] = { count: lowStockTotal, tone: "rose" };
+        navBadges["products"] = { count: lowStockTotal, tone: "rose" };
       if (typeof d.unmatchedPayments === "number" && d.unmatchedPayments > 0)
-        navBadges["06"] = { count: d.unmatchedPayments, tone: "error" };
+        navBadges["reconciliation"] = { count: d.unmatchedPayments, tone: "error" };
     }
   }
-  const badgeSignature = `${navBadges["02"]?.count ?? 0}:${navBadges["03"]?.count ?? 0}:${navBadges["04"]?.count ?? 0}:${navBadges["06"]?.count ?? 0}`;
+  const badgeSignature = `${navBadges["orders"]?.count ?? 0}:${navBadges["support"]?.count ?? 0}:${navBadges["products"]?.count ?? 0}:${navBadges["reconciliation"]?.count ?? 0}`;
   useEffect(() => {
     const nextCounts: Record<string, number> = {
-      "02": navBadges["02"]?.count ?? 0,
-      "03": navBadges["03"]?.count ?? 0,
-      "04": navBadges["04"]?.count ?? 0,
-      "06": navBadges["06"]?.count ?? 0,
+      orders: navBadges["orders"]?.count ?? 0,
+      support: navBadges["support"]?.count ?? 0,
+      products: navBadges["products"]?.count ?? 0,
+      reconciliation: navBadges["reconciliation"]?.count ?? 0,
     };
     const increased: Record<string, boolean> = {};
     for (const [k, count] of Object.entries(nextCounts)) {
@@ -147,7 +149,8 @@ const navigation = [
         <Link href="/admin" className="erp-brand">
           {copy("erp20")}</Link>
         <p className="erp-role">
-          {label(user.role)} · {user.fullName}
+          <span className="erp-role-name">{user.fullName}</span>
+          <span className="erp-role-tag">{label(user.role)}</span>
         </p>
         <Button
           className="erp-menu-toggle"
@@ -162,11 +165,11 @@ const navigation = [
           data-open={menuOpen}
           aria-label={copy("erp23")}
         >
-          {navigation.map(([number, suffix, title], index) => {
+          {navigation.map(([navKey, suffix, title], index) => {
             if (user.role === "STAFF" && index > 3) return null;
-            const badge = navBadges[number];
+            const badge = navBadges[navKey];
             return (
-              <div key={number}>
+              <div key={navKey}>
                 {(index === 0 || index === 3) && (
                   <p className="erp-group">
                     {index === 0
@@ -180,13 +183,12 @@ const navigation = [
                   aria-current={path === `/admin${suffix}` ? "page" : undefined}
                   href={`/admin${suffix}`}
                 >
-                  <span className="erp-nav-num">{number}</span>
                   <span className="erp-nav-label">{title}</span>
                   {badge && (
                     <span
                       className="erp-nav-badge"
                       data-tone={badge.tone}
-                      data-ping={pingedBadges[number] ? "true" : undefined}
+                      data-ping={pingedBadges[navKey] ? "true" : undefined}
                     >
                       <span className="erp-status-dot" aria-hidden="true" />
                       {badge.count > 99 ? "99+" : badge.count}
@@ -243,7 +245,12 @@ const navigation = [
           </div>
         </header>
         <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
-        <TotpSecurityModal open={totpOpen} onClose={() => setTotpOpen(false)} />
+        <TotpSecurityModal
+          open={totpOpen || mustEnrollTotp}
+          mandatory={mustEnrollTotp}
+          onClose={() => setTotpOpen(false)}
+        />
+        <StepUpTotpModal />
         <main id="erp-main" className="erp-main">
           {adminOnly && user.role !== "ADMIN" ? (
             <div className="erp-panel" role="alert">

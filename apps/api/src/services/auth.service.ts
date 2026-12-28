@@ -1,6 +1,6 @@
 ﻿import type { User } from '@prisma/client';
 import { Prisma } from '@prisma/client';
-import { env } from '../config/env';
+import { env, isStaffTotpEnforced } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 import {
@@ -28,7 +28,10 @@ import {
   buildTotpUri,
   decryptTotpSecret,
   encryptTotpSecret,
+  generateRecoveryCodes,
   generateTotpSecret,
+  hashRecoveryCode,
+  verifyAndConsumeRecoveryCode,
   verifyTotpCode,
 } from '../lib/totp';
 export const publicUser = (user: User) => ({
@@ -45,6 +48,8 @@ export const publicUser = (user: User) => ({
   emailVerifiedAt: user.emailVerifiedAt,
   mustChangePassword: user.mustChangePassword,
   totpEnabled: Boolean(user.totpEnabledAt),
+  totpRequired: user.role !== 'MEMBER' && isStaffTotpEnforced() && !user.totpEnabledAt,
+  ...(user.role !== 'MEMBER' ? { recoveryCodesRemaining: user.totpRecoveryHashes.length } : {}),
   isSuspended: user.isSuspended,
   isDeleted: user.isDeleted,
   deletionScheduledAt: user.deletionScheduledAt,
@@ -105,7 +110,9 @@ export async function register(data: z.infer<typeof registerSchema>) {
 export async function login(
   email: string,
   password: string,
-  context: { ip: string; turnstileToken?: string; totpCode?: string } = { ip: 'unknown' },
+  context: { ip: string; turnstileToken?: string; totpCode?: string; recoveryCode?: string } = {
+    ip: 'unknown',
+  },
 ) {
   const user = await prisma.user.findUnique({ where: { email } });
   let challengeVerified = !env.TURNSTILE_SECRET_KEY && env.NODE_ENV !== 'production';
@@ -144,35 +151,60 @@ export async function login(
     if (current.passwordHash && valid) {
       checkAccount(current);
       let totpStep: number | undefined;
+      let nextRecoveryHashes: string[] | undefined;
+      let usedRecoveryCode = false;
       if (current.role !== 'MEMBER' && current.totpEnabledAt && current.totpSecretEnc) {
-        if (!context.totpCode)
+        if (!context.totpCode && !context.recoveryCode)
           throw new AppError(401, 'TOTP_REQUIRED', 'Vui lòng nhập mã xác thực 2FA 6 chữ số.');
-        let secret: string;
-        try {
-          secret = decryptTotpSecret(current.totpSecretEnc);
-        } catch {
-          throw new AppError(
-            500,
-            'TOTP_DECRYPT_FAILED',
-            'Không thể xác minh 2FA. Vui lòng liên hệ quản trị viên.',
+        if (context.recoveryCode) {
+          const check = verifyAndConsumeRecoveryCode(
+            context.recoveryCode,
+            current.totpRecoveryHashes,
           );
-        }
-        const check = verifyTotpCode(secret, context.totpCode, {
-          lastUsedStep: current.totpLastUsedStep,
-        });
-        if (!check.valid) {
-          const failure = recordLoginFailure(current.id, context.ip);
-          await tx.user.update({
-            where: { id: current.id },
-            data: { failedLoginCount: failure.accountFailures },
+          if (!check.matched) {
+            const failure = recordLoginFailure(current.id, context.ip);
+            await tx.user.update({
+              where: { id: current.id },
+              data: { failedLoginCount: failure.accountFailures },
+            });
+            return {
+              user: null,
+              alert: failure.pairFailures === 5 && reserveLoginAlert(current.id),
+              invalidTotp: true,
+              usedRecoveryCode: false,
+            };
+          }
+          nextRecoveryHashes = check.remainingHashes;
+          usedRecoveryCode = true;
+        } else {
+          let secret: string;
+          try {
+            secret = decryptTotpSecret(current.totpSecretEnc);
+          } catch {
+            throw new AppError(
+              500,
+              'TOTP_DECRYPT_FAILED',
+              'Không thể xác minh 2FA. Vui lòng liên hệ quản trị viên.',
+            );
+          }
+          const check = verifyTotpCode(secret, context.totpCode!, {
+            lastUsedStep: current.totpLastUsedStep,
           });
-          return {
-            user: null,
-            alert: failure.pairFailures === 5 && reserveLoginAlert(current.id),
-            invalidTotp: true,
-          };
+          if (!check.valid) {
+            const failure = recordLoginFailure(current.id, context.ip);
+            await tx.user.update({
+              where: { id: current.id },
+              data: { failedLoginCount: failure.accountFailures },
+            });
+            return {
+              user: null,
+              alert: failure.pairFailures === 5 && reserveLoginAlert(current.id),
+              invalidTotp: true,
+              usedRecoveryCode: false,
+            };
+          }
+          totpStep = check.step;
         }
-        totpStep = check.step;
       }
       const updated = await tx.user.update({
         where: { id: current.id },
@@ -180,13 +212,29 @@ export async function login(
           failedLoginCount: 0,
           loginLockedUntil: null,
           ...(totpStep !== undefined ? { totpLastUsedStep: totpStep } : {}),
+          ...(nextRecoveryHashes !== undefined ? { totpRecoveryHashes: nextRecoveryHashes } : {}),
         },
       });
+      if (current.role !== 'MEMBER') {
+        await tx.auditLog.create({
+          data: {
+            actorId: current.id,
+            actorRole: current.role,
+            action: usedRecoveryCode ? 'TOTP_RECOVERY_USED' : 'ADMIN_LOGIN_SUCCESS',
+            entityType: 'User',
+            entityId: current.id,
+            ...(usedRecoveryCode
+              ? { afterJson: { recoveryCodesRemaining: nextRecoveryHashes?.length ?? 0 } }
+              : {}),
+          },
+        });
+      }
       recordLoginSuccess(current.id, context.ip);
       return {
         user: updated,
-        alert: current.role !== 'MEMBER' && reserveLoginAlert(current.id),
+        alert: usedRecoveryCode || (current.role !== 'MEMBER' && reserveLoginAlert(current.id)),
         invalidTotp: false,
+        usedRecoveryCode,
       };
     }
     const failure = recordLoginFailure(current.id, context.ip);
@@ -202,6 +250,7 @@ export async function login(
       user: null,
       alert: (hardLock || failure.pairFailures === 5) && reserveLoginAlert(current.id),
       invalidTotp: false,
+      usedRecoveryCode: false,
     };
   });
   if (outcome.alert) {
@@ -211,9 +260,11 @@ export async function login(
           user.role === 'MEMBER'
             ? 'Cảnh báo bảo mật tài khoản'
             : 'Cảnh báo bảo mật tài khoản nội bộ',
-        event: outcome.user
-          ? 'Đăng nhập tài khoản nội bộ thành công.'
-          : 'Nhiều lần đăng nhập sai. Vui lòng kiểm tra bảo mật tài khoản.',
+        event: outcome.usedRecoveryCode
+          ? 'Đăng nhập tài khoản nội bộ bằng mã khôi phục 2FA một lần.'
+          : outcome.user
+            ? 'Đăng nhập tài khoản nội bộ thành công.'
+            : 'Nhiều lần đăng nhập sai. Vui lòng kiểm tra bảo mật tài khoản.',
         actionHint:
           user.role === 'MEMBER'
             ? 'Nếu không phải bạn, hãy đặt lại mật khẩu và liên hệ CSKH Whispering Woods ngay.'
@@ -452,11 +503,13 @@ export async function confirmTotp(user: User, code: string) {
       throw new AppError(400, 'TOTP_SETUP_REQUIRED', 'Vui lòng khởi tạo mã 2FA trước.');
     const check = verifyTotpCode(decryptTotpSecret(current.totpSecretEnc), code);
     if (!check.valid) throw new AppError(401, 'AUTH_INVALID_TOTP', 'Mã xác thực 2FA không đúng.');
+    const recoveryCodes = generateRecoveryCodes(8);
     const updated = await tx.user.update({
       where: { id: current.id },
       data: {
         totpEnabledAt: new Date(),
         totpLastUsedStep: check.step,
+        totpRecoveryHashes: recoveryCodes.map(hashRecoveryCode),
         tokenVersion: { increment: 1 },
       },
     });
@@ -469,7 +522,50 @@ export async function confirmTotp(user: User, code: string) {
         entityId: current.id,
       },
     });
-    return session(updated);
+    return { ...session(updated), recoveryCodes };
+  });
+}
+export async function regenerateRecoveryCodes(user: User, currentPassword: string, code: string) {
+  if (user.role === 'MEMBER')
+    throw new AppError(403, 'AUTH_FORBIDDEN', '2FA chỉ áp dụng cho tài khoản nội bộ.');
+  if (!user.passwordHash || !(await verifyPassword(currentPassword, user.passwordHash)))
+    throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Mật khẩu hiện tại không đúng.');
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: user.id } });
+    if (
+      !current ||
+      current.isDeleted ||
+      current.isSuspended ||
+      current.tokenVersion !== user.tokenVersion
+    )
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập đã hết hiệu lực.');
+    if (!current.totpEnabledAt || !current.totpSecretEnc)
+      throw new AppError(400, 'TOTP_NOT_ENABLED', 'Tài khoản chưa bật xác thực 2FA.');
+    const check = verifyTotpCode(decryptTotpSecret(current.totpSecretEnc), code, {
+      lastUsedStep: current.totpLastUsedStep,
+    });
+    if (!check.valid)
+      throw new AppError(401, 'AUTH_INVALID_TOTP', 'Mã xác thực 2FA không đúng hoặc đã sử dụng.');
+    const recoveryCodes = generateRecoveryCodes(8);
+    const updated = await tx.user.update({
+      where: { id: current.id },
+      data: {
+        totpLastUsedStep: check.step,
+        totpRecoveryHashes: recoveryCodes.map(hashRecoveryCode),
+        tokenVersion: { increment: 1 },
+      },
+    });
+    await tx.auditLog.create({
+      data: {
+        actorId: current.id,
+        actorRole: current.role,
+        action: 'TOTP_RECOVERY_REGENERATED',
+        entityType: 'User',
+        entityId: current.id,
+      },
+    });
+    return { ...session(updated), recoveryCodes };
   });
 }
 export async function disableTotp(user: User, currentPassword: string, code: string) {
@@ -500,6 +596,7 @@ export async function disableTotp(user: User, currentPassword: string, code: str
         totpSecretEnc: null,
         totpEnabledAt: null,
         totpLastUsedStep: null,
+        totpRecoveryHashes: [],
         tokenVersion: { increment: 1 },
       },
     });

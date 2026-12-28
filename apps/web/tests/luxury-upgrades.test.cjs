@@ -226,7 +226,7 @@ test('computeTierProgress tracks lifetimePoints against the 10,000 VIP threshold
   });
 });
 
-test('curated search topics cover 5 clean catalog/combo entry points and third chat prompt omits 48h across all locales', () => {
+test('curated search topics cover 5 clean catalog/combo entry points and third chat prompt omits warranty hour window across all locales', () => {
   assert.equal(helpers.CURATED_SEARCH_TOPICS.length, 5);
   assert.ok(helpers.CURATED_SEARCH_TOPICS.some(topic => topic.href === '/combo'));
 
@@ -235,6 +235,6 @@ test('curated search topics cover 5 clean catalog/combo entry points and third c
     assert.ok(dict.ui.chatPromptAdvice, `${locale} missing chatPromptAdvice`);
     assert.ok(dict.ui.chatPromptOrderEta, `${locale} missing chatPromptOrderEta`);
     assert.ok(dict.ui.chatPromptOrderCare, `${locale} missing chatPromptOrderCare`);
-    assert.doesNotMatch(dict.ui.chatPromptOrderCare, /48/, `${locale} chatPromptOrderCare must not mention 48h`);
+    assert.doesNotMatch(dict.ui.chatPromptOrderCare, /24|48/, `${locale} chatPromptOrderCare must not mention 24h/48h`);
   }
 });

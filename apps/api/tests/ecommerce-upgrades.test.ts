@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { drainBackInStockQueue } from '../src/services/catalog.service';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -155,7 +156,7 @@ afterAll(async () => {
   });
   await prisma.wishlistItem.deleteMany({ where: { userId: { in: createdUserIds } } });
   await prisma.supportConversation.deleteMany({ where: { id: { in: createdConversationIds } } });
-  await prisma.auditLog.deleteMany({ where: { actorId: { in: createdUserIds } } });
+  await cleanupAuditLogs({ actorId: { in: createdUserIds } });
   await prisma.pointTransaction.deleteMany({ where: { userId: { in: createdUserIds } } });
   await prisma.refundRecord.deleteMany({ where: { orderId: { in: createdOrderIds } } });
   await prisma.paymentTransaction.deleteMany({ where: { orderId: { in: createdOrderIds } } });

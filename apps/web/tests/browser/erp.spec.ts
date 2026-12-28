@@ -294,7 +294,7 @@ test("Staff sees operational KPI only and read-only inventory; direct Admin URL 
   const calls = await mock(page, "STAFF");
   await page.goto("/admin");
   await expect(page.getByText("Chờ xác nhận", { exact: true })).toBeVisible();
-  await expect(page.getByText("Doanh thu thuần · toàn kỳ")).toHaveCount(0);
+  await expect(page.getByText("Doanh thu thuần toàn kỳ")).toHaveCount(0);
   await page.goto("/admin/san-pham");
   await expect(page.getByText("MOON-01", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Nhập kho từ Excel" })).toHaveCount(
@@ -421,7 +421,7 @@ test("manual payment matching requires order code and audit reason", async ({
     )
     .toBe(order.orderCode);
 });
-test("existing Ticket remains replyable after 48h and eleventh attachment is blocked", async ({
+test("existing Ticket remains replyable after 24h and eleventh attachment is blocked", async ({
   page,
 }) => {
   const calls = await mock(page, "STAFF");
@@ -774,7 +774,8 @@ test('Admin analytics ranges, keyboard details and no duplicate summary on recon
   await expect(page.locator('#erp-main > .erp-heading a')).toHaveCount(0);
   const analytics = page.getByRole('region', { name: 'Thống kê & phân tích' });
   await expect(analytics.locator('.erp-tab')).toHaveCount(0);
-  await expect(analytics.locator('.analytics-svg polyline')).toHaveCount(0);
+  await expect(analytics.locator('.analytics-svg path.analytics-line')).toHaveCount(1);
+  await expect(analytics.locator('.analytics-svg rect.analytics-point')).toHaveCount(12);
   await expect(analytics.locator('.analytics-hit')).toHaveCount(12);
   await analytics.getByRole('button', { name: 'Số đơn', exact: true }).click();
   await expect(analytics.getByRole('button', { name: 'Số đơn', exact: true })).toHaveAttribute('aria-pressed', 'true');

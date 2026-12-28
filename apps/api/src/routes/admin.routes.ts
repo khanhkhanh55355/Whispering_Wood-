@@ -7,7 +7,8 @@ import { idParams, paginationSchema } from '../validators/auth.schema';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
-import { mediaSignRateLimit } from '../middlewares/rateLimit.middleware';
+import { exportRateLimit, mediaSignRateLimit } from '../middlewares/rateLimit.middleware';
+import { requireStepUpTotp } from '../middlewares/stepUp.middleware';
 import { manualMatchSchema, refundSchema } from '../validators/orders.schema';
 export const adminRouter = Router();
 adminRouter.use(requireAuth, requireRole('ADMIN'));
@@ -24,6 +25,7 @@ adminRouter.get(
 );
 adminRouter.get(
   '/orders/export',
+  exportRateLimit,
   validate(schema.adminOrderQuery, 'query'),
   asyncHandler(controller.exportOrders),
 );
@@ -56,11 +58,13 @@ adminRouter.get(
 );
 adminRouter.post(
   '/sepay/unmatched',
+  requireStepUpTotp,
   validate(manualMatchSchema),
   asyncHandler(controller.matchPayment),
 );
 adminRouter.post(
   '/orders/:id/refund',
+  requireStepUpTotp,
   validate(idParams, 'params'),
   validate(refundSchema),
   asyncHandler(controller.refundOrder),
@@ -72,6 +76,7 @@ adminRouter.post(
   asyncHandler(controller.cancelOrder),
 );
 for (const group of ['customers', 'staff']) {
+  const sensitiveStaffGuard = group === 'staff' ? [requireStepUpTotp] : [];
   adminRouter.get(
     `/${group}`,
     validate(paginationSchema, 'query'),
@@ -80,6 +85,7 @@ for (const group of ['customers', 'staff']) {
   adminRouter.get(`/${group}/:id`, validate(idParams, 'params'), asyncHandler(controller.account));
   adminRouter.post(
     `/${group}`,
+    ...sensitiveStaffGuard,
     validate(schema.accountCreateSchema),
     asyncHandler(controller.createAccount),
   );
@@ -91,6 +97,7 @@ for (const group of ['customers', 'staff']) {
   );
   adminRouter.delete(
     `/${group}/:id`,
+    ...sensitiveStaffGuard,
     validate(idParams, 'params'),
     validate(schema.reasonSchema),
     asyncHandler(controller.removeAccount),
@@ -104,6 +111,7 @@ adminRouter.post(
 );
 adminRouter.post(
   '/staff/:id/reset-totp',
+  requireStepUpTotp,
   validate(idParams, 'params'),
   validate(schema.reasonSchema),
   asyncHandler(controller.resetStaffTotp),
@@ -256,6 +264,7 @@ adminRouter.delete(
 );
 adminRouter.put(
   '/settings',
+  requireStepUpTotp,
   validate(schema.settingsSchema),
   asyncHandler(controller.saveSettings),
 );
@@ -306,6 +315,7 @@ adminRouter.post(
 );
 adminRouter.get(
   '/inventory/export-excel',
+  exportRateLimit,
   validate(schema.exportQuerySchema, 'query'),
   asyncHandler(controller.exportExcel),
 );

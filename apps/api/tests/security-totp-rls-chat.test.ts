@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { describe, it, expect } from 'vitest';
@@ -289,7 +290,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
       expect(actions.has('TOTP_RESET')).toBe(true);
     } finally {
       env.CLIENT_IP_SOURCE = prevIpSource;
-      await prisma.auditLog.deleteMany({ where: { entityId: { in: createdIds } } });
+      await cleanupAuditLogs({ entityId: { in: createdIds } });
       await prisma.user.deleteMany({ where: { id: { in: createdIds } } });
     }
   }, 60000);

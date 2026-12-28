@@ -39,11 +39,19 @@ export const totpCodeSchema = z
   .string()
   .trim()
   .regex(/^\d{6}$/, 'Mã xác thực gồm 6 chữ số.');
+export const recoveryCodeSchema = z
+  .string()
+  .trim()
+  .regex(
+    /^[2-9A-HJ-NP-Za-hj-np-z]{4}[-\s]?[2-9A-HJ-NP-Za-hj-np-z]{4}$/,
+    'Mã khôi phục 2FA không đúng định dạng.',
+  );
 export const loginSchema = z
   .object({
     email: emailSchema,
     password: z.string().min(1).max(72),
     totpCode: totpCodeSchema.optional(),
+    recoveryCode: recoveryCodeSchema.optional(),
   })
   .strict();
 export const totpConfirmSchema = z.object({ code: totpCodeSchema }).strict();

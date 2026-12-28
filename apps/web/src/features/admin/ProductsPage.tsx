@@ -1,6 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
+import { ChevronRight } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { useResource, useAuthForm } from "@/features/staff/useErp";
@@ -154,15 +155,24 @@ export function ProductsPage() {
                               {products.data.data.map((p) => (
                                 <tr
                                   key={p.id}
+                                  data-clickable="true"
                                   data-highlighted={highlightedProductId === p.id ? "true" : undefined}
+                                  onClick={(event: MouseEvent<HTMLTableRowElement>) => {
+                                    if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea, label, [role='button']")) return;
+                                    if (window.getSelection()?.toString()) return;
+                                    setSelected(p.id);
+                                  }}
                                 >
                                   <td>
-                                    {p.titleVi}
+                                    <span className="erp-row-code">
+                                      <span>{p.titleVi}</span>
+                                      <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
+                                    </span>
                                     <br />
                                     {p.titleEn}
                                   </td>
                                   <td>
-                                    <StatusBadge tone={p.isPublished ? "celestial" : "gold"}>
+                                    <StatusBadge tone={p.isPublished ? "neutral" : "gold"}>
                                       {p.isPublished ? copy("erp161") : copy("erp162")}
                                     </StatusBadge>
                                   </td>

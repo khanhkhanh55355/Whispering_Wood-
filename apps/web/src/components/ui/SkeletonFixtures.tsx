@@ -133,14 +133,14 @@ export function PolicyFixture() {
   return (
     <article className="ww-panel ww-policy-card">
       <div className="ww-policy-header">
-        <h1>Chính sách mua hàng &amp; đổi trả 48 giờ</h1>
+        <h1>Chính sách mua hàng &amp; đổi trả 24 giờ</h1>
         <p className="ww-muted">Cập nhật lần cuối · 2026</p>
       </div>
       <div className="ww-policy-body">
         <h2>1. Quy định đặt hàng và thanh toán</h2>
         <p>Mọi đơn hàng tại Whispering Woods được thanh toán chuyển khoản VietQR tự động và giữ chỗ tồn kho nguyên tử.</p>
         <h2>2. Điều kiện bảo hành và đổi trả</h2>
-        <p>Khách hàng vui lòng quay video mở hộp liền mạch trong vòng 48 giờ kể từ khi nhận hàng để được hỗ trợ nhanh nhất.</p>
+        <p>Khách hàng vui lòng quay video mở hộp liền mạch trong vòng 24 giờ kể từ khi nhận hàng để được hỗ trợ nhanh nhất.</p>
       </div>
     </article>
   );

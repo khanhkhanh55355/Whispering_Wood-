@@ -153,8 +153,8 @@ test('binary export and signed upload preserve provider fields without leaking s
 });
 test('ticket window keeps the original completion deadline through refund and fails closed on missing timestamps', () => {
   const { isTicketWindowOpen } = load('src/features/support/ticketWindow.ts'); const completedAt = '2026-12-01T00:00:00Z'; const start = Date.parse(completedAt);
-  assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: true }, start + 47 * 3600000), true);
-  assert.equal(isTicketWindowOpen({ completedAt, status: 'REFUNDED', isTicketWindowOpen: true }, start + 49 * 3600000), false);
+  assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: true }, start + 23 * 3600000), true);
+  assert.equal(isTicketWindowOpen({ completedAt, status: 'REFUNDED', isTicketWindowOpen: true }, start + 25 * 3600000), false);
   assert.equal(isTicketWindowOpen({ completedAt: null, status: 'COMPLETED', isTicketWindowOpen: true }, start), false);
   assert.equal(isTicketWindowOpen({ completedAt, status: 'COMPLETED', isTicketWindowOpen: false }, start), false);
 });

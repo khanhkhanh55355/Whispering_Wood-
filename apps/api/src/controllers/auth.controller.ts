@@ -18,6 +18,7 @@ export async function login(req: Request, res: Response) {
       ip: requestClientIp(req),
       turnstileToken: req.get('x-turnstile-token'),
       totpCode: req.body.totpCode,
+      recoveryCode: req.body.recoveryCode,
     }),
   );
 }
@@ -62,7 +63,20 @@ export async function setupTotp(req: Request, res: Response) {
   res.json({ success: true, data: await service.setupTotp(req.user!) });
 }
 export async function confirmTotp(req: Request, res: Response) {
-  respondSession(res, await service.confirmTotp(req.user!, req.body.code));
+  const result = await service.confirmTotp(req.user!, req.body.code);
+  res
+    .cookie('accessToken', result.accessToken, sessionCookieOptions(result.accessToken))
+    .json({ success: true, data: { user: result.user, recoveryCodes: result.recoveryCodes } });
+}
+export async function regenerateRecoveryCodes(req: Request, res: Response) {
+  const result = await service.regenerateRecoveryCodes(
+    req.user!,
+    req.body.currentPassword,
+    req.body.code,
+  );
+  res
+    .cookie('accessToken', result.accessToken, sessionCookieOptions(result.accessToken))
+    .json({ success: true, data: { user: result.user, recoveryCodes: result.recoveryCodes } });
 }
 export async function disableTotp(req: Request, res: Response) {
   respondSession(

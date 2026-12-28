@@ -2,6 +2,7 @@ import type { Request, Response, RequestHandler } from 'express';
 import * as service from '../services/staff.service';
 import { completeOrder } from '../services/loyalty.service';
 import { AppError } from '../lib/errors';
+import { prisma } from '../lib/prisma';
 import {
   staffOrderQuery,
   staffInventoryQuery,
@@ -29,7 +30,18 @@ export async function orders(req: Request, res: Response) {
   res.json({ success: true, ...(await service.orders(staffOrderQuery.parse(req.query))) });
 }
 export async function exportOrders(req: Request, res: Response) {
-  const buffer = await service.exportOrdersCsv(staffOrderQuery.parse(req.query));
+  const query = staffOrderQuery.parse(req.query);
+  const buffer = await service.exportOrdersCsv(query);
+  await prisma.auditLog.create({
+    data: {
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      action: 'ORDERS_EXPORTED',
+      entityType: 'Order',
+      entityId: 'export',
+      afterJson: JSON.parse(JSON.stringify(query)),
+    },
+  });
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="whispering-orders.csv"');
   res.send(buffer);

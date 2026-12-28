@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -84,7 +85,7 @@ describe('Catalog and Excel (TC-12)', () => {
       },
     });
     if (variantId) await prisma.inventoryLog.deleteMany({ where: { variantId } });
-    if (adminId) await prisma.auditLog.deleteMany({ where: { actorId: adminId } });
+    if (adminId) await cleanupAuditLogs({ actorId: adminId });
     if (productId) await prisma.product.deleteMany({ where: { id: productId } });
     if (adminId) await prisma.user.deleteMany({ where: { id: adminId } });
   });

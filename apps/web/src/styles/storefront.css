@@ -88,7 +88,7 @@
 .ww-filter h2 { margin-bottom: 12px; font-size: 18px; font-weight: 700; }
 .ww-filter-form { display: grid; gap: 14px; min-width: 0; }
 .ww-filter-group { display: grid; gap: 6px; min-width: 0; }
-.ww-filter-group-title { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent-gold); }
+.ww-filter-group-title { font-size: 13px; font-weight: 700; color: var(--accent-gold); }
 .ww-filter-group-title[data-tone="celestial"] { color: var(--accent-celestial); }
 .ww-filter-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .ww-filter-chips[data-cols="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -116,7 +116,7 @@
 .ww-filter-chip[aria-pressed="true"] {
   background: var(--pill-gold-bg);
   color: var(--accent-gold);
-  box-shadow: inset 2px 0 0 var(--accent-gold);
+  border-color: var(--accent-gold);
 }
 .ww-filter-check { font-size: 11px; line-height: 1; flex-shrink: 0; }
 .ww-filter-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 4px; }
@@ -316,7 +316,6 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 [data-theme="light"] .ww-shell .ww-text-link { color: var(--accent-celestial); }
 [data-theme="light"] .ww-shell .ww-text-link:hover { color: var(--accent-gold); }
 [data-theme="light"] .ww-shell .ww-error { color: var(--accent-error); }
-[data-theme="light"] .ww-shell p.ww-error { box-shadow: inset 3px 0 var(--accent-error); padding-inline-start: 12px; }
 
 .ww-thumbnail[aria-pressed="true"] { background: var(--card-media-bg-end); }
 
@@ -490,7 +489,6 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 .ww-shell .ww-nav .ww-nav-dropdown-item[data-active="true"] {
   background: var(--pill-gold-bg);
   color: var(--accent-gold);
-  box-shadow: inset 2px 0 0 var(--accent-gold);
 }
 .ww-nav-dropdown--contact {
   gap: 8px;
@@ -782,7 +780,6 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   padding: 14px 16px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
-  border-left: 3px solid var(--accent-gold);
   display: grid;
   gap: 8px;
 }
@@ -2208,9 +2205,7 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   padding: 6px 14px;
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.9rem;
 }
 
 .ww-member-tier[data-vip="true"] {

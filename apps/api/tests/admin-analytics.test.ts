@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID, randomInt } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -60,7 +61,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   vi.useRealTimers();
-  await prisma.auditLog.deleteMany({ where: { actorId: { in: users } } });
+  await cleanupAuditLogs({ actorId: { in: users } });
   await prisma.refundRecord.deleteMany({ where: { orderId: { in: orders } } });
   await prisma.paymentTransaction.deleteMany({ where: { orderId: { in: orders } } });
   await prisma.order.deleteMany({ where: { id: { in: orders } } });

@@ -527,12 +527,12 @@ test('luxury P1 & P3 upgrades: search zero-state, PDP accordions + sticky bar, V
   await expect(page.locator('.ww-cart-drawer .ww-drawer-line-thumb img').first()).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // 3. Live Chat 3 Quick Prompts (3rd prompt omits 48h)
+  // 3. Live Chat 3 Quick Prompts (3rd prompt omits 24h/48h)
   await page.locator('.ww-chat button[aria-expanded="false"]').click();
   const prompts = page.locator('.ww-chat-prompts .ww-chat-prompt-btn');
   await expect(prompts).toHaveCount(3);
   await expect(prompts.nth(2)).toContainText('Hỗ trợ đơn hàng & bảo hành');
-  await expect(prompts.nth(2)).not.toContainText(/48/);
+  await expect(prompts.nth(2)).not.toContainText(/24|48/);
   await prompts.nth(0).click();
   await expect(page.locator('.ww-chat-messages')).toContainText('Tư vấn chọn bộ bài phù hợp');
   await page.keyboard.press('Escape');

@@ -63,7 +63,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
             setMessages(previous => previous.some(message => message.id === result.data.id) ? previous : [...previous, result.data]); attachments.clear();
           }
           element.reset();
-        } catch (cause) { if (cause instanceof AppError) { setError(cause); if (cause.code === 'TICKET_WINDOW_EXPIRED_48H') setExpired(true); } }
+        } catch (cause) { if (cause instanceof AppError) { setError(cause); if (cause.code === 'TICKET_WINDOW_EXPIRED_24H') setExpired(true); } }
         finally { setBusy(false); }
       }}>
         {!ticket && <Input label={t('subject')} name="subject" maxLength={255} required />}

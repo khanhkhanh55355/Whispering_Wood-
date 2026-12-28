@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
 import express from 'express';
@@ -136,7 +137,7 @@ afterAll(async () => {
   await prisma.refundRecord.deleteMany({ where: { orderId: { in: orders } } });
   await prisma.paymentTransaction.deleteMany({ where: { orderId: { in: orders } } });
   await prisma.order.deleteMany({ where: { id: { in: orders } } });
-  await prisma.auditLog.deleteMany({ where: { actorId: { in: [member.id, admin.id] } } });
+  await cleanupAuditLogs({ actorId: { in: [member.id, admin.id] } });
   await prisma.inventoryLog.deleteMany({ where: { variantId: { in: variants.map((v) => v.id) } } });
   await prisma.combo.deleteMany({ where: { slug: `step4-${suffix}` } });
   await prisma.product.delete({ where: { id: productId } });

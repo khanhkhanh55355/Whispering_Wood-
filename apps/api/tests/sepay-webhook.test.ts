@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomInt, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -172,7 +173,7 @@ describe('SEPay webhook', () => {
         where: { orderId: { in: [pending.id, expired.id] } },
       });
       await prisma.order.deleteMany({ where: { id: { in: [pending.id, expired.id] } } });
-      await prisma.auditLog.deleteMany({ where: { actorId: admin.id } });
+      await cleanupAuditLogs({ actorId: admin.id });
       await prisma.user.delete({ where: { id: admin.id } });
     }
   });

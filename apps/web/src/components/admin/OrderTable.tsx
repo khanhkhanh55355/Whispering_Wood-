@@ -1,8 +1,16 @@
 "use client";
+import type { MouseEvent } from "react";
+import { ChevronRight } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge, orderStatusTone, paymentStatusTone } from "./ErpUi";
 import type { StaffOrder } from "@/types/support.types";
+
+const INTERACTIVE_SELECTOR = "a, button, input, select, textarea, label, [role='button']";
+
+function isInteractiveTarget(target: EventTarget | null) {
+  return target instanceof Element && Boolean(target.closest(INTERACTIVE_SELECTOR));
+}
 
 export type OrderQuickActionKind =
   | "confirm"
@@ -107,10 +115,17 @@ export function OrderTable({
               : null;
             const busy = busyOrderId === order.id;
             const selectable = showBulkSelect && order.status === "PAID";
+            const handleRowClick = (event: MouseEvent<HTMLTableRowElement>) => {
+              if (isInteractiveTarget(event.target)) return;
+              if (window.getSelection()?.toString()) return;
+              onSelect(order);
+            };
             return (
               <tr
                 key={order.id}
+                data-clickable="true"
                 data-highlighted={highlightedOrderId === order.id ? "true" : undefined}
+                onClick={handleRowClick}
               >
                 {showBulkSelect && (
                   <td className="erp-col-check">
@@ -123,7 +138,12 @@ export function OrderTable({
                     />
                   </td>
                 )}
-                <td>{order.orderCode}</td>
+                <td>
+                  <span className="erp-row-code">
+                    <span>{order.orderCode}</span>
+                    <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
+                  </span>
+                </td>
                 <td>
                   {order.customerName}
                   <br />

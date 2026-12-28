@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import express from 'express';
@@ -90,7 +91,7 @@ describe('RBAC and accounts', () => {
     await prisma.authToken.deleteMany({ where: { userId: { in: ids } } });
     await prisma.paymentTransaction.deleteMany({ where: { order: { userId: { in: ids } } } });
     await prisma.order.deleteMany({ where: { userId: { in: ids } } });
-    await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } });
+    await cleanupAuditLogs({ actorId: { in: ids } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
     await prisma.$disconnect();
   });

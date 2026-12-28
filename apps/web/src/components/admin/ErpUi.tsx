@@ -18,7 +18,7 @@ export function StatusBadge({
 }) {
   return (
     <span className="erp-status-badge" data-tone={tone}>
-      <span className="erp-status-dot" aria-hidden="true" />
+      {tone !== "neutral" && <span className="erp-status-dot" aria-hidden="true" />}
       <span>{children}</span>
     </span>
   );
@@ -64,10 +64,6 @@ export function ErpTabs<T extends string>({
 export function orderStatusTone(status: OrderStatus): StatusTone {
   switch (status) {
     case "PAID":
-    case "CONFIRMED":
-    case "SHIPPING":
-    case "COMPLETED":
-      return "celestial";
     case "PENDING_PAYMENT":
     case "WAITING_RESTOCK":
     case "PACKING":
@@ -79,6 +75,9 @@ export function orderStatusTone(status: OrderStatus): StatusTone {
     case "CANCELLED_BY_USER":
     case "CANCELLED_BY_ADMIN":
       return "error";
+    case "CONFIRMED":
+    case "SHIPPING":
+    case "COMPLETED":
     default:
       return "neutral";
   }
@@ -86,8 +85,6 @@ export function orderStatusTone(status: OrderStatus): StatusTone {
 
 export function paymentStatusTone(status: PaymentStatus): StatusTone {
   switch (status) {
-    case "PAID":
-      return "celestial";
     case "UNPAID":
       return "gold";
     case "PARTIALLY_REFUNDED":
@@ -95,6 +92,7 @@ export function paymentStatusTone(status: PaymentStatus): StatusTone {
       return "rose";
     case "RECONCILING":
       return "error";
+    case "PAID":
     default:
       return "neutral";
   }
@@ -102,14 +100,13 @@ export function paymentStatusTone(status: PaymentStatus): StatusTone {
 
 export function stockModeTone(mode: StockMode): StatusTone {
   switch (mode) {
-    case "IN_STOCK":
-      return "celestial";
     case "ORDER":
       return "gold";
     case "PRE_ORDER":
       return "rose";
     case "OUT_OF_STOCK":
       return "error";
+    case "IN_STOCK":
     default:
       return "neutral";
   }
@@ -118,12 +115,11 @@ export function stockModeTone(mode: StockMode): StatusTone {
 export function ticketStatusTone(status: TicketStatus): StatusTone {
   switch (status) {
     case "OPEN":
-    case "RESOLVED":
       return "celestial";
     case "IN_PROGRESS":
       return "gold";
+    case "RESOLVED":
     case "CLOSED":
-      return "neutral";
     default:
       return "neutral";
   }
@@ -195,8 +191,10 @@ export function Pager({
         onClick={() => onPage(page - 1)}
       >
         {copy("erp40")}</Button>
-      <span>
-        {copy("erp41")}{" "}{page} · {total} {copy("erp42")}</span>
+      <span className="erp-pager-meta">
+        <span>{copy("erp41")} {page}</span>
+        <span>{total} {copy("erp42")}</span>
+      </span>
       <Button
         variant="secondary"
         disabled={page * limit >= total}

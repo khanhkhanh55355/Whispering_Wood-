@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { selfCancel } from '../src/services/orders.service';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
@@ -96,6 +97,7 @@ describe('Pricing and discounts', () => {
       CLOUDINARY_UPLOAD_PRESET: 'fixture-signed-preset',
       ORIGIN_VERIFY_SECRET: 'test-only-origin-key-32-characters',
       JWT_ACCESS_SECRET: 'test-only-strong-key-32-characters-long',
+      TOTP_ENCRYPTION_KEY: 'test-only-totp-key-32-characters-long',
       SEPAY_WEBHOOK_SECRET: 'test-only-payment-key-32-characters',
       SEPAY_BANK_CODE: 'MBBank',
       SEPAY_ACCOUNT_NUMBER: '123456789',
@@ -420,7 +422,7 @@ describe('Pricing and discounts', () => {
         .send({ ...checkout(standardId), voucherCode: voucherCodes[1] });
       expect(next.status).toBe(201);
     } finally {
-      await prisma.auditLog.deleteMany({ where: { actorId: admin.id } });
+      await cleanupAuditLogs({ actorId: admin.id });
       await prisma.user.delete({ where: { id: admin.id } });
     }
   });

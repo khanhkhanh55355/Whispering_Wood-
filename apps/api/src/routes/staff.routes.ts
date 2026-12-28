@@ -7,6 +7,7 @@ import * as supportSchema from '../validators/support.schema';
 import { idParams } from '../validators/auth.schema';
 import { requireAuth } from '../middlewares/auth.middleware';
 import { requireRole } from '../middlewares/rbac.middleware';
+import { exportRateLimit } from '../middlewares/rateLimit.middleware';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 export const staffRouter = Router();
 staffRouter.use(requireAuth, requireRole('STAFF'));
@@ -19,6 +20,7 @@ staffRouter.get(
 );
 staffRouter.get(
   '/orders/export',
+  exportRateLimit,
   validate(schema.staffOrderQuery, 'query'),
   asyncHandler(controller.exportOrders),
 );

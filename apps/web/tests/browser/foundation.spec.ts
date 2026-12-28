@@ -141,9 +141,9 @@ test('member chat uses the account session and never sends the guest token', asy
   const chat = page.getByRole('region', { name: 'Hỗ trợ', exact: true }); await chat.getByLabel('Tin nhắn', { exact: true }).fill('Xin chào'); await chat.getByRole('button', { name: 'Gửi', exact: true }).click(); await expect(chat.getByText('Xin chào', { exact: true })).toBeVisible();
   expect(calls.find(call => call.path === '/support/live-chat/messages' && call.method === 'POST')?.headers['x-guest-chat-token']).toBeUndefined();
 });
-for (const hours of [47, 49]) test(`order ticket respects the original completion timestamp at ${hours}h after refund`, async ({ page }) => {
+for (const hours of [23, 25]) test(`order ticket respects the original completion timestamp at ${hours}h after refund`, async ({ page }) => {
   const calls = await mockApi(page, { completedHours: hours, attachments: 10 }); await page.goto('/tra-cuu-don'); await page.getByLabel('Mã đơn hàng', { exact: true }).fill('WW123'); await page.getByLabel('SĐT hoặc email đặt hàng', { exact: true }).fill('guest@example.test'); await page.getByRole('button', { name: 'Tra cứu đơn', exact: true }).click();
-  if (hours === 49) { await expect(page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true })).toBeDisabled(); await expect(page.getByText(/Đơn đã qua 48 giờ/).first()).toBeVisible(); await expect(page.getByRole('link', { name: 'Nhắn Fanpage', exact: true }).first()).toBeVisible(); return; }
+  if (hours === 25) { await expect(page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true })).toBeDisabled(); await expect(page.getByText(/Đơn đã qua 24 giờ/).first()).toBeVisible(); await expect(page.getByRole('link', { name: 'Nhắn Fanpage', exact: true }).first()).toBeVisible(); return; }
   await page.getByRole('button', { name: 'Hỗ trợ theo đơn hàng', exact: true }).click(); const dialog = page.getByRole('dialog'); await expect(dialog).toBeVisible();
   {
     await dialog.getByLabel('Tiêu đề yêu cầu').fill('Hỏi đơn hàng'); await dialog.getByLabel('Tin nhắn', { exact: true }).fill('Mình cần hỗ trợ'); await dialog.getByRole('button', { name: 'Gửi yêu cầu hỗ trợ' }).click(); await expect(dialog.getByText(/TK123/)).toBeVisible(); await expect(dialog.getByLabel('Ảnh / video')).toBeDisabled();
@@ -165,7 +165,7 @@ test('network and guest-order popups offer recovery, maintenance/forbidden route
 import { assertPolish } from './polish.assertions';
 test('support and recovery popups retain square controls, neutral borders and glass in both themes', async ({ page }) => {
   test.setTimeout(180000);
-  await mockApi(page, { completedHours: 47 });
+  await mockApi(page, { completedHours: 23 });
   await page.goto('/dang-nhap');
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });

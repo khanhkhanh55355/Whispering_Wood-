@@ -30,7 +30,7 @@ const conversationView = (value: SupportConversation) => {
 };
 export const ticketWindowOpen = (order: { status: string; completedAt: Date | null }) =>
   order.completedAt
-    ? Date.now() - order.completedAt.getTime() <= 48 * 3600000
+    ? Date.now() - order.completedAt.getTime() <= 24 * 3600000
     : order.status !== 'COMPLETED';
 function customerRole(user?: User) {
   if (user && (user.role !== 'MEMBER' || user.mustChangePassword))
@@ -232,8 +232,8 @@ export async function createTicket(
       if (!ticketWindowOpen(order))
         throw new AppError(
           400,
-          'TICKET_WINDOW_EXPIRED_48H',
-          'Đơn đã qua 48 giờ hỗ trợ; vui lòng liên hệ Fanpage hoặc Live Chat.',
+          'TICKET_WINDOW_EXPIRED_24H',
+          'Đơn đã qua 24 giờ hỗ trợ; vui lòng liên hệ Fanpage hoặc Live Chat.',
         );
       const [total, open] = await Promise.all([
         tx.supportConversation.count({ where: { orderId: order.id, type: 'ORDER_TICKET' } }),

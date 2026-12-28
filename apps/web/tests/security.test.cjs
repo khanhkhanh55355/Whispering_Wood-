@@ -9,14 +9,31 @@ function config() {
  loaded._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
  return loaded.exports.default('phase-production-build');
 }
-test('HTML routes receive restrictive browser headers including CSP and framing protection', async () => {
- const rules = await config().headers?.();
- assert.ok(Array.isArray(rules));
- const headers = Object.fromEntries(rules.find(r => r.source === '/:path*').headers.map(h => [h.key, h.value]));
- assert.equal(headers['X-Frame-Options'], 'DENY');
- assert.match(headers['Content-Security-Policy'], /frame-ancestors 'none'/);
- assert.match(headers['Content-Security-Policy'], /https:\/\/challenges.cloudflare.com/);
- assert.match(headers['Strict-Transport-Security'], /max-age=/);
+test('HTML routes receive restrictive browser headers including CSP, COOP/CORP, and framing protection', async () => {
+ const prevNodeEnv = process.env.NODE_ENV;
+ process.env.NODE_ENV = 'production';
+ try {
+  const cfg = config();
+  assert.equal(cfg.productionBrowserSourceMaps, false);
+  const rules = await cfg.headers?.();
+  assert.ok(Array.isArray(rules));
+  const headers = Object.fromEntries(rules.find(r => r.source === '/:path*').headers.map(h => [h.key, h.value]));
+  assert.equal(headers['X-Frame-Options'], 'DENY');
+  assert.equal(headers['Cross-Origin-Opener-Policy'], 'same-origin-allow-popups');
+  assert.equal(headers['Cross-Origin-Resource-Policy'], 'same-site');
+  assert.equal(headers['X-Permitted-Cross-Domain-Policies'], 'none');
+  assert.match(headers['Content-Security-Policy'], /frame-ancestors 'none'/);
+  assert.match(headers['Content-Security-Policy'], /https:\/\/challenges.cloudflare.com/);
+  assert.match(headers['Content-Security-Policy'], /upgrade-insecure-requests/);
+  assert.match(headers['Strict-Transport-Security'], /max-age=/);
+ } finally {
+  process.env.NODE_ENV = prevNodeEnv;
+ }
+});
+test('middleware attaches X-Robots-Tag noindex/nofollow/noarchive on /admin routes only', () => {
+ const src = fs.readFileSync(require('node:path').resolve('src/middleware.ts'), 'utf8');
+ assert.match(src, /startsWith\(['"]\/admin['"]\)/);
+ assert.match(src, /X-Robots-Tag.*noindex, nofollow, noarchive/);
 });
 test('optional staging proxy preserves the API prefix and uses the configured upstream only', async () => {
  process.env.API_PROXY_TARGET = 'https://staging-api.example';

@@ -149,6 +149,7 @@ export async function changeAccount(
               totpSecretEnc: null,
               totpEnabledAt: null,
               totpLastUsedStep: null,
+              totpRecoveryHashes: [],
               googleId: null,
               isDeleted: true,
               deletedAt: new Date(),
@@ -259,6 +260,7 @@ export async function resetStaffTotp(actor: User, id: string, reason: string) {
         totpSecretEnc: null,
         totpEnabledAt: null,
         totpLastUsedStep: null,
+        totpRecoveryHashes: [],
         tokenVersion: { increment: 1 },
       },
     });

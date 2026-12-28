@@ -16,6 +16,7 @@ export function ErpLogin() {
   const router = useRouter();
   const form = useAuthForm();
   const [needTotp, setNeedTotp] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(false);
   const change = user?.role !== "MEMBER" && user?.mustChangePassword;
   return (
     <section className="erp-panel erp-form">
@@ -41,8 +42,11 @@ export function ErpLogin() {
             if (!change && !isValidEmail(email))
               failValidation("Email không đúng định dạng.");
             const totpCode = String(data.get("totpCode") ?? "").trim();
-            if (!change && needTotp && !/^\d{6}$/.test(totpCode))
+            const recoveryCode = String(data.get("recoveryCode") ?? "").trim();
+            if (!change && needTotp && !useRecovery && !/^\d{6}$/.test(totpCode))
               failValidation(copy("erpTotpCodeHint"));
+            if (!change && needTotp && useRecovery && !/^[2-9A-HJ-NP-Za-hj-np-z]{4}[-\s]?[2-9A-HJ-NP-Za-hj-np-z]{4}$/.test(recoveryCode))
+              failValidation(copy("erpTotpRecoveryInputHint"));
             let result;
             try {
               result = change
@@ -53,7 +57,8 @@ export function ErpLogin() {
                 : await authApi.login({
                     email,
                     password,
-                    ...(totpCode ? { totpCode } : {}),
+                    ...(!useRecovery && totpCode ? { totpCode } : {}),
+                    ...(useRecovery && recoveryCode ? { recoveryCode } : {}),
                   });
             } catch (err) {
               if (err instanceof AppError && err.code === "TOTP_REQUIRED") {
@@ -70,6 +75,7 @@ export function ErpLogin() {
               );
             }
             setNeedTotp(false);
+            setUseRecovery(false);
             acceptSession(result.data);
             if (!result.data.user.mustChangePassword) router.replace("/admin");
           });
@@ -103,16 +109,36 @@ export function ErpLogin() {
           required
         />
         {!change && needTotp && (
-          <Input
-            label={copy("erpTotpCodeLabel")}
-            name="totpCode"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            hint={copy("erpTotpCodeHint")}
-            required
-          />
+          <>
+            {useRecovery ? (
+              <Input
+                label={copy("erpTotpRecoveryLabel")}
+                name="recoveryCode"
+                autoComplete="off"
+                maxLength={12}
+                hint={copy("erpTotpRecoveryInputHint")}
+                required
+              />
+            ) : (
+              <Input
+                label={copy("erpTotpCodeLabel")}
+                name="totpCode"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                hint={copy("erpTotpCodeHint")}
+                required
+              />
+            )}
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setUseRecovery((v) => !v)}
+            >
+              {useRecovery ? copy("erpTotpUseCode") : copy("erpTotpUseRecovery")}
+            </Button>
+          </>
         )}
         <ErpState error={form.error} />
         <Button type="submit" state={form.busy ? "loading" : "default"}>

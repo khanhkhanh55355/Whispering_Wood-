@@ -46,8 +46,8 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-button[data-variant="secondary"] { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border-subtle); }
 .ww-button[data-variant="secondary"]:hover { background: var(--bg-hover); }
 .ww-button:disabled { cursor: not-allowed; opacity: .55; }
-.ww-button[data-state="error"], .ww-input[data-state="error"] { box-shadow: inset 3px 0 var(--accent-error); }
-.ww-button[data-state="success"], .ww-input[data-state="success"] { box-shadow: inset 3px 0 var(--accent-celestial); }
+.ww-button[data-state="error"], .ww-input[data-state="error"] { border-color: var(--accent-error); }
+.ww-button[data-state="success"], .ww-input[data-state="success"] { border-color: var(--accent-celestial); }
 .ww-button[data-state="loading"], .ww-input[data-state="loading"] { cursor: wait; }
 .ww-spinner { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ww-spin .8s linear infinite; }
 @keyframes ww-spin { to { transform: rotate(360deg); } }
@@ -66,6 +66,8 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-modal[data-size="lg"] { width: min(860px, calc(100% - 24px)); }
 .ww-modal[data-size="xl"] { width: min(1040px, calc(100% - 24px)); }
 .ww-modal::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }
+.ww-modal[data-suspended="true"] { visibility: hidden; opacity: 0; pointer-events: none; }
+.ww-modal[data-suspended="true"]::backdrop { opacity: 0; backdrop-filter: none; }
 .ww-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
 .ww-modal-heading h2 { font-size: 28px; line-height: 1.1; }
 .ww-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
@@ -116,7 +118,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-chat-intro { margin: 0; font-size: 13.5px; font-weight: 400; line-height: 1.5; color: var(--text-secondary); }
 .ww-chat-empty-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--text-muted); }
 .ww-message { margin: 0; padding: 10px 12px; max-width: 88%; background: var(--bg-elevated); overflow-wrap: anywhere; white-space: pre-wrap; font-size: 13.5px; line-height: 1.48; align-self: flex-start; }
-.ww-message[data-sender="CUSTOMER"] { align-self: flex-end; background: var(--bg-surface); border: 1px solid var(--border-subtle); box-shadow: inset -2px 0 0 var(--accent-gold); }
+.ww-message[data-sender="CUSTOMER"] { align-self: flex-end; background: var(--bg-surface); border: 1px solid var(--border-subtle); }
 .ww-message p { margin: 0; }
 .ww-message time { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11px; }
 .ww-message a { display: inline-flex; min-height: 36px; align-items: center; color: var(--accent-celestial); font-size: 12.5px; text-decoration: none; }
@@ -144,7 +146,7 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 button, input, select, textarea, [role="button"], .ww-button, .ww-badge, .ww-modal { border-radius: 0; }
 button, select, textarea, input:not([type="checkbox"]):not([type="radio"]), [role="button"], .ww-badge { border: 1px solid var(--border-subtle); }
 button:hover, .ww-button:hover, [role="button"]:hover, input:not([type="checkbox"]):not([type="radio"]):hover, select:hover, textarea:hover { border-color: var(--accent-gold); }
-[aria-invalid="true"] { box-shadow: inset 3px 0 var(--accent-error); }
+[aria-invalid="true"] { border-color: var(--accent-error); }
 .ww-auth > :is(div, section), .ww-auth-panel, .ww-footer, .ww-modal { -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
 .ww-auth > :is(div, section) { padding: 28px; background: var(--surface-glass); border: 1px solid var(--border-subtle); }
 .ww-modal { background: var(--surface-glass); }
@@ -184,10 +186,6 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
   0% { background-position: 200% 0; }
   100% { background-position: -200% 0; }
 }
-@keyframes ww-pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(1.28); }
-}
 @keyframes ww-toast-in {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -220,12 +218,11 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
   animation: ww-msg-in 180ms ease-out both;
 }
 .ww-chat-launcher-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   background: var(--accent-celestial);
   flex-shrink: 0;
-  animation: ww-pulse-dot 2.4s ease-in-out infinite;
 }
 
 /* Scroll-reveal (progressive enhancement — never hides above-the-fold) */
@@ -264,7 +261,7 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
 
 /* Copy confirmation micro-feedback */
 .ww-button[data-copied="true"] {
-  box-shadow: inset 3px 0 var(--accent-celestial);
+  border-color: var(--accent-celestial);
   color: var(--accent-celestial);
 }
 
@@ -356,11 +353,11 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
   align-items: center;
   gap: 10px;
   padding: 10px 10px 12px 14px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--accent-celestial);
   border-radius: 0;
   background: var(--bg-surface);
   color: var(--text-primary);
-  box-shadow: var(--card-shadow), inset 3px 0 var(--accent-celestial);
+  box-shadow: var(--card-shadow);
   pointer-events: auto;
   overflow: hidden;
   animation: ww-toast-in 200ms var(--ease-editorial) both;
@@ -373,9 +370,9 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
 .ww-toast[data-exiting="true"] {
   animation: ww-toast-out 180ms ease-in forwards;
 }
-.ww-toast[data-tone="gold"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-gold); }
-.ww-toast[data-tone="rose"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-rose); }
-.ww-toast[data-tone="error"] { box-shadow: var(--card-shadow), inset 3px 0 var(--accent-error); }
+.ww-toast[data-tone="gold"] { border-color: var(--accent-gold); }
+.ww-toast[data-tone="rose"] { border-color: var(--accent-rose); }
+.ww-toast[data-tone="error"] { border-color: var(--accent-error); }
 .ww-toast-icon {
   display: inline-flex;
   align-items: center;

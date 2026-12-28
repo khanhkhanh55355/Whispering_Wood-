@@ -8,7 +8,8 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
-    CLIENT_IP_SOURCE: z.enum(['socket', 'railway', 'proxy']).default('socket'),
+    CLIENT_IP_SOURCE: z.enum(['socket', 'railway', 'proxy', 'cloudflare']).default('socket'),
+    ENFORCE_STAFF_TOTP: z.enum(['true', 'false']).optional(),
     COOKIE_DOMAIN: z
       .string()
       .regex(/^\.?[a-z0-9]+(?:[.-][a-z0-9]+)*$/i)
@@ -122,16 +123,25 @@ export const envSchema = z
         path: ['JWT_ACCESS_SECRET'],
         message: 'Production requires a strong dedicated JWT secret.',
       });
+    if (v.CLIENT_IP_SOURCE === 'cloudflare' && !v.ORIGIN_VERIFY_SECRET) {
+      issue(
+        'ORIGIN_VERIFY_SECRET',
+        'Production with CLIENT_IP_SOURCE=cloudflare requires ORIGIN_VERIFY_SECRET to prevent IP spoofing.',
+      );
+    }
     if (
-      v.TOTP_ENCRYPTION_KEY &&
-      (v.TOTP_ENCRYPTION_KEY.length < 32 ||
-        v.TOTP_ENCRYPTION_KEY.startsWith('change-me') ||
-        v.TOTP_ENCRYPTION_KEY.startsWith('dev-'))
+      !v.TOTP_ENCRYPTION_KEY ||
+      v.TOTP_ENCRYPTION_KEY.length < 32 ||
+      v.TOTP_ENCRYPTION_KEY.startsWith('change-me') ||
+      v.TOTP_ENCRYPTION_KEY.startsWith('replace-with') ||
+      v.TOTP_ENCRYPTION_KEY.startsWith('dev-') ||
+      v.TOTP_ENCRYPTION_KEY === v.JWT_ACCESS_SECRET
     )
       ctx.addIssue({
         code: 'custom',
         path: ['TOTP_ENCRYPTION_KEY'],
-        message: 'Production TOTP_ENCRYPTION_KEY must be at least 32 characters.',
+        message:
+          'Production requires a dedicated TOTP_ENCRYPTION_KEY (>= 32 chars and distinct from JWT_ACCESS_SECRET).',
       });
   });
 
@@ -142,3 +152,9 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+export function isStaffTotpEnforced(): boolean {
+  if (env.ENFORCE_STAFF_TOTP === 'true') return true;
+  if (env.ENFORCE_STAFF_TOTP === 'false') return false;
+  return env.NODE_ENV === 'production';
+}

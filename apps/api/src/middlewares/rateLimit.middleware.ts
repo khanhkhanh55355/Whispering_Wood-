@@ -3,10 +3,17 @@ import type { Request } from 'express';
 import { isIP } from 'node:net';
 import { env } from '../config/env';
 export function requestClientIp(req: Request) {
+  if (env.CLIENT_IP_SOURCE === 'cloudflare') {
+    const cfIp = req.get('cf-connecting-ip')?.trim();
+    const trusted = req.originVerified === true || env.NODE_ENV !== 'production';
+    if (trusted && cfIp && isIP(cfIp)) return cfIp;
+  }
   const forwarded = req.get('x-forwarded-for')?.split(',').at(-1)?.trim();
   if (env.CLIENT_IP_SOURCE === 'proxy' && forwarded && isIP(forwarded)) return forwarded;
   const realIp = req.get('x-real-ip');
-  return env.CLIENT_IP_SOURCE === 'railway' && realIp && isIP(realIp)
+  return (env.CLIENT_IP_SOURCE === 'railway' || env.CLIENT_IP_SOURCE === 'cloudflare') &&
+    realIp &&
+    isIP(realIp)
     ? realIp
     : (req.ip ?? req.socket.remoteAddress ?? 'unknown');
 }
@@ -105,6 +112,14 @@ export const voucherMissRateLimit: import('express').RequestHandler = (req, res,
 export const cancelRateLimit = rateLimit({
   windowMs: 15 * 60_000,
   limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message,
+  keyGenerator: (req) => req.user?.id ?? requestClientIp(req),
+});
+export const exportRateLimit = rateLimit({
+  windowMs: 15 * 60_000,
+  limit: 10,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message,

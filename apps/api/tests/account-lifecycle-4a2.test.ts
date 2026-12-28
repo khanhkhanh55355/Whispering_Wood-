@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -32,7 +33,7 @@ afterEach(async () => {
   });
   await prisma.order.deleteMany({ where: { id: { in: orders } } });
   await prisma.authToken.deleteMany({ where: { userId: { in: users } } });
-  await prisma.auditLog.deleteMany({ where: { actorId: { in: users } } });
+  await cleanupAuditLogs({ actorId: { in: users } });
   await prisma.user.deleteMany({ where: { id: { in: users } } });
   users.length = 0;
   orders.length = 0;

@@ -67,7 +67,7 @@ export const publicOrder = ({
   ...order,
   exchangeRate: order.exchangeRate.toString(),
   isTicketWindowOpen: order.completedAt
-    ? Date.now() - order.completedAt.getTime() <= 48 * 3600000
+    ? Date.now() - order.completedAt.getTime() <= 24 * 3600000
     : order.status !== 'COMPLETED',
 });
 export async function previewOrder(input: BasketInput, user?: User) {

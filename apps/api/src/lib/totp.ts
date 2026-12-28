@@ -9,6 +9,7 @@ import {
 import { env } from '../config/env';
 
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const RECOVERY_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const TOTP_PERIOD_SECONDS = 30;
 const TOTP_DIGITS = 6;
 const TOTP_WINDOW = 1;
@@ -106,8 +107,67 @@ export function verifyTotpCode(
 }
 
 function totpKey(): Buffer {
-  const material = env.TOTP_ENCRYPTION_KEY ?? env.JWT_ACCESS_SECRET;
+  const material = env.TOTP_ENCRYPTION_KEY;
+  if (!material) {
+    if (env.NODE_ENV === 'production') {
+      throw new Error('TOTP_ENCRYPTION_KEY is required in production.');
+    }
+    return createHash('sha256')
+      .update('whispering:totp-secret:v1:')
+      .update(env.JWT_ACCESS_SECRET)
+      .digest();
+  }
   return createHash('sha256').update('whispering:totp-secret:v1:').update(material).digest();
+}
+
+export function generateRecoveryCodes(count = 8): string[] {
+  const codes: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bytes = randomBytes(8);
+    let raw = '';
+    for (let j = 0; j < 8; j++) {
+      raw += RECOVERY_ALPHABET[bytes[j]! % RECOVERY_ALPHABET.length];
+    }
+    codes.push(`${raw.slice(0, 4)}-${raw.slice(4)}`);
+  }
+  return codes;
+}
+
+export function normalizeRecoveryCode(code: string): string {
+  return code
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '');
+}
+
+export function hashRecoveryCode(code: string): string {
+  return createHmac('sha256', totpKey())
+    .update('whispering:totp-recovery:v1:')
+    .update(normalizeRecoveryCode(code))
+    .digest('hex');
+}
+
+export function verifyAndConsumeRecoveryCode(
+  code: string,
+  storedHashes: string[],
+): { matched: boolean; remainingHashes: string[] } {
+  const normalized = normalizeRecoveryCode(code);
+  if (!/^[2-9A-HJ-NP-Z]{8}$/.test(normalized) || storedHashes.length === 0) {
+    return { matched: false, remainingHashes: storedHashes };
+  }
+  const candidate = Buffer.from(hashRecoveryCode(normalized), 'utf8');
+  let matchedIndex = -1;
+  for (let i = 0; i < storedHashes.length; i++) {
+    const stored = Buffer.from(storedHashes[i]!, 'utf8');
+    if (stored.length === candidate.length && timingSafeEqual(stored, candidate)) {
+      matchedIndex = i;
+    }
+  }
+  if (matchedIndex === -1) return { matched: false, remainingHashes: storedHashes };
+  return {
+    matched: true,
+    remainingHashes: storedHashes.filter((_, idx) => idx !== matchedIndex),
+  };
 }
 
 export function encryptTotpSecret(secret: string): string {

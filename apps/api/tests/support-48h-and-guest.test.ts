@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import { createHash } from 'node:crypto';
 import jwt from 'jsonwebtoken';
@@ -12,7 +13,7 @@ import { lookupRateLimit } from '../src/middlewares/rateLimit.middleware';
 const app = createApp();
 const suffix = randomUUID();
 const orderStamp = Date.now();
-const orderCodes = [`WW${orderStamp}47`, `WW${orderStamp}49`];
+const orderCodes = [`WW${orderStamp}23`, `WW${orderStamp}25`];
 const conversationIds: string[] = [];
 describe('Transactional email templates', () => {
   it('renders customer-facing Vietnamese content without exposing internal payload keys', async () => {
@@ -70,7 +71,7 @@ describe('Transactional email templates', () => {
 });
 describe('Guest support and ticket window', () => {
   beforeAll(async () => {
-    for (const [index, hours] of [47, 49].entries())
+    for (const [index, hours] of [23, 25].entries())
       await prisma.order.create({
         data: {
           orderCode: orderCodes[index]!,
@@ -139,7 +140,7 @@ describe('Guest support and ticket window', () => {
       ).status,
     ).toBe(401);
   });
-  it('TC-13: creates a verified Guest ticket at hour47 and refuses hour49 with exact code', async () => {
+  it('TC-13: creates a verified Guest ticket at hour23 and refuses hour25 with exact code', async () => {
     const body = {
       contact: '0909123456',
       subject: 'Cần hỗ trợ đơn hàng',
@@ -154,7 +155,7 @@ describe('Guest support and ticket window', () => {
       .post('/api/v1/support/tickets')
       .send({ ...body, orderCode: orderCodes[1] });
     expect(late.status).toBe(400);
-    expect(late.body.error.code).toBe('TICKET_WINDOW_EXPIRED_48H');
+    expect(late.body.error.code).toBe('TICKET_WINDOW_EXPIRED_24H');
     expect(
       await prisma.supportConversation.count({ where: { order: { orderCode: orderCodes[1] } } }),
     ).toBe(0);
@@ -324,7 +325,7 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     await prisma.pointTransaction.deleteMany({ where: { userId: { in: ownerIds } } });
     await prisma.refundRecord.deleteMany({ where: { orderId: { in: orderIds } } });
     await prisma.paymentTransaction.deleteMany({ where: { orderId: { in: orderIds } } });
-    await prisma.auditLog.deleteMany({ where: { actorId: { in: ownerIds } } });
+    await cleanupAuditLogs({ actorId: { in: ownerIds } });
     await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
     if (productId) await prisma.product.deleteMany({ where: { id: productId } });
     await prisma.user.deleteMany({ where: { id: { in: ownerIds } } });
@@ -726,17 +727,17 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
       ).status,
     ).toBe(403);
   });
-  it('checks ticket owner and retains the original 48h deadline after REFUNDED', async () => {
+  it('checks ticket owner and retains the original 24h deadline after REFUNDED', async () => {
     const old = await paidOrder({
       status: 'REFUNDED',
-      completedAt: new Date(Date.now() - 49 * 3600000),
+      completedAt: new Date(Date.now() - 25 * 3600000),
     });
     const expired = await request(app)
       .post('/api/v1/support/tickets')
       .set(auth(memberId))
       .send({ orderCode: old.orderCode, subject: 'Hỗ trợ', body: 'Đã qua hạn' });
     expect(expired.status).toBe(400);
-    expect(expired.body.error.code).toBe('TICKET_WINDOW_EXPIRED_48H');
+    expect(expired.body.error.code).toBe('TICKET_WINDOW_EXPIRED_24H');
     expect(
       (await request(app).get(`/api/v1/orders/${old.orderCode}`).set(auth(memberId))).body.data
         .isTicketWindowOpen,
@@ -967,7 +968,7 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     const created = await request(app).post('/api/v1/support/tickets').send({
       orderCode: order.orderCode,
       contact: guestEmail,
-      subject: 'Unbox 48h',
+      subject: 'Unbox 24h',
       body: 'Cần hỗ trợ đơn sau 72h đặt hàng',
     });
     expect(created.status).toBe(201);

@@ -1,4 +1,5 @@
 import { requestTurnstile } from '../turnstile';
+import { requestStepUpTotp } from '../stepUpTotp';
 import type { ApiSuccess, ApiFailure } from '@/types/common.types';
 
 export class AppError extends Error {
@@ -64,6 +65,17 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
     if (adaptiveAction) {
       const token = await requestTurnstile(adaptiveAction);
       if (token) { headers.set('x-turnstile-token', token); return api<T>(path, { ...options, headers, antiBot: '' }); }
+    }
+  }
+  if (result?.error?.code === 'STEP_UP_TOTP_REQUIRED' && !headers.has('x-step-up-totp')) {
+    try {
+      const code = await requestStepUpTotp();
+      if (code) {
+        headers.set('x-step-up-totp', code);
+        return api<T>(path, { ...options, headers, antiBot: '' });
+      }
+    } catch {
+      /* User cancelled step-up prompt; fall through and surface the API error. */
     }
   }
   if (!response.ok || !result || result.success !== true) {

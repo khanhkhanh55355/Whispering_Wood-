@@ -26,9 +26,9 @@ export const CANNED_REPLIES: Record<
       text: "Hàng Order/Đặt trước có thời gian dự kiến ghi rõ trên từng phiên bản (thường 10–14 ngày). Nếu đơn có cả hàng có sẵn và hàng Order, shop giao chung 1 đợt khi đủ hàng.",
     },
     {
-      code: "/48h",
-      label: "Chính sách hỗ trợ 48h",
-      text: "Bạn vui lòng quay video mở hộp liền mạch khi nhận hàng và gửi Ticket hỗ trợ trong vòng 48 giờ kể từ khi đơn hoàn thành để shop xử lý đổi/hỗ trợ nhanh nhất.",
+      code: "/24h",
+      label: "Chính sách bảo hành 24h",
+      text: "Bạn vui lòng quay video mở hộp liền mạch khi nhận hàng và gửi Ticket hỗ trợ trong vòng 24 giờ kể từ khi đơn vị vận chuyển cập nhật giao hàng thành công để shop kiểm tra và thương lượng phương án hỗ trợ nhanh nhất.",
     },
     {
       code: "/tracking",
@@ -53,9 +53,9 @@ export const CANNED_REPLIES: Record<
       text: "Order/Pre-order editions ship according to the listed ETA. Mixed carts ship together once all items arrive.",
     },
     {
-      code: "/48h",
-      label: "48h unboxing support",
-      text: "Please record a continuous unboxing video and open a Support Ticket within 48 hours of order completion so we can assist right away.",
+      code: "/24h",
+      label: "24h unboxing support",
+      text: "Please record a continuous unboxing video and open a Support Ticket within 24 hours of carrier delivery confirmation so we can review and arrange support right away.",
     },
     {
       code: "/tracking",
@@ -76,9 +76,9 @@ export const CANNED_REPLIES: Record<
       text: "预订/代购版本将按页面标注的预计到货时间发货；现货与预订混单将在齐货后一并寄出。",
     },
     {
-      code: "/48h",
-      label: "48小时售后说明",
-      text: "签收时请录制完整开箱视频，并在订单完成后的 48 小时内提交工单以便快速处理。",
+      code: "/24h",
+      label: "24小时售后说明",
+      text: "签收时请录制完整开箱视频，并在快递显示签收成功后的 24 小时内提交工单，以便本店及时核实并协商售后处理方案。",
     },
     {
       code: "/tracking",
@@ -103,9 +103,9 @@ export const CANNED_REPLIES: Record<
       text: "주문/예약 상품은 안내된 예상 입고일에 맞춰 발송되며, 혼합 주문은 모든 상품 입고 후 일괄 배송됩니다.",
     },
     {
-      code: "/48h",
-      label: "48시간 개봉 지원",
-      text: "수령 시 끊김 없는 개봉 영상을 촬영해 주시고 주문 완료 후 48시간 이내에 티켓을 접수해 주세요.",
+      code: "/24h",
+      label: "24시간 개봉 지원",
+      text: "수령 시 끊김 없는 개봉 영상을 촬영해 주시고 택배사 배송 완료 업데이트 후 24시간 이내에 티켓을 접수해 주시면 확인 후 신속히 지원 방안을 협의해 드립니다.",
     },
     {
       code: "/tracking",

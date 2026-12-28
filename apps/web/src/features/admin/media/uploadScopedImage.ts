@@ -1,5 +1,5 @@
 "use client";
-import { Moon, Sparkles, Star, Sun } from "lucide-react";
+import { Moon, Package, Star, Sun } from "lucide-react";
 import { adminApi } from "@/lib/api/admin.api";
 import { AppError, uploadSignedMedia } from "@/lib/api/client";
 import type { AdminMediaScope, AdminMediaSignRequest } from "@/types/admin.types";
@@ -8,7 +8,7 @@ export const ARCHWAY_ITEMS = [
   { code: "TAROT", Icon: Sun },
   { code: "ORACLE", Icon: Moon },
   { code: "LENORMAND", Icon: Star },
-  { code: "OTHER", Icon: Sparkles },
+  { code: "OTHER", Icon: Package },
 ] as const;
 
 export const IMAGE_MIMES = new Set<AdminMediaSignRequest["mimeType"]>([

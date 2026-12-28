@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -61,7 +62,7 @@ describe('Hero banners, category archways and scoped media signing', () => {
     }
     const actorIds = [adminId, staffId].filter(Boolean);
     if (actorIds.length) {
-      await prisma.auditLog.deleteMany({ where: { actorId: { in: actorIds } } });
+      await cleanupAuditLogs({ actorId: { in: actorIds } });
       await prisma.user.deleteMany({ where: { id: { in: actorIds } } });
     }
   });

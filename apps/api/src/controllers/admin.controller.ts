@@ -13,6 +13,7 @@ import { paginationSchema } from '../validators/auth.schema';
 import { catalogPagination } from '../validators/catalog.schema';
 import * as inventory from '../services/inventory.service';
 import * as payments from '../services/sepay.service';
+import { prisma } from '../lib/prisma';
 export async function dashboard(_req: Request, res: Response) {
   res.json({ success: true, data: await service.dashboard() });
 }
@@ -20,7 +21,18 @@ export async function readOrders(req: Request, res: Response) {
   res.json({ success: true, ...(await service.readOrders(adminOrderQuery.parse(req.query))) });
 }
 export async function exportOrders(req: Request, res: Response) {
-  const buffer = await service.exportOrdersCsv(adminOrderQuery.parse(req.query));
+  const query = adminOrderQuery.parse(req.query);
+  const buffer = await service.exportOrdersCsv(query);
+  await prisma.auditLog.create({
+    data: {
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      action: 'ORDERS_EXPORTED',
+      entityType: 'Order',
+      entityId: 'export',
+      afterJson: JSON.parse(JSON.stringify(query)),
+    },
+  });
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', 'attachment; filename="whispering-orders.csv"');
   res.send(buffer);
@@ -331,6 +343,16 @@ export async function importExcel(req: Request, res: Response) {
 export async function exportExcel(req: Request, res: Response) {
   const { format } = exportQuerySchema.parse(req.query);
   const buffer = await inventory.exportInventory(format);
+  await prisma.auditLog.create({
+    data: {
+      actorId: req.user!.id,
+      actorRole: req.user!.role,
+      action: 'INVENTORY_EXPORTED',
+      entityType: 'Inventory',
+      entityId: 'export',
+      afterJson: { format },
+    },
+  });
   res.set(
     'Content-Type',
     format === 'csv'

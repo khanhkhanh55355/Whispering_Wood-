@@ -2,11 +2,14 @@ import { randomUUID, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import { env } from '../config/env';
 import { AppError } from '../lib/errors';
+import { runWithRequestContext } from '../lib/request-context';
+import { requestClientIp } from './rateLimit.middleware';
 
-export const requestId: RequestHandler = (_req, res, next) => {
-  res.locals.requestId = randomUUID();
-  res.setHeader('x-request-id', res.locals.requestId);
-  next();
+export const requestId: RequestHandler = (req, res, next) => {
+  const id = randomUUID();
+  res.locals.requestId = id;
+  res.setHeader('x-request-id', id);
+  runWithRequestContext({ requestId: id, getIp: () => requestClientIp(req) }, () => next());
 };
 export const csrfProtection: RequestHandler = (req, _res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
@@ -34,17 +37,21 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
 };
 
 export const originVerify: RequestHandler = (req, _res, next) => {
+  if (env.ORIGIN_VERIFY_SECRET) {
+    const actual = Buffer.from(req.get('x-origin-verify') ?? '');
+    const expected = Buffer.from(env.ORIGIN_VERIFY_SECRET);
+    if (actual.length === expected.length && timingSafeEqual(actual, expected)) {
+      req.originVerified = true;
+      return next();
+    }
+  }
   if (
     env.NODE_ENV !== 'production' ||
     !env.ORIGIN_VERIFY_SECRET ||
     ['/api/v1/health', '/api/v1/webhooks/sepay'].includes(req.path)
   )
     return next();
-  const actual = Buffer.from(req.get('x-origin-verify') ?? '');
-  const expected = Buffer.from(env.ORIGIN_VERIFY_SECRET);
-  if (actual.length !== expected.length || !timingSafeEqual(actual, expected))
-    return next(new AppError(403, 'ORIGIN_VERIFY_REJECTED', 'Nguồn yêu cầu không hợp lệ.'));
-  next();
+  return next(new AppError(403, 'ORIGIN_VERIFY_REJECTED', 'Nguồn yêu cầu không hợp lệ.'));
 };
 
 function sanitizeInput(value: unknown, depth = 0): unknown {

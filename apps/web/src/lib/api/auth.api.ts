@@ -14,6 +14,7 @@ export const authApi = {
   setupTotp: () => post<A.TotpSetupResult>('/auth/totp/setup'),
   confirmTotp: (body: A.TotpConfirmRequest) => post<A.AuthSession>('/auth/totp/confirm', body, { quiet: true }),
   disableTotp: (body: A.TotpDisableRequest) => post<A.AuthSession>('/auth/totp/disable', body, { quiet: true }),
+  regenerateRecoveryCodes: (body: A.TotpDisableRequest) => post<A.AuthSession>('/auth/totp/recovery-codes', body, { quiet: true }),
   logout: () => post<null>('/auth/logout'),
   me: (quiet = false) => get<A.UserProfile>('/me', undefined, { quiet }),
   updateProfile: (body: A.UpdateProfileRequest) => patch<A.UserProfile>('/me', body),

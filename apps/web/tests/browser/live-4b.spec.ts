@@ -62,7 +62,10 @@ test.afterAll(async () => {
     await db.order.delete({ where: { id: orderId } });
   }
   const ids = [staffId, adminId].filter(Boolean);
-  await db.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: ids } }] } });
+  await db.$transaction(async (tx: typeof db) => {
+    await tx.$executeRaw`SELECT set_config('whispering.allow_audit_delete', 'true', true)`;
+    await tx.auditLog.deleteMany({ where: { OR: [{ actorId: { in: ids } }, { entityId: { in: ids } }] } });
+  });
   await db.user.deleteMany({ where: { id: { in: ids } } });
   await db.$disconnect();
 });

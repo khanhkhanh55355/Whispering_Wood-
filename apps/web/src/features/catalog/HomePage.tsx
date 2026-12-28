@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Moon, Star, Sun, ShieldCheck, Clock, Sparkles } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Moon, Star, Sun, ShieldCheck, Clock, Package, Award } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import { useStoreConfig } from './useStoreConfig';
 import { useResource } from './useResource';
@@ -103,7 +103,7 @@ export function HomePage() {
     ['TAROT', 'tarot', Sun],
     ['ORACLE', 'oracle', Moon],
     ['LENORMAND', 'lenormand', Star],
-    ['OTHER', 'khac', Sparkles],
+    ['OTHER', 'khac', Package],
   ] as const;
 
   const isFirstSlide = safeIndex === 0;
@@ -327,7 +327,7 @@ export function HomePage() {
 
       <ScrollReveal>
         <div className="ww-trust">
-          {[[ShieldCheck, 'authentic'], [Clock, 'reservation'], [Sparkles, 'vipForever']].map(([Icon, key]) => {
+          {[[ShieldCheck, 'authentic'], [Clock, 'reservation'], [Award, 'vipForever']].map(([Icon, key]) => {
             const Symbol = Icon as typeof Sun;
             return (
               <div key={String(key)}>

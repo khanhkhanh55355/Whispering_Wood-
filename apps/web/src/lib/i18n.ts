@@ -31,6 +31,8 @@ export function errorText(locale: Locale, error: Error | null | undefined) {
     INSUFFICIENT_STOCK_FOR_REMATCH: 'rematchUnavailable', INSUFFICIENT_POINTS_FOR_REMATCH: 'rematchUnavailable',
     FILE_TOO_LARGE: 'attachmentHint', TURNSTILE_REQUIRED: 'turnstileTitle', TURNSTILE_REJECTED: 'turnstileTitle', COLLECTOR_REQUIRES_IN_STOCK: 'collectorStockHint', STUDIO_ALREADY_EXISTS: 'studioConflict', INVENTORY_CHANGED_SINCE_DRY_RUN: 'checkSpreadsheetValue',
     TOTP_REQUIRED: 'erpTotpRequired', AUTH_INVALID_TOTP: 'erpTotpInvalid', TOTP_SELF_RESET_FORBIDDEN: 'erpTotpSelfResetError',
+    TOTP_SETUP_REQUIRED: 'erpTotpMandatoryNotice', STEP_UP_TOTP_REQUIRED: 'erpStepUpHint',
+    TICKET_WINDOW_EXPIRED_24H: 'ticketExpired',
   };
   if (specific[code]) return translate(locale, specific[code]);
   if (code === 'NETWORK_ERROR') key = 'networkError';

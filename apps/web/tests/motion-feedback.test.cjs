@@ -113,5 +113,26 @@ test('motion CSS sheets preserve Noctra Woods token discipline and reduced-motio
   for (const [name, css] of [['noctra-woods.css', tokens.replace(/\/\*[\s\S]*?\*\//g, '')], ['globals.css', globals], ['storefront.css', storefront], ['erp.css', erp]]) {
     assert.doesNotMatch(css, /#(?:000000|ffffff|000\b|fff\b)/i, `${name} must not use pure black/white`);
     assert.doesNotMatch(css, /\b(?:lavender|teal)\b/i, `${name} must not introduce lavender/teal`);
+    assert.doesNotMatch(css, /ww-pulse-dot/, `${name} must not use blinking pulse dots`);
+    assert.doesNotMatch(css, /inset\s+-?[23]px\s+0|border-left:\s*3px/, `${name} must not use colored left accent borders`);
   }
+});
+
+test('UI refinement discipline: no decorative Sparkles, non-nesting Modal stack, straight-line square-point analytics', () => {
+  const home = fs.readFileSync(path.join(root, 'src/features/catalog/HomePage.tsx'), 'utf8');
+  const archway = fs.readFileSync(path.join(root, 'src/features/admin/media/uploadScopedImage.ts'), 'utf8');
+  const sidebar = fs.readFileSync(path.join(root, 'src/components/admin/ErpSidebar.tsx'), 'utf8');
+  const modal = fs.readFileSync(path.join(root, 'src/components/ui/Modal.tsx'), 'utf8');
+  const analytics = fs.readFileSync(path.join(root, 'src/components/admin/AnalyticsCharts.tsx'), 'utf8');
+  const orderTable = fs.readFileSync(path.join(root, 'src/components/admin/OrderTable.tsx'), 'utf8');
+
+  assert.doesNotMatch(home, /\bSparkles\b/);
+  assert.doesNotMatch(archway, /\bSparkles\b/);
+  assert.doesNotMatch(sidebar, /erp-nav-num/);
+  assert.match(modal, /openDialogStack/);
+  assert.match(modal, /data-suspended|dataset\.suspended/);
+  assert.match(analytics, /useSearchParams/);
+  assert.match(analytics, /className="analytics-line"/);
+  assert.match(analytics, /className="analytics-point"/);
+  assert.match(orderTable, /data-clickable="true"/);
 });

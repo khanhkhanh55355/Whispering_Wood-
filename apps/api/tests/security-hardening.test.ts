@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { CategoryCode, User } from '@prisma/client';
 import request from 'supertest';
@@ -56,7 +57,7 @@ afterEach(async () => {
     where: { OR: [{ userId: { in: users } }, { orderId: { in: orderIds } }] },
   });
   await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
-  await prisma.auditLog.deleteMany({ where: { actorId: { in: users } } });
+  await cleanupAuditLogs({ actorId: { in: users } });
   await prisma.combo.deleteMany({ where: { id: { in: combos } } });
   await prisma.product.deleteMany({ where: { id: { in: products } } });
   await prisma.studio.deleteMany({ where: { id: { in: studios } } });

@@ -1,3 +1,4 @@
+import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
@@ -333,7 +334,7 @@ describe('Inventory Concurrency, Expiration & Combo (TC-02, TC-03, TC-08)', () =
     } finally {
       if (comboId) await prisma.combo.deleteMany({ where: { id: comboId } });
       await prisma.product.deleteMany({ where: { id: product.id } });
-      await prisma.auditLog.deleteMany({ where: { actorId: admin.id } });
+      await cleanupAuditLogs({ actorId: admin.id });
       await prisma.user.deleteMany({ where: { id: admin.id } });
     }
   });

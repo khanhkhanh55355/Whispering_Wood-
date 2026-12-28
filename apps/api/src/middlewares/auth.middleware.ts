@@ -1,5 +1,6 @@
 ﻿import type { User } from '@prisma/client';
 import type { RequestHandler } from 'express';
+import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
 import { verifyAccessToken } from '../lib/crypto';
@@ -8,17 +9,24 @@ declare global {
   namespace Express {
     interface Request {
       user?: User;
+      originVerified?: boolean;
     }
   }
 }
 export const optionalAuth: RequestHandler = asyncHandler(async (req, _res, next) => {
   const header = req.get('authorization');
-  const token = header
-    ? header.startsWith('Bearer ')
-      ? header.slice(7)
-      : ''
-    : req.cookies?.accessToken;
-  if (!header && !token) {
+  const cookieToken = req.cookies?.accessToken as string | undefined;
+  let token: string | undefined;
+  if (env.NODE_ENV === 'production') {
+    if (header && !cookieToken)
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập không hợp lệ.');
+    token = cookieToken;
+  } else {
+    token = header ? (header.startsWith('Bearer ') ? header.slice(7) : '') : cookieToken;
+  }
+  if (!token) {
+    if (env.NODE_ENV !== 'production' && header)
+      throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Phiên đăng nhập không hợp lệ.');
     next();
     return;
   }

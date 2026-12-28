@@ -43,27 +43,35 @@ function TotpQrSvg({ value, label }: { value: string; label: string }) {
 
 export function TotpSecurityModal({
   open,
+  mandatory = false,
   onClose,
 }: {
   open: boolean;
+  mandatory?: boolean;
   onClose: () => void;
 }) {
   const { t: copy } = useLocale();
   const { user, acceptSession } = useAccount();
   const form = useAuthForm();
   const [setupData, setSetupData] = useState<TotpSetupResult | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const enabled = Boolean(user?.totpEnabled);
 
   if (!open || !user) return null;
+
+  const canClose = !form.busy && (!mandatory || enabled);
 
   return (
     <Modal
       open={open}
       title={copy("erpTotpTitle")}
       onClose={() => {
-        if (!form.busy) {
+        if (canClose) {
           setSetupData(null);
+          setRecoveryCodes(null);
+          setCopied(false);
           setNotice(null);
           onClose();
         }
@@ -74,12 +82,48 @@ export function TotpSecurityModal({
           <StatusBadge tone={enabled ? "celestial" : "gold"}>
             {enabled ? copy("erpTotpEnabled") : copy("erpTotpDisabled")}
           </StatusBadge>
+          {enabled && typeof user.recoveryCodesRemaining === "number" && (
+            <StatusBadge tone={user.recoveryCodesRemaining > 2 ? "neutral" : "gold"}>
+              {copy("erpTotpRecoveryRemaining")}: {user.recoveryCodesRemaining}
+            </StatusBadge>
+          )}
         </div>
+        {mandatory && !enabled && (
+          <p className="erp-panel" role="alert">
+            {copy("erpTotpMandatoryNotice")}
+          </p>
+        )}
         <ErpState error={form.error} />
         {notice && (
           <p className="erp-panel" role="status">
             {notice}
           </p>
+        )}
+
+        {recoveryCodes && recoveryCodes.length > 0 && (
+          <div className="erp-totp-recovery" role="region" aria-label={copy("erpTotpRecoveryTitle")}>
+            <p className="font-semibold text-sm">{copy("erpTotpRecoveryTitle")}</p>
+            <p className="ww-muted text-xs">{copy("erpTotpRecoveryHint")}</p>
+            <ul className="erp-totp-recovery-grid">
+              {recoveryCodes.map((rc) => (
+                <li key={rc}>
+                  <code>{rc}</code>
+                </li>
+              ))}
+            </ul>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                if (typeof navigator !== "undefined" && navigator.clipboard) {
+                  void navigator.clipboard.writeText(recoveryCodes.join("\n"));
+                  setCopied(true);
+                }
+              }}
+            >
+              {copied ? copy("erpTotpRecoveryCopied") : copy("erpTotpRecoveryCopy")}
+            </Button>
+          </div>
         )}
 
         {!enabled && !setupData && (
@@ -90,6 +134,7 @@ export function TotpSecurityModal({
               state={form.busy ? "loading" : "default"}
               onClick={() => {
                 setNotice(null);
+                setRecoveryCodes(null);
                 void form.run(async () => {
                   const res = await authApi.setupTotp();
                   setSetupData(res.data);
@@ -114,6 +159,8 @@ export function TotpSecurityModal({
                 const res = await authApi.confirmTotp({ code });
                 acceptSession(res.data);
                 setSetupData(null);
+                setRecoveryCodes(res.data.recoveryCodes ?? null);
+                setCopied(false);
                 setNotice(copy("erpTotpSaved"));
               });
             }}
@@ -145,16 +192,28 @@ export function TotpSecurityModal({
             className="erp-form"
             onSubmit={(event) => {
               event.preventDefault();
-              const data = new FormData(event.currentTarget);
+              const formEl = event.currentTarget;
+              const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+              const action = submitter?.value ?? "disable";
+              const data = new FormData(formEl);
               setNotice(null);
               void form.run(async () => {
                 const currentPassword = String(data.get("currentPassword") ?? "");
                 const code = String(data.get("code") ?? "").trim();
                 if (!currentPassword) failValidation(copy("erpTotpCurrentPassword"));
                 if (!/^\d{6}$/.test(code)) failValidation(copy("erpTotpCodeHint"));
-                const res = await authApi.disableTotp({ currentPassword, code });
-                acceptSession(res.data);
-                setNotice(copy("erpTotpDisabledDone"));
+                if (action === "regenerate") {
+                  const res = await authApi.regenerateRecoveryCodes({ currentPassword, code });
+                  acceptSession(res.data);
+                  setRecoveryCodes(res.data.recoveryCodes ?? null);
+                  setCopied(false);
+                  setNotice(copy("erpTotpRecoveryRegenerated"));
+                } else {
+                  const res = await authApi.disableTotp({ currentPassword, code });
+                  acceptSession(res.data);
+                  setRecoveryCodes(null);
+                  setNotice(copy("erpTotpDisabledDone"));
+                }
               });
             }}
           >
@@ -177,13 +236,24 @@ export function TotpSecurityModal({
               hint={copy("erpTotpCodeHint")}
               required
             />
-            <Button
-              type="submit"
-              variant="secondary"
-              state={form.busy ? "loading" : "default"}
-            >
-              {copy("erpTotpDisable")}
-            </Button>
+            <div className="erp-actions">
+              <Button
+                type="submit"
+                value="regenerate"
+                variant="secondary"
+                state={form.busy ? "loading" : "default"}
+              >
+                {copy("erpTotpRecoveryRegenerate")}
+              </Button>
+              <Button
+                type="submit"
+                value="disable"
+                variant="secondary"
+                state={form.busy ? "loading" : "default"}
+              >
+                {copy("erpTotpDisable")}
+              </Button>
+            </div>
           </form>
         )}
       </div>

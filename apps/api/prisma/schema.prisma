@@ -168,6 +168,7 @@ model User {
   totpSecretEnc       String?
   totpEnabledAt       DateTime?  @db.Timestamptz(6)
   totpLastUsedStep    Int?
+  totpRecoveryHashes  String[]   @default([])
   isDeleted           Boolean    @default(false)
   deletedAt           DateTime?  @db.Timestamptz(6)
   deletionScheduledAt DateTime?  @db.Timestamptz(6)

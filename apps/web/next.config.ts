@@ -6,6 +6,7 @@ const nextConfig = (phase: string): NextConfig => ({
   distDir: phase === PHASE_DEVELOPMENT_SERVER ? '.next-dev' : '.next',
   devIndicators: false,
   poweredByHeader: false,
+  productionBrowserSourceMaps: false,
   async headers() { return [{ source: '/:path*', headers: securityHeaders }]; },
   async rewrites() {
     const target = process.env.API_PROXY_TARGET;

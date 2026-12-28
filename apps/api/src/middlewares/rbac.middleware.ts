@@ -1,9 +1,10 @@
 ﻿import type { Role } from '@prisma/client';
 import type { RequestHandler } from 'express';
+import { isStaffTotpEnforced } from '../config/env';
 import { AppError } from '../lib/errors';
-export const requireRole =
-  (...roles: Role[]): RequestHandler =>
-  (req, _res, next) => {
+
+function buildRoleGuard(allowUnenrolledTotp: boolean, ...roles: Role[]): RequestHandler {
+  return (req, _res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
       next(new AppError(403, 'AUTH_FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này.'));
       return;
@@ -14,5 +15,26 @@ export const requireRole =
       );
       return;
     }
+    if (
+      !allowUnenrolledTotp &&
+      req.user.role !== 'MEMBER' &&
+      isStaffTotpEnforced() &&
+      !req.user.totpEnabledAt
+    ) {
+      next(
+        new AppError(
+          403,
+          'TOTP_SETUP_REQUIRED',
+          'Vui lòng thiết lập xác thực 2FA trước khi sử dụng trang quản trị.',
+        ),
+      );
+      return;
+    }
     next();
   };
+}
+
+export const requireRole = (...roles: Role[]): RequestHandler => buildRoleGuard(false, ...roles);
+
+export const requireRoleAllowTotpSetup = (...roles: Role[]): RequestHandler =>
+  buildRoleGuard(true, ...roles);
