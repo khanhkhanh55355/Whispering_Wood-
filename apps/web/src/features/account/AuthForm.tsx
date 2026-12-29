@@ -17,7 +17,15 @@ type GoogleApi = {
       initialize: (options: { client_id: string; callback: (response: { credential: string }) => void }) => void;
       renderButton: (
         element: HTMLElement,
-        options: { theme: 'outline' | 'filled_black'; size: 'large'; width: number; text?: 'signin_with' | 'signup_with' | 'continue_with'; locale?: string },
+        options: {
+          theme: 'outline' | 'filled_black';
+          size: 'large';
+          width: number;
+          shape?: 'rectangular' | 'pill' | 'circle' | 'square';
+          logo_alignment?: 'left' | 'center';
+          text?: 'signin_with' | 'signup_with' | 'continue_with';
+          locale?: string;
+        },
       ) => void;
     };
   };
@@ -42,6 +50,7 @@ export function GoogleSignIn({
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [slotWidth, setSlotWidth] = useState<number>(0);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.google?.accounts?.id) setReady(true);
@@ -54,9 +63,23 @@ export function GoogleSignIn({
   }, []);
 
   useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      const next = Math.max(200, Math.min(400, Math.floor(el.clientWidth || 320)));
+      setSlotWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [clientId]);
+
+  useEffect(() => {
     if (!ready || !clientId || !ref.current || !window.google?.accounts?.id) return;
     ref.current.innerHTML = '';
-    const width = Math.max(220, Math.min(360, Math.floor(ref.current.clientWidth || 280)));
+    const width = slotWidth || Math.max(200, Math.min(400, Math.floor(ref.current.clientWidth || 320)));
     window.google.accounts.id.initialize({
       client_id: clientId,
       callback: response => {
@@ -71,13 +94,15 @@ export function GoogleSignIn({
     window.google.accounts.id.renderButton(ref.current, {
       theme: theme === 'dark' ? 'filled_black' : 'outline',
       size: 'large',
+      shape: 'rectangular',
+      logo_alignment: 'center',
       width,
       text: buttonText,
       locale,
     });
     // Google owns the button lifecycle; callback reads the current session provider.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, clientId, theme, locale, buttonText]);
+  }, [ready, clientId, theme, locale, buttonText, slotWidth]);
 
   if (!clientId) return null;
   return (

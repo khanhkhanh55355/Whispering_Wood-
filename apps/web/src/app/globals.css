@@ -76,10 +76,10 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-auth { width: min(100% - 32px, 1080px); margin: 64px auto; display: grid; gap: 40px; align-items: start; }
 .ww-auth h1 { font-size: clamp(36px, 6vw, 64px); line-height: 1.05; margin-bottom: 24px; }
 .ww-auth-panel { padding: 28px; background: var(--surface-glass); border: 1px solid var(--border-subtle); min-width: 0; }
-.ww-auth-panel .ww-actions { justify-content: space-between; }
+.ww-auth-panel .ww-actions { justify-content: space-between; margin-top: 0; }
 .ww-auth-panel a:not(.ww-button) { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent-celestial); white-space: nowrap; }
-.ww-google-wrap { display: grid; gap: 14px; }
-.ww-google-btn-slot { width: 100%; min-height: 44px; display: flex; justify-content: flex-start; }
+.ww-google-wrap { display: grid; gap: 16px; width: 100%; }
+.ww-google-btn-slot { width: 100%; min-height: 44px; display: flex; justify-content: center; align-items: center; overflow: hidden; }
 .ww-auth-divider { display: flex; align-items: center; gap: 12px; color: var(--text-muted); font-size: 13px; }
 .ww-auth-divider::before, .ww-auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--border-subtle); }
 .ww-shell { position: relative; z-index: 10; min-height: 100dvh; display: flex; flex-direction: column; }
