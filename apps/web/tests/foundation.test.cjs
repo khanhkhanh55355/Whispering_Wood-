@@ -59,7 +59,9 @@ test('pending-order errors retain only server-provided recovery orders', async (
 test('freeship counts only deck categories, including expanded combo lines, and never guesses from basket totals', () => {
   const { deckQuantity } = load('src/features/cart/deckQuantity.ts');
   const categories = ['TAROT', 'ORACLE', 'LENORMAND', 'ACCESSORY', 'OTHER'].map(code => ({ id: code, code }));
-  const items = [{ categoryId: 'ACCESSORY', quantity: 5 }, { categoryId: 'OTHER', quantity: 3 }, { categoryId: 'TAROT', comboId: 'combo', quantity: 1 }, { categoryId: 'ORACLE', comboId: 'combo', quantity: 1 }, { categoryId: 'LENORMAND', quantity: 2 }];
+  const items = [{ categoryId: 'ACCESSORY', quantity: 5, stockModeAtBuy: 'IN_STOCK' }, { categoryId: 'OTHER', quantity: 3, stockModeAtBuy: 'IN_STOCK' }, { categoryId: 'TAROT', comboId: 'combo', quantity: 1, stockModeAtBuy: 'IN_STOCK' }, { categoryId: 'ORACLE', comboId: 'combo', quantity: 1, stockModeAtBuy: 'ORDER' }, { categoryId: 'LENORMAND', quantity: 2, stockModeAtBuy: 'IN_STOCK' }, { categoryId: 'TAROT', quantity: 2, stockModeAtBuy: 'PRE_ORDER' }];
+  assert.equal(deckQuantity({ items }, categories), 4);
+  assert.equal(deckQuantity({ items: [{ categoryId: 'TAROT', quantity: 2, stockModeAtBuy: 'PRE_ORDER' }] }, categories), 0);
   assert.equal(deckQuantity({ items }, categories), 4);
   assert.equal(deckQuantity({ items: items.slice(0, 2) }, categories), 0);
   assert.equal(deckQuantity({ items }, []), 0);

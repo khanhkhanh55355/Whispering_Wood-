@@ -11,7 +11,11 @@ export function deckQuantity(
   );
   return (
     quote?.items.reduce(
-      (sum, item) => sum + (ids.has(item.categoryId) ? item.quantity : 0),
+      (sum, item) =>
+        sum +
+        (ids.has(item.categoryId) && item.stockModeAtBuy !== "PRE_ORDER"
+          ? item.quantity
+          : 0),
       0,
     ) ?? 0
   );

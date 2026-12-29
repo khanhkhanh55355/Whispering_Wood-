@@ -955,4 +955,67 @@ describe('Pricing and discounts', () => {
       await prisma.voucher.deleteMany({ where: { code } });
     }
   });
+
+  it('excludes PRE_ORDER decks from automatic SPX freeship threshold', async () => {
+    const preOrder = await prisma.productVariant.create({
+      data: {
+        productId,
+        sku: `preorder-${suffix}`,
+        slug: 'pre-order',
+        nameVi: 'Đặt trước',
+        price: 850000,
+        stockQuantity: 0,
+        isPreOrder: true,
+        etaText: '30 ngày',
+      },
+    });
+    try {
+      const twoPreOrder = await request(app)
+        .post('/api/v1/orders/preview')
+        .send({
+          items: [{ variantId: preOrder.id, quantity: 2 }],
+          shippingMethod: 'SPX_STANDARD',
+        });
+      expect(twoPreOrder.status).toBe(200);
+      expect(twoPreOrder.body.data.isFreeShipApplied).toBe(false);
+
+      const oneStockOnePreOrder = await request(app)
+        .post('/api/v1/orders/preview')
+        .send({
+          items: [
+            { variantId: standardId, quantity: 1 },
+            { variantId: preOrder.id, quantity: 1 },
+          ],
+          shippingMethod: 'SPX_STANDARD',
+        });
+      expect(oneStockOnePreOrder.status).toBe(200);
+      expect(oneStockOnePreOrder.body.data.isFreeShipApplied).toBe(false);
+
+      const oneStockOneOrder = await request(app)
+        .post('/api/v1/orders/preview')
+        .send({
+          items: [
+            { variantId: standardId, quantity: 1 },
+            { variantId: orderedId, quantity: 1 },
+          ],
+          shippingMethod: 'SPX_STANDARD',
+        });
+      expect(oneStockOneOrder.status).toBe(200);
+      expect(oneStockOneOrder.body.data.isFreeShipApplied).toBe(true);
+
+      const twoStockOnePreOrder = await request(app)
+        .post('/api/v1/orders/preview')
+        .send({
+          items: [
+            { variantId: standardId, quantity: 2 },
+            { variantId: preOrder.id, quantity: 1 },
+          ],
+          shippingMethod: 'SPX_STANDARD',
+        });
+      expect(twoStockOnePreOrder.status).toBe(200);
+      expect(twoStockOnePreOrder.body.data.isFreeShipApplied).toBe(true);
+    } finally {
+      await prisma.productVariant.deleteMany({ where: { id: preOrder.id } });
+    }
+  });
 });

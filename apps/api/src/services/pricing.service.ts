@@ -15,10 +15,12 @@ import { canonicalEmail } from '../lib/canonical';
 
 export async function countDeckQuantity(
   tx: Prisma.TransactionClient,
-  items: { variantId: string; quantity: number }[],
+  items: { variantId: string; quantity: number; stockModeAtBuy?: string }[],
 ) {
+  const eligible = items.filter((i) => i.stockModeAtBuy !== 'PRE_ORDER');
+  if (!eligible.length) return 0;
   const variants = await tx.productVariant.findMany({
-    where: { id: { in: [...new Set(items.map((i) => i.variantId))] } },
+    where: { id: { in: [...new Set(eligible.map((i) => i.variantId))] } },
     select: { id: true, product: { select: { category: { select: { code: true } } } } },
   });
   const decks = new Set(
@@ -26,7 +28,7 @@ export async function countDeckQuantity(
       .filter((v) => ['TAROT', 'ORACLE', 'LENORMAND'].includes(v.product.category.code))
       .map((v) => v.id),
   );
-  return items.reduce((sum, item) => sum + (decks.has(item.variantId) ? item.quantity : 0), 0);
+  return eligible.reduce((sum, item) => sum + (decks.has(item.variantId) ? item.quantity : 0), 0);
 }
 const usedPromotionWhere: Prisma.OrderWhereInput = {
   status: { notIn: ['CANCELLED_BY_USER', 'CANCELLED_EXPIRED'] },
