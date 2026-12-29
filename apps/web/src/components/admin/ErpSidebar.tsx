@@ -11,6 +11,7 @@ import { adminApi } from "@/lib/api/admin.api";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { Button } from "@/components/ui/Button";
+import { getStoreOrigin, normalizeHostname } from "@/lib/adminHost";
 import { ErpState, type StatusTone } from "./ErpUi";
 import { CommandPalette } from "./CommandPalette";
 import { TotpSecurityModal } from "./TotpSecurityModal";
@@ -34,8 +35,21 @@ const navigation = [
   const [menuOpen, setMenuOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [totpOpen, setTotpOpen] = useState(false);
+  const [externalStoreHref, setExternalStoreHref] = useState<string | null>(null);
   const prevBadgeCounts = useRef<Record<string, number>>({});
   const [pingedBadges, setPingedBadges] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    const storeOrigin = getStoreOrigin();
+    if (!storeOrigin) return;
+    const storeHost = normalizeHostname(storeOrigin);
+    const currentHost = normalizeHostname(window.location.hostname);
+    const loopbackPair =
+      (storeHost === "localhost" || storeHost === "127.0.0.1") &&
+      (currentHost === "localhost" || currentHost === "127.0.0.1");
+    if (storeHost && currentHost && storeHost !== currentHost && !loopbackPair) {
+      setExternalStoreHref(storeOrigin);
+    }
+  }, []);
   useEffect(() => setMenuOpen(false), [path]);
   const login = path === "/admin/dang-nhap";
   useEffect(() => {
@@ -132,7 +146,11 @@ const navigation = [
       <div className="erp-panel">
         <h1>{copy("erp16")}</h1>
         <p>{copy("erp17")}</p>
-        <Link href="/">{copy("erp18")}</Link>
+        {externalStoreHref ? (
+          <a href={externalStoreHref}>{copy("erp18")}</a>
+        ) : (
+          <Link href="/">{copy("erp18")}</Link>
+        )}
       </div>
     );
   const adminOnly = [
@@ -208,10 +226,17 @@ const navigation = [
             <ShieldCheck size={16} aria-hidden="true" />
             <span>{copy("erpTotpNav")}</span>
           </Button>
-          <Link href="/" className="erp-sidebar-action">
-            <Store size={16} aria-hidden="true" />
-            <span>{copy("erp27")}</span>
-          </Link>
+          {externalStoreHref ? (
+            <a href={externalStoreHref} className="erp-sidebar-action">
+              <Store size={16} aria-hidden="true" />
+              <span>{copy("erp27")}</span>
+            </a>
+          ) : (
+            <Link href="/" className="erp-sidebar-action">
+              <Store size={16} aria-hidden="true" />
+              <span>{copy("erp27")}</span>
+            </Link>
+          )}
           <Button
             variant="secondary"
             className="erp-sidebar-action erp-sidebar-logout"

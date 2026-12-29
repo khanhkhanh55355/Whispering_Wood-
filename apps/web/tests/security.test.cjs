@@ -36,10 +36,41 @@ test('HTML routes receive restrictive browser headers including nonce CSP in mid
   process.env.NODE_ENV = prevNodeEnv;
  }
 });
-test('middleware attaches X-Robots-Tag noindex/nofollow/noarchive on /admin routes only', () => {
- const src = fs.readFileSync(require('node:path').resolve('src/middleware.ts'), 'utf8');
- assert.match(src, /startsWith\(['"]\/admin['"]\)/);
- assert.match(src, /X-Robots-Tag.*noindex, nofollow, noarchive/);
+test('middleware attaches X-Robots-Tag noindex/nofollow/noarchive on /admin routes and admin host', () => {
+ const mwSrc = fs.readFileSync(require('node:path').resolve('src/middleware.ts'), 'utf8');
+ assert.match(mwSrc, /isAdminPath/);
+ assert.match(mwSrc, /X-Robots-Tag.*noindex, nofollow, noarchive/);
+ assert.match(mwSrc, /resolveHostRouteAction/);
+});
+test('adminHost isolates /admin to the dedicated admin subdomain when ADMIN_HOSTNAME is configured', () => {
+ const filename = require('node:path').resolve('src/lib/adminHost.ts');
+ const loaded = new Module(filename, module); loaded.filename = filename; loaded.paths = module.paths;
+ loaded._compile(ts.transpileModule(fs.readFileSync(filename, 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText, filename);
+ const { normalizeHostname, isAdminPath, resolveHostRouteAction } = loaded.exports;
+
+ assert.equal(normalizeHostname('ERP.WhisperingWoods.vn:443'), 'erp.whisperingwoods.vn');
+ assert.equal(normalizeHostname('https://erp.whisperingwoods.vn/admin'), 'erp.whisperingwoods.vn');
+ assert.equal(normalizeHostname('[::1]:3000'), '::1');
+ assert.equal(isAdminPath('/admin'), true);
+ assert.equal(isAdminPath('/ADMIN/dang-nhap'), true);
+ assert.equal(isAdminPath('/administrator-guide'), false);
+
+ // Single-host mode (dev/staging): no split enforced
+ assert.equal(resolveHostRouteAction({ adminHostname: null, storeHostname: 'localhost', requestHost: 'localhost:3000', pathname: '/admin' }), 'pass');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'localhost', storeHostname: 'localhost', requestHost: 'localhost:3000', pathname: '/admin' }), 'pass');
+
+ // Split-host mode: Storefront host returns 404 on /admin*, passes Storefront paths
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'whisperingwoods.vn', pathname: '/admin' }), 'not_found');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'whisperingwoods.vn', pathname: '/admin/dang-nhap' }), 'not_found');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'www.whisperingwoods.vn', pathname: '/ADMIN/don-hang' }), 'not_found');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'whisperingwoods.vn', pathname: '/san-pham' }), 'pass');
+
+ // Split-host mode: Admin host redirects / -> /admin, allows /admin* & system pages, 404s storefront paths
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'erp.whisperingwoods.vn', pathname: '/' }), 'redirect_admin');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'erp.whisperingwoods.vn:443', pathname: '/admin/don-hang' }), 'pass');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'erp.whisperingwoods.vn', pathname: '/forbidden' }), 'pass');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'erp.whisperingwoods.vn', pathname: '/san-pham' }), 'not_found');
+ assert.equal(resolveHostRouteAction({ adminHostname: 'erp.whisperingwoods.vn', storeHostname: 'whisperingwoods.vn', requestHost: 'erp.whisperingwoods.vn', pathname: '/dang-nhap' }), 'not_found');
 });
 test('optional staging proxy preserves the API prefix and uses the configured upstream only', async () => {
  process.env.API_PROXY_TARGET = 'https://staging-api.example';

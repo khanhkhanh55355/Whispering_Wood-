@@ -8,6 +8,7 @@ export const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     CORS_ORIGIN: z.string().default('http://localhost:3000'),
+    ADMIN_ORIGIN: z.string().optional(),
     CLIENT_IP_SOURCE: z.enum(['socket', 'railway', 'proxy', 'cloudflare']).default('socket'),
     ENFORCE_STAFF_TOTP: z.enum(['true', 'false']).optional(),
     COOKIE_DOMAIN: z
@@ -57,6 +58,21 @@ export const envSchema = z
       })
     )
       issue('CORS_ORIGIN', 'Production requires explicit HTTPS origins.');
+    if (
+      v.ADMIN_ORIGIN &&
+      !v.ADMIN_ORIGIN.split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+        .every((origin) => {
+          try {
+            const url = new URL(origin);
+            return url.protocol === 'https:' && url.origin === origin;
+          } catch {
+            return false;
+          }
+        })
+    )
+      issue('ADMIN_ORIGIN', 'Production ADMIN_ORIGIN requires explicit HTTPS origins.');
     try {
       const database = new URL(v.DATABASE_URL);
       if (
@@ -157,4 +173,18 @@ export function isStaffTotpEnforced(): boolean {
   if (env.ENFORCE_STAFF_TOTP === 'true') return true;
   if (env.ENFORCE_STAFF_TOTP === 'false') return false;
   return env.NODE_ENV === 'production';
+}
+
+export function getAdminOrigins(): string[] {
+  return (env.ADMIN_ORIGIN ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+}
+
+export function getAllowedOrigins(): string[] {
+  const corsOrigins = env.CORS_ORIGIN.split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  return Array.from(new Set([...corsOrigins, ...getAdminOrigins()]));
 }

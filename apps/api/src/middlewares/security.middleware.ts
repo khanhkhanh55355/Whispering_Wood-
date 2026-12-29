@@ -1,6 +1,6 @@
 import { randomUUID, timingSafeEqual } from 'node:crypto';
-import type { RequestHandler } from 'express';
-import { env } from '../config/env';
+import type { Request, RequestHandler } from 'express';
+import { env, getAdminOrigins, getAllowedOrigins } from '../config/env';
 import { AppError } from '../lib/errors';
 import { runWithRequestContext } from '../lib/request-context';
 import { requestClientIp } from './rateLimit.middleware';
@@ -11,6 +11,16 @@ export const requestId: RequestHandler = (req, res, next) => {
   res.setHeader('x-request-id', id);
   runWithRequestContext({ requestId: id, getIp: () => requestClientIp(req) }, () => next());
 };
+export function extractRequestOrigin(req: Request): string | undefined {
+  let source = req.get('Origin');
+  try {
+    if (!source && req.get('Referer')) source = new URL(req.get('Referer')!).origin;
+  } catch {
+    /* Fail closed. */
+  }
+  return source;
+}
+
 export const csrfProtection: RequestHandler = (req, _res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   if (req.path === '/api/v1/webhooks/sepay') return next();
@@ -19,20 +29,33 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
   const sessionEndpoint =
     /^\/api\/v1\/auth\/(login|google)$/.test(req.path) || /\/claim-account$/.test(req.path);
   if (!req.cookies?.accessToken && !sessionEndpoint) return next();
-  let source = req.get('Origin');
-  try {
-    if (!source && req.get('Referer')) source = new URL(req.get('Referer')!).origin;
-  } catch {
-    /* Fail closed. */
-  }
+  const source = extractRequestOrigin(req);
   if (!req.cookies?.accessToken && !source && !req.get('sec-fetch-site')) return next();
-  if (
-    !source ||
-    !env.CORS_ORIGIN.split(',')
-      .map((o) => o.trim())
-      .includes(source)
-  )
+  if (!source || !getAllowedOrigins().includes(source))
     return next(new AppError(403, 'CSRF_ORIGIN_REJECTED', 'Nguồn yêu cầu không hợp lệ.'));
+  next();
+};
+
+export const adminOriginGuard: RequestHandler = (req, _res, next) => {
+  if (req.method === 'OPTIONS') return next();
+  if (!/^\/api\/v1\/(admin|staff)(?:\/|$)/i.test(req.path)) return next();
+  const adminOrigins = getAdminOrigins();
+  if (adminOrigins.length === 0) return next();
+  if (req.get('sec-fetch-site') === 'cross-site')
+    return next(new AppError(403, 'ADMIN_ORIGIN_REJECTED', 'Nguồn yêu cầu quản trị không hợp lệ.'));
+  const source = extractRequestOrigin(req);
+  if (source) {
+    if (!adminOrigins.includes(source)) {
+      return next(
+        new AppError(403, 'ADMIN_ORIGIN_REJECTED', 'Nguồn yêu cầu quản trị không hợp lệ.'),
+      );
+    }
+    return next();
+  }
+  const browserHint = req.get('sec-fetch-mode');
+  if (browserHint && req.get('sec-fetch-site') !== 'same-origin') {
+    return next(new AppError(403, 'ADMIN_ORIGIN_REJECTED', 'Nguồn yêu cầu quản trị không hợp lệ.'));
+  }
   next();
 };
 

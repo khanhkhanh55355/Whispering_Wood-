@@ -1,8 +1,30 @@
 import { logger } from '../lib/logger';
 import type { Request, Response } from 'express';
+import { getAdminOrigins } from '../config/env';
+import { AppError } from '../lib/errors';
 import * as service from '../services/auth.service';
 import { cookieOptions, sessionCookieOptions } from '../lib/cookies';
 import { requestClientIp } from '../middlewares/rateLimit.middleware';
+import { extractRequestOrigin } from '../middlewares/security.middleware';
+
+function assertOriginMatchesRole(req: Request, role: string) {
+  const adminOrigins = getAdminOrigins();
+  if (adminOrigins.length === 0) return;
+  const source = extractRequestOrigin(req);
+  if (!source) return;
+  const fromAdminOrigin = adminOrigins.includes(source);
+  if (role !== 'MEMBER' && !fromAdminOrigin) {
+    throw new AppError(
+      403,
+      'AUTH_ADMIN_ORIGIN_REQUIRED',
+      'Tài khoản này không được phép đăng nhập tại cổng này.',
+    );
+  }
+  if (role === 'MEMBER' && fromAdminOrigin) {
+    throw new AppError(403, 'AUTH_FORBIDDEN', 'Bạn không có quyền đăng nhập tại cổng quản trị.');
+  }
+}
+
 function respondSession(res: Response, data: ReturnType<typeof service.session>) {
   res
     .cookie('accessToken', data.accessToken, sessionCookieOptions(data.accessToken))
@@ -12,18 +34,19 @@ export async function register(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.register(req.body) });
 }
 export async function login(req: Request, res: Response) {
-  respondSession(
-    res,
-    await service.login(req.body.email, req.body.password, {
-      ip: requestClientIp(req),
-      turnstileToken: req.get('x-turnstile-token'),
-      totpCode: req.body.totpCode,
-      recoveryCode: req.body.recoveryCode,
-    }),
-  );
+  const sessionData = await service.login(req.body.email, req.body.password, {
+    ip: requestClientIp(req),
+    turnstileToken: req.get('x-turnstile-token'),
+    totpCode: req.body.totpCode,
+    recoveryCode: req.body.recoveryCode,
+  });
+  assertOriginMatchesRole(req, sessionData.user.role);
+  respondSession(res, sessionData);
 }
 export async function google(req: Request, res: Response) {
-  respondSession(res, await service.googleLogin(req.body.idToken));
+  const sessionData = await service.googleLogin(req.body.idToken);
+  assertOriginMatchesRole(req, sessionData.user.role);
+  respondSession(res, sessionData);
 }
 export async function verifyEmail(req: Request, res: Response) {
   res.json({ success: true, data: await service.consumeToken(req.body.token, 'EMAIL_VERIFY') });
@@ -50,6 +73,7 @@ export async function resetPassword(req: Request, res: Response) {
   res.clearCookie('accessToken', cookieOptions).json({ success: true, data: null });
 }
 export async function changePassword(req: Request, res: Response) {
+  assertOriginMatchesRole(req, req.user!.role);
   respondSession(
     res,
     await service.changePassword(req.user!, req.body.currentPassword, req.body.password),

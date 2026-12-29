@@ -2,12 +2,13 @@ import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
-import { env } from './config/env';
+import { getAllowedOrigins } from './config/env';
 import { apiRouter } from './routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 import {
   requestId,
   csrfProtection,
+  adminOriginGuard,
   originVerify,
   inputSanitizer,
   noStorePii,
@@ -17,9 +18,6 @@ import { globalRateLimit } from './middlewares/rateLimit.middleware';
 
 export function createApp() {
   const app = express();
-  const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
 
   app.use(requestId);
   app.use(noStorePii);
@@ -28,7 +26,7 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || getAllowedOrigins().includes(origin)) {
           callback(null, true);
           return;
         }
@@ -43,6 +41,7 @@ export function createApp() {
   app.use(inputSanitizer);
   app.use(cookieParser());
   app.use(csrfProtection);
+  app.use(adminOriginGuard);
 
   app.use('/api/v1', apiRouter);
 
