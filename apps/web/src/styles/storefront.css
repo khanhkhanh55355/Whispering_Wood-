@@ -2586,11 +2586,17 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
   .ww-shell .ww-header[data-mobile-menu="closed"] :is(.ww-navigation, .ww-utilities-secondary, .ww-header-account) {
     display: none;
   }
+  .ww-shell .ww-header[data-mobile-menu="open"] {
+    z-index: 45;
+  }
   .ww-shell .ww-header[data-mobile-menu="open"] .ww-navigation {
     display: block;
     grid-column: 1 / -1;
     grid-row: 2;
     width: 100%;
+    max-height: calc(100dvh - 210px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding-top: 8px;
     margin-top: 6px;
     border-top: 1px solid var(--border-subtle);
@@ -2603,6 +2609,12 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     font-size: 15px;
     justify-items: stretch;
   }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    width: 100%;
+  }
   .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav :is(.ww-nav-link, .ww-nav-trigger) {
     width: 100%;
     justify-content: space-between;
@@ -2610,11 +2622,41 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     min-height: 44px;
     border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 50%, transparent);
   }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-trigger[aria-expanded="true"] {
+    border-bottom-color: transparent;
+  }
   .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-dropdown {
     position: static;
-    width: 100%;
+    top: auto;
+    left: auto;
+    right: auto;
+    width: calc(100% - 8px);
+    min-width: 0;
+    max-width: 100%;
     box-shadow: none;
-    margin-bottom: 6px;
+    border: 0;
+    border-left: 1.5px solid var(--accent-gold);
+    background: color-mix(in srgb, var(--bg-elevated) 55%, transparent);
+    padding: 4px 8px 6px 12px;
+    margin: 2px 0 10px 8px;
+    gap: 0;
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-dropdown-item {
+    min-height: 44px;
+    padding: 8px 10px;
+    font-size: 14.5px;
+    border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 35%, transparent);
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-dropdown-item:last-child {
+    border-bottom: 0;
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-dropdown--contact {
+    gap: 6px;
+    padding: 8px 10px 10px 12px;
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-nav-contact-row {
+    padding: 4px 2px;
+    font-size: 14px;
   }
   .ww-shell .ww-header[data-mobile-menu="open"] .ww-utilities-secondary {
     display: flex;
