@@ -33,7 +33,7 @@ function resolveApiBase(): string | undefined {
   const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
   if (!configured) return undefined;
   if (typeof window === 'undefined' && configured.startsWith('/')) {
-    const proxy = process.env.API_PROXY_TARGET?.replace(/\/$/, '');
+    const proxy = (process.env.API_PROXY_TARGET || process.env.SSR_API_PROXY_TARGET)?.replace(/\/$/, '');
     if (proxy) return `${proxy}${configured}`;
   }
   return configured;

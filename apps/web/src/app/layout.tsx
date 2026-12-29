@@ -22,7 +22,7 @@ const SITE_URL = (() => {
   const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   if (!raw) return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
   try {
-    return new URL(raw).origin;
+    return new URL(raw).origin.replace(/\.workers\.dev\.workers\.dev$/i, '.workers.dev');
   } catch {
     return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
   }
