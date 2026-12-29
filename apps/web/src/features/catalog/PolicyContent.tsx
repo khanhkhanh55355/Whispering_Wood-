@@ -270,48 +270,54 @@ export function PolicyContent({
 
   return (
     <main className="ww-store-page ww-policy-page">
-      <article className="ww-panel ww-policy-card">
-        <nav className="ww-policy-nav" aria-label={t('policies')}>
-          {MANDATORY_POLICY_LINKS.map(tab => {
-            const active = slug === tab.slug;
-            return (
-              <Link
-                key={tab.slug}
-                href={`/chinh-sach/${tab.slug}`}
-                className="ww-policy-tab"
-                data-active={active ? 'true' : undefined}
-                aria-current={active ? 'page' : undefined}
-              >
-                {t(tab.tabLabelKey)}
-              </Link>
-            );
-          })}
-        </nav>
+      <div className="ww-policy-layout">
+        <aside className="ww-panel ww-policy-sidebar">
+          <nav className="ww-policy-nav" aria-label={t('policies')}>
+            {MANDATORY_POLICY_LINKS.map((tab, index) => {
+              const active = slug === tab.slug;
+              return (
+                <Link
+                  key={tab.slug}
+                  href={`/chinh-sach/${tab.slug}`}
+                  className="ww-policy-tab"
+                  data-active={active ? 'true' : undefined}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  <span className="ww-policy-tab-index tabular-nums" aria-hidden="true">
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="ww-policy-tab-label">{t(tab.tabLabelKey)}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </aside>
 
-        <header className="ww-policy-header">
-          <p className="ww-eyebrow">{t('policies')}</p>
-          <h1>{policy?.title || t('policies')}</h1>
-        </header>
+        <article className="ww-panel ww-policy-card">
+          <header className="ww-policy-header">
+            <h1>{policy?.title || t('policies')}</h1>
+          </header>
 
-        <div className="ww-policy-body-wrap">
-          <BoneSkeleton
-            name="store-policy-article"
-            loading={!policy && !failed}
-            fixture={<PolicyFixture />}
-          >
-            {policy ? (
-              <div className="ww-policy-body break-words">
-                {policy.bodyMarkdown?.trim() ? renderPolicyMarkdown(policy.bodyMarkdown) : <p>{t('policyPending')}</p>}
-              </div>
-            ) : failed ? (
-              <div className="ww-stack">
-                <p>{t('policyPending')}</p>
-                <Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button>
-              </div>
-            ) : null}
-          </BoneSkeleton>
-        </div>
-      </article>
+          <div className="ww-policy-body-wrap">
+            <BoneSkeleton
+              name="store-policy-article"
+              loading={!policy && !failed}
+              fixture={<PolicyFixture />}
+            >
+              {policy ? (
+                <div className="ww-policy-body break-words">
+                  {policy.bodyMarkdown?.trim() ? renderPolicyMarkdown(policy.bodyMarkdown) : <p>{t('policyPending')}</p>}
+                </div>
+              ) : failed ? (
+                <div className="ww-stack">
+                  <p>{t('policyPending')}</p>
+                  <Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button>
+                </div>
+              ) : null}
+            </BoneSkeleton>
+          </div>
+        </article>
+      </div>
     </main>
   );
 }

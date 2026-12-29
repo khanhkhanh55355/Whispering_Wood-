@@ -278,7 +278,6 @@
 .ww-shell .ww-button[data-variant="secondary"]:not([aria-pressed="true"]):not(.ww-header-icon),
 .ww-shell .ww-hero-dot:not([aria-pressed="true"]),
 .ww-shell .ww-hero-nav,
-.ww-shell .ww-policy-tab:not([data-active="true"]),
 .ww-shell .ww-review-card {
   background: var(--surface-glass-control);
 }
@@ -761,40 +760,77 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   .ww-shell .ww-trust > div + div { border-top: 0; border-left: 1px solid var(--border-subtle); }
 }
 
-/* Editorial policy viewer */
-.ww-policy-page { width: min(880px, calc(100% - 32px)); }
-.ww-policy-card { display: grid; gap: 24px; padding: clamp(20px, 4vw, 40px); }
+/* Editorial policy viewer (2-column Noctra Observatory sidebar + article) */
+.ww-policy-page { width: min(1140px, calc(100% - 32px)); }
+.ww-policy-layout {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ww-policy-sidebar {
+  position: sticky;
+  top: 96px;
+  padding: 10px;
+}
 .ww-policy-nav {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--border-subtle);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
 }
 .ww-policy-tab {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  text-align: center;
+  gap: 12px;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
+  border: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  background: transparent;
   color: var(--text-secondary);
   font-size: 14px;
-  line-height: 1.3;
+  line-height: 1.35;
   text-decoration: none;
-  transition: border-color 160ms, color 160ms, background 160ms;
+  transition: color 160ms, background 160ms, box-shadow 160ms;
 }
-@media (max-width: 560px) {
-  .ww-policy-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ww-policy-tab:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ww-policy-tab:last-child { border-bottom: 0; }
+.ww-policy-tab-index {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  flex: 0 0 auto;
 }
-.ww-policy-tab:hover { border-color: var(--accent-gold); color: var(--text-primary); }
+.ww-policy-tab-label { min-width: 0; }
+.ww-policy-tab:hover { background: var(--bg-hover); color: var(--text-primary); }
 .ww-policy-tab[data-active="true"] {
   background: var(--bg-active);
   color: var(--accent-gold);
-  box-shadow: inset 0 -3px var(--accent-gold);
+  box-shadow: inset 0 -2px var(--accent-gold);
+}
+.ww-policy-tab[data-active="true"] .ww-policy-tab-index { color: var(--accent-gold); }
+.ww-policy-card { display: grid; gap: 24px; padding: clamp(24px, 4vw, 44px); }
+@media (max-width: 900px) {
+  .ww-policy-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ww-policy-sidebar { position: static; padding: 6px; }
+  .ww-policy-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ww-policy-nav::-webkit-scrollbar { display: none; }
+  .ww-policy-tab {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+    border-bottom: 0;
+  }
+  .ww-policy-tab[data-active="true"] {
+    box-shadow: inset 0 -2px 0 var(--accent-gold);
+  }
 }
 .ww-policy-header { display: grid; gap: 8px; padding-bottom: 20px; border-bottom: 1px solid var(--border-subtle); }
 .ww-policy-header h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.15; }
