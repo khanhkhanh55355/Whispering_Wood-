@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Mail, Phone, Search, X } from "lucide-react";
+import { ChevronDown, Mail, Phone } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { CATEGORY_NAV_ITEMS, resolveCategoryItem } from "@/features/catalog/categoryNav";
 import { useStoreConfig } from "@/features/catalog/useStoreConfig";
@@ -26,13 +26,11 @@ export type OpenMenu = "products" | "contact" | null;
 export function StoreNavigationBar({
   pathname,
   activeCategorySlug,
-  searchOpen,
-  onToggleSearch,
+  onNavigate,
 }: {
   pathname: string;
   activeCategorySlug: string | null;
-  searchOpen: boolean;
-  onToggleSearch: () => void;
+  onNavigate?: () => void;
 }) {
   const { t, locale } = useLocale();
   const { config } = useStoreConfig();
@@ -207,37 +205,24 @@ export function StoreNavigationBar({
           className="ww-nav-link"
           data-active={isLookup ? "true" : undefined}
           aria-current={isLookup ? "page" : undefined}
-          onClick={() => setOpenMenu(null)}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
         >
           {t("lookup")}
         </Link>
       </nav>
-
-      <button
-        type="button"
-        className="ww-header-icon"
-        aria-label={t(searchOpen ? "close" : "search")}
-        aria-expanded={searchOpen}
-        aria-controls="store-search"
-        onClick={() => {
-          setOpenMenu(null);
-          onToggleSearch();
-        }}
-      >
-        {searchOpen ? <X size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
-      </button>
     </div>
   );
 }
 
 export function StoreNavigationWithParams({
   pathname,
-  searchOpen,
-  onToggleSearch,
+  onNavigate,
 }: {
   pathname: string;
-  searchOpen: boolean;
-  onToggleSearch: () => void;
+  onNavigate?: () => void;
 }) {
   const searchParams = useSearchParams();
   const activeCategorySlug = resolveCategoryItem(searchParams.get("category"))?.slug ?? null;
@@ -245,8 +230,7 @@ export function StoreNavigationWithParams({
     <StoreNavigationBar
       pathname={pathname}
       activeCategorySlug={activeCategorySlug}
-      searchOpen={searchOpen}
-      onToggleSearch={onToggleSearch}
+      onNavigate={onNavigate}
     />
   );
 }

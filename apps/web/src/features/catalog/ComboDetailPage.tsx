@@ -126,13 +126,21 @@ export function ComboPage({ slug }: { slug?: string }) {
           {total} {t("combosCount")}
         </p>
       </header>
-      <StoreStates error={list.error} retry={list.retry} empty={!combos.length && !list.loading} />
-      <BoneSkeleton
-        name="store-combo-grid"
-        loading={list.loading}
-        fixture={<DeckGridFixture count={3} />}
-      >
-        <div className="ww-product-grid">
+      <div className="ww-combo-stage ww-stack">
+        <StoreStates error={list.error} retry={list.retry} empty={!combos.length && !list.loading} />
+        {!combos.length && !list.loading && !list.error && (
+          <div>
+            <Link className="ww-button" href="/san-pham">
+              {t("exploreDecks")} ↗
+            </Link>
+          </div>
+        )}
+        <BoneSkeleton
+          name="store-combo-grid"
+          loading={list.loading}
+          fixture={<DeckGridFixture count={3} />}
+        >
+          <div className="ww-product-grid">
           {combos.map((combo) => {
             const comboTitle = locale === "en" ? combo.titleEn || combo.titleVi : combo.titleVi;
             return (
@@ -172,8 +180,9 @@ export function ComboPage({ slug }: { slug?: string }) {
               </article>
             );
           })}
-        </div>
-      </BoneSkeleton>
+          </div>
+        </BoneSkeleton>
+      </div>
       {total > 12 && (
         <div className="ww-pagination">
           <Button

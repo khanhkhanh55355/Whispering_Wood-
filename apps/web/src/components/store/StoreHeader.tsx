@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
-import { Suspense } from "react";
-import { Search, ShoppingBag, UserRound } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
 import { Button } from "@/components/ui/Button";
@@ -54,27 +54,73 @@ export function StoreHeader({
   | "cartBump"
   | "cartLabel"
 >) {
-  return (
-    <header className="ww-header" data-scrolled={scrolled ? "true" : undefined}>
-      <div className="ww-header-inner">
-        <Suspense
-          fallback={
-            <StoreNavigationBar
-              pathname={pathname}
-              activeCategorySlug={null}
-              searchOpen={searchOpen}
-              onToggleSearch={() => setSearchOpen((open) => !open)}
-            />
-          }
-        >
-          <StoreNavigationWithParams
-            pathname={pathname}
-            searchOpen={searchOpen}
-            onToggleSearch={() => setSearchOpen((open) => !open)}
-          />
-        </Suspense>
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-        <Link className="ww-brand" href="/">
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [mobileMenuOpen]);
+
+  return (
+    <header
+      className="ww-header"
+      data-scrolled={scrolled ? "true" : undefined}
+      data-mobile-menu={mobileMenuOpen ? "open" : "closed"}
+    >
+      <div className="ww-header-inner">
+        <button
+          type="button"
+          className="ww-header-icon ww-mobile-menu-btn"
+          aria-label={mobileMenuOpen ? t("close") : "Menu"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="store-mobile-drawer"
+          onClick={() => {
+            if (!mobileMenuOpen) setSearchOpen(false);
+            setMobileMenuOpen((open) => !open);
+          }}
+        >
+          {mobileMenuOpen ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+        </button>
+
+        <div className="ww-header-left">
+          <Suspense
+            fallback={
+              <StoreNavigationBar
+                pathname={pathname}
+                activeCategorySlug={null}
+                onNavigate={() => setMobileMenuOpen(false)}
+              />
+            }
+          >
+            <StoreNavigationWithParams
+              pathname={pathname}
+              onNavigate={() => setMobileMenuOpen(false)}
+            />
+          </Suspense>
+          <button
+            type="button"
+            className="ww-header-icon ww-header-search-btn"
+            aria-label={t(searchOpen ? "close" : "search")}
+            aria-expanded={searchOpen}
+            aria-controls="store-search"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setSearchOpen((open) => !open);
+            }}
+          >
+            {searchOpen ? <X size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
+          </button>
+        </div>
+
+        <Link className="ww-brand" href="/" onClick={() => setMobileMenuOpen(false)}>
           <span className="ww-brand-mark" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -93,10 +139,12 @@ export function StoreHeader({
           <span className="ww-brand-subtitle">{t("brandSubtitle")}</span>
         </Link>
 
-        <div className="ww-utilities">
-          <LocaleSwitcher compact />
-          <ThemeToggle compact className="ww-header-icon" />
-          <AmbientAudioControl pathname={pathname} />
+        <div className="ww-utilities" id="store-mobile-drawer">
+          <div className="ww-utilities-secondary">
+            <LocaleSwitcher compact />
+            <ThemeToggle compact className="ww-header-icon" />
+            <AmbientAudioControl pathname={pathname} />
+          </div>
           <Link
             href="/gio-hang"
             className="ww-header-icon ww-header-cart tabular-nums"
@@ -104,6 +152,7 @@ export function StoreHeader({
             data-active={pathname === "/gio-hang" ? "true" : undefined}
             aria-current={pathname === "/gio-hang" ? "page" : undefined}
             onClick={(event) => {
+              setMobileMenuOpen(false);
               if (
                 pathname !== "/gio-hang" &&
                 pathname !== "/thanh-toan" &&

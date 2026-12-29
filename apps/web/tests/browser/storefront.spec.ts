@@ -134,10 +134,20 @@ test('all storefront screens fit 320–1280px, all locales and both themes', asy
     await page.goto(route); await expect(page.locator('main h1')).toBeVisible({ timeout: 15000 });
     for (const width of [320, 375, 414, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
+      const ensureDrawer = async (open: boolean) => {
+        const btn = page.locator('.ww-mobile-menu-btn');
+        if (await btn.isVisible()) {
+          const expanded = (await btn.getAttribute('aria-expanded')) === 'true';
+          if (expanded !== open) await btn.click();
+        }
+      };
       for (const locale of ['vi', 'en', 'zh', 'ko']) {
+        await ensureDrawer(true);
         await page.locator('header select').selectOption(locale);
         for (const theme of ['dark', 'light']) {
+          await ensureDrawer(true);
           if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
+          await ensureDrawer(false);
           expect(await page.evaluate(() => document.documentElement.scrollWidth), `${route} ${width} ${locale} ${theme}`).toBe(width);
           const overflow = await page.locator('main').evaluate(root => [...root.querySelectorAll('.ww-button, .ww-text-link')].filter(el => { const rect = el.getBoundingClientRect(); return rect.width && (rect.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1); }).map(el => el.textContent)); expect(overflow, `${route} ${width} ${locale} ${theme}`).toEqual([]);
           await assertPolish(page);
@@ -157,7 +167,10 @@ test('storefront hover captures in both themes and three viewports', async ({ pa
     for (const width of [320, 768, 1280]) {
       await page.setViewportSize({ width, height: 900 });
       for (const theme of ['dark', 'light']) {
+        const menuBtn = page.locator('.ww-mobile-menu-btn');
+        if (await menuBtn.isVisible() && (await menuBtn.getAttribute('aria-expanded')) !== 'true') await menuBtn.click();
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
+        if (await menuBtn.isVisible() && (await menuBtn.getAttribute('aria-expanded')) === 'true') await menuBtn.click();
         await expect(page.locator('main h1')).toBeVisible({ timeout: 15000 });
         await assertPolish(page, true);
         await page.screenshot({ path: `.next/test-results/3d-${name}-${width}-${theme}.png`, fullPage: true });

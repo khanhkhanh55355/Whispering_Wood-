@@ -195,22 +195,24 @@ export function PolicyContent({ slug }: { slug: string }) {
           <h1>{policy?.title || t('policies')}</h1>
         </header>
 
-        <BoneSkeleton
-          name="store-policy-article"
-          loading={!policy && !failed}
-          fixture={<PolicyFixture />}
-        >
-          {policy ? (
-            <div className="ww-policy-body break-words">
-              {policy.bodyMarkdown?.trim() ? renderPolicyMarkdown(policy.bodyMarkdown) : <p>{t('policyPending')}</p>}
-            </div>
-          ) : failed ? (
-            <div className="ww-stack">
-              <p>{t('policyPending')}</p>
-              <Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button>
-            </div>
-          ) : null}
-        </BoneSkeleton>
+        <div className="ww-policy-body-wrap">
+          <BoneSkeleton
+            name="store-policy-article"
+            loading={!policy && !failed}
+            fixture={<PolicyFixture />}
+          >
+            {policy ? (
+              <div className="ww-policy-body break-words">
+                {policy.bodyMarkdown?.trim() ? renderPolicyMarkdown(policy.bodyMarkdown) : <p>{t('policyPending')}</p>}
+              </div>
+            ) : failed ? (
+              <div className="ww-stack">
+                <p>{t('policyPending')}</p>
+                <Button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</Button>
+              </div>
+            ) : null}
+          </BoneSkeleton>
+        </div>
       </article>
     </main>
   );

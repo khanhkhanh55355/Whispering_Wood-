@@ -80,6 +80,12 @@ export function mountForestBackground(
   let rafId: number | null = null;
   let themeRafId: number | null = null;
   let lastTime = performance.now();
+  let lastDrawTime = 0;
+  let scrollPauseUntil = 0;
+
+  const isMobileRuntime = () =>
+    (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
+    window.innerWidth < 900;
 
   const refreshTheme = () => {
     if (destroyed) return;
@@ -92,6 +98,9 @@ export function mountForestBackground(
     if (state.mainTrees.length > 0) {
       bakeAllSceneSprites(state, assets, palette);
     }
+    if (state.reducedMotion && state.width > 0) {
+      renderSingleFrame(performance.now());
+    }
   };
 
   const resize = () => {
@@ -99,7 +108,18 @@ export function mountForestBackground(
     const rect = stage.getBoundingClientRect();
     const nextW = Math.max(320, rect.width);
     const nextH = Math.max(420, rect.height);
-    const nextDpr = Math.min(window.devicePixelRatio || 1, nextW >= 1100 ? 1.0 : 1.25);
+    const mobile = isMobileRuntime();
+    const nextDpr = mobile ? 1.0 : Math.min(window.devicePixelRatio || 1, nextW >= 1100 ? 1.0 : 1.15);
+
+    if (
+      state.width > 0 &&
+      mobile &&
+      Math.abs(nextW - state.width) < 1 &&
+      Math.abs(nextH - state.height) < 200
+    ) {
+      // Ignore mobile browser URL bar show/hide height fluctuations to prevent scroll jump/flicker.
+      return;
+    }
 
     if (
       Math.abs(nextW - state.width) < 1 &&
@@ -117,13 +137,13 @@ export function mountForestBackground(
     ctx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
     updateStaticGradients(ctx, state, assets, palette);
     buildScene(state, assets, palette);
+    if (state.reducedMotion) {
+      renderSingleFrame(performance.now());
+    }
   };
 
-  const frame = (now: number) => {
-    rafId = null;
-    if (destroyed || !isVisible || document.hidden) return;
-
-    const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
+  const renderSingleFrame = (now: number) => {
+    const dt = Math.min(0.045, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
     const time = now / 1000;
 
@@ -166,8 +186,31 @@ export function mountForestBackground(
     drawButterflies(ctx, state, palette, time, dt);
     drawFireflies(ctx, state, assets, palette, time, dt);
     drawDriftingLeaves(ctx, state, palette, dt);
+  };
 
-    rafId = requestAnimationFrame(frame);
+  const frame = (now: number) => {
+    rafId = null;
+    if (destroyed || !isVisible || document.hidden) return;
+
+    const mobile = isMobileRuntime();
+    if (mobile && now < scrollPauseUntil) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    // Throttle mobile canvas repaints to ~24fps to keep touch scrolling smooth and battery-friendly.
+    const minInterval = mobile ? 42 : 0;
+    if (minInterval > 0 && now - lastDrawTime < minInterval) {
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    lastDrawTime = now;
+    renderSingleFrame(now);
+
+    if (!state.reducedMotion) {
+      rafId = requestAnimationFrame(frame);
+    }
   };
 
   const syncAnimationLoop = () => {
@@ -182,6 +225,7 @@ export function mountForestBackground(
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === "touch") return;
     const rect = stage.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
@@ -208,9 +252,16 @@ export function mountForestBackground(
     state.reducedMotion = e.matches;
   };
 
+  const onScroll = () => {
+    if (isMobileRuntime()) {
+      scrollPauseUntil = performance.now() + 180;
+    }
+  };
+
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("resize", resize);
+  window.addEventListener("scroll", onScroll, { passive: true });
   document.addEventListener("visibilitychange", syncAnimationLoop);
   reducedMotionQuery?.addEventListener("change", onReducedMotionChange);
 
@@ -272,6 +323,7 @@ export function mountForestBackground(
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", onScroll);
       document.removeEventListener("visibilitychange", syncAnimationLoop);
       reducedMotionQuery?.removeEventListener("change", onReducedMotionChange);
       intersectionObserver?.disconnect();

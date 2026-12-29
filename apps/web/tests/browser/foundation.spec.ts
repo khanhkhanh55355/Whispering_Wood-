@@ -56,28 +56,42 @@ test('Philosopher files render Vietnamese text instead of the fallback font', as
 test('shell remains usable at every required width, in four locales and two themes', async ({ page }) => {
   test.setTimeout(180000);
   const failures: string[] = []; page.on('pageerror', error => failures.push(error.message)); await mockApi(page); await page.goto('/dang-nhap');
+  const ensureMobileMenu = async (open: boolean) => {
+    const btn = page.locator('.ww-mobile-menu-btn');
+    if (await btn.isVisible()) {
+      const expanded = (await btn.getAttribute('aria-expanded')) === 'true';
+      if (expanded !== open) await btn.click();
+    }
+  };
   for (const width of [320, 375, 414, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     for (const locale of ['vi', 'en', 'zh', 'ko']) {
-      await page.locator('select').selectOption(locale);
+      await ensureMobileMenu(true);
+      await page.locator('header select').selectOption(locale);
       for (const theme of ['dark', 'light']) {
+        await ensureMobileMenu(true);
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
+        await ensureMobileMenu(false);
         await expect.poll(() => page.evaluate(() => ({ html: document.documentElement.scrollWidth, body: document.body.scrollWidth, viewport: innerWidth })), { message: `${width}px / ${locale} / ${theme}` }).toEqual({ html: width, body: width, viewport: width });
-        for (const button of await page.locator('header .ww-button, main .ww-button').all()) {
+        for (const button of await page.locator('header .ww-button:visible, main .ww-button:visible').all()) {
           const box = await button.boundingBox(); expect(box?.height).toBeGreaterThanOrEqual(44); expect(box?.width).toBeGreaterThanOrEqual(44);
           expect(await button.evaluate(element => getComputedStyle(element).whiteSpace)).toBe('nowrap');
         }
       }
     }
   }
-  await page.locator('select').selectOption('vi'); await page.setViewportSize({ width: 1280, height: 900 });
+  await ensureMobileMenu(true);
+  await page.locator('header select').selectOption('vi'); await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '.next/test-results/auth-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 320, height: 900 });
+  await ensureMobileMenu(false);
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll('body *')].filter(element => {
     const rect = element.getBoundingClientRect(); return rect.width > 0 && getComputedStyle(element).position !== 'fixed' && rect.right > innerWidth + 1;
   }).map(element => ({ tag: element.tagName, className: element.className, width: element.getBoundingClientRect().width, right: element.getBoundingClientRect().right })))).toEqual([]);
   await page.screenshot({ path: '.next/test-results/auth-mobile.png', fullPage: false });
+  await ensureMobileMenu(true);
   await page.locator('header button[aria-pressed]').click();
+  await ensureMobileMenu(false);
   await page.screenshot({ path: '.next/test-results/auth-mobile-dark.png', fullPage: false });
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.screenshot({ path: '.next/test-results/auth-desktop-dark.png', fullPage: true });
@@ -170,7 +184,12 @@ test('support and recovery popups retain square controls, neutral borders and gl
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ['dark', 'light']) {
-      if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
+      if (await page.locator('html').getAttribute('data-theme') !== theme) {
+        const menuBtn = page.locator('.ww-mobile-menu-btn');
+        if (await menuBtn.isVisible() && (await menuBtn.getAttribute('aria-expanded')) !== 'true') await menuBtn.click();
+        await page.locator('header button[aria-pressed]').click();
+        if (await menuBtn.isVisible() && (await menuBtn.getAttribute('aria-expanded')) === 'true') await menuBtn.click();
+      }
       expect(await page.evaluate(() => !!document.elementFromPoint(20, innerHeight - 30)?.closest('.ww-chat'))).toBe(false);
       for (const code of ['ORDER_EXPIRED', 'INSUFFICIENT_STOCK', 'VOUCHER_EXCLUDED_SALE_ITEM', 'GUEST_ORDER_NOT_ALLOWED', 'ADDRESS_LIMIT_REACHED']) {
         await page.evaluate(code => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code, status: 409 } })), code);
