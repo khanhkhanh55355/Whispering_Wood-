@@ -223,7 +223,7 @@ test('refined storefront masthead, open sections and search work across locales 
         } else {
           await expect(page.locator('.ww-header-account > a')).toHaveCount(2);
         }
-        await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng thì thầm');
+        await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng Thì Thầm');
         await expect(page.locator('.ww-header-cart')).not.toContainText(/Giỏ hàng|Cart|购物车|장바구니/);
         for (const control of await page.locator('.ww-header a:visible, .ww-header button:visible, .ww-header select:visible, .ww-header summary:visible').all()) {
           await expect(control).toBeVisible();
@@ -289,7 +289,7 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
   expect(lookupNavBox.x).toBeGreaterThan(contactBox.x);
   expect(lookupNavBox.x + lookupNavBox.width).toBeLessThanOrEqual(searchBtnBox.x + 1);
   await expect(page.locator('.ww-brand-title')).toHaveText('WHISPERING WOODS');
-  await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng thì thầm');
+  await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng Thì Thầm');
 
   const localeOptions = await page.locator('header select.ww-locale option').allTextContents();
   expect(localeOptions).toEqual(['VN', 'EN', 'ZH', 'KO']);
