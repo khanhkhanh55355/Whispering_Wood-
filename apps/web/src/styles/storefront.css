@@ -512,8 +512,8 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 .ww-shell .ww-header-icon { flex-shrink: 0; }
 .ww-shell .ww-header .ww-header-icon,
 .ww-shell .ww-header .ww-header-icon[aria-pressed="true"] { background: transparent; box-shadow: none; }
-.ww-mobile-menu-btn { display: none; }
-.ww-header-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ww-shell .ww-header .ww-mobile-menu-btn { display: none; }
+.ww-header-left { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; }
 .ww-utilities-secondary { display: contents; }
 .ww-header-cart { gap: 5px; padding-inline: 8px; }
 .ww-header-cart[data-active="true"] { color: var(--accent-gold); }
@@ -652,6 +652,7 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   .ww-shell .ww-header-inner { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 16px; }
   .ww-shell .ww-brand { grid-row: auto; }
   .ww-brand-title { font-size: 24px; }
+  .ww-header-left { justify-content: flex-start; }
   .ww-navigation { justify-content: flex-start; gap: 6px; }
   .ww-shell .ww-nav { gap: 0 14px; font-size: 13.5px; flex-wrap: nowrap; }
   .ww-shell .ww-utilities { justify-content: flex-end; flex-wrap: nowrap; gap: 6px 10px; }
@@ -2543,7 +2544,7 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     padding: 6px 10px;
     gap: 0 4px;
   }
-  .ww-shell .ww-mobile-menu-btn {
+  .ww-shell .ww-header .ww-mobile-menu-btn {
     display: inline-flex;
     grid-column: 1;
     grid-row: 1;
