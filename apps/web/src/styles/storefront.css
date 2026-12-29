@@ -726,6 +726,27 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 .ww-shell .ww-footer .ww-footer-contact a:hover,
 .ww-shell .ww-footer .ww-footer-policies a:hover { color: var(--accent-gold); }
 .ww-footer-sep { color: var(--text-muted); }
+.ww-footer-legal {
+  width: 100%;
+  max-width: 78ch;
+  margin: 4px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
+  display: grid;
+  gap: 4px;
+  font-style: normal;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+.ww-footer-legal p { margin: 0; }
+.ww-footer-legal a {
+  color: var(--text-primary);
+  text-decoration: none;
+  transition: color 140ms;
+}
+.ww-shell .ww-footer .ww-footer-legal a:hover { color: var(--accent-gold); }
 .ww-footer-meta { width: 100%; min-width: 0; font-size: 12px; color: var(--text-secondary); max-width: 72ch; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
 .ww-shell .ww-home { gap: clamp(36px, 5vw, 68px); }
 .ww-shell .ww-hero { padding: clamp(16px, 2.5vw, 28px); }
@@ -788,7 +809,52 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   display: grid;
   gap: 8px;
 }
+.ww-policy-link {
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: opacity 140ms;
+}
+.ww-policy-link:hover { opacity: 0.82; }
+.ww-policy-code {
+  padding: 1px 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  font-size: 0.92em;
+  font-variant-numeric: tabular-nums;
+}
+.ww-policy-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 4px 0;
+  border: 1px solid var(--border-subtle);
+}
+.ww-policy-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.ww-policy-table th,
+.ww-policy-table td {
+  padding: 12px 14px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.ww-policy-table th + th,
+.ww-policy-table td + td {
+  border-left: 1px solid var(--border-subtle);
+}
+.ww-policy-table thead th {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.ww-policy-table tbody tr:last-child td { border-bottom: 0; }
 [data-theme="light"] .ww-policy-body h2 { color: var(--text-primary); }
+[data-theme="light"] .ww-policy-link { color: var(--text-primary); }
 [data-theme="light"] .ww-policy-tab[data-active="true"] { color: var(--text-primary); }
 
 /* ==========================================================================

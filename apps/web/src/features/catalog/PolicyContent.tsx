@@ -7,23 +7,63 @@ import { catalogApi } from '@/lib/api/catalog.api';
 import { Button } from '@/components/ui/Button';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { PolicyFixture } from '@/components/ui/SkeletonFixtures';
+import { MANDATORY_POLICY_LINKS } from './policyLinks';
 
-const POLICY_TABS = [
-  { slug: 'purchase-policy', labelKey: 'purchasePolicy' },
-  { slug: 'return-policy', labelKey: 'returnPolicy' },
-  { slug: 'privacy-policy', labelKey: 'privacyPolicy' },
-] as const;
+function isSafePolicyHref(href: string): 'internal' | 'external' | 'contact' | null {
+  if (href.startsWith('/') && !href.startsWith('//')) return 'internal';
+  if (href.startsWith('https://')) return 'external';
+  if (href.startsWith('mailto:') || href.startsWith('tel:')) return 'contact';
+  return null;
+}
 
 function renderInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const pattern = /(\[[^\]]+\]\(([^)\s]+)\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let key = 0;
   while ((match = pattern.exec(text)) !== null) {
     if (match.index > lastIndex) nodes.push(text.slice(lastIndex, match.index));
     const token = match[0];
-    if (token.startsWith('**') && token.endsWith('**')) {
+    if (token.startsWith('[')) {
+      const splitIdx = token.indexOf('](');
+      const label = token.slice(1, splitIdx);
+      const href = match[2] ?? '';
+      const kind = isSafePolicyHref(href);
+      if (kind === 'internal') {
+        nodes.push(
+          <Link key={`a-${key++}`} href={href} className="ww-policy-link">
+            {label}
+          </Link>,
+        );
+      } else if (kind === 'external') {
+        nodes.push(
+          <a
+            key={`a-${key++}`}
+            href={href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ww-policy-link"
+          >
+            {label}
+          </a>,
+        );
+      } else if (kind === 'contact') {
+        nodes.push(
+          <a key={`a-${key++}`} href={href} className="ww-policy-link">
+            {label}
+          </a>,
+        );
+      } else {
+        nodes.push(label);
+      }
+    } else if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code key={`c-${key++}`} className="ww-policy-code">
+          {token.slice(1, -1)}
+        </code>,
+      );
+    } else if (token.startsWith('**') && token.endsWith('**')) {
       nodes.push(<strong key={`b-${key++}`}>{token.slice(2, -2)}</strong>);
     } else if (token.startsWith('*') && token.endsWith('*')) {
       nodes.push(<em key={`i-${key++}`}>{token.slice(1, -1)}</em>);
@@ -32,6 +72,18 @@ function renderInline(text: string): ReactNode[] {
   }
   if (lastIndex < text.length) nodes.push(text.slice(lastIndex));
   return nodes;
+}
+
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, '').replace(/\|$/, '');
+  return trimmed.split('|').map(cell => cell.trim());
+}
+
+function isTableSeparator(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed.includes('|')) return false;
+  const cells = splitTableRow(trimmed);
+  return cells.length > 0 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
 }
 
 export function renderPolicyMarkdown(markdown: string): ReactNode[] {
@@ -88,6 +140,46 @@ export function renderPolicyMarkdown(markdown: string): ReactNode[] {
       continue;
     }
 
+    if (
+      line.startsWith('|') &&
+      index + 1 < lines.length &&
+      isTableSeparator(lines[index + 1] ?? '')
+    ) {
+      const start = index;
+      const headers = splitTableRow(line);
+      index += 2;
+      const rows: string[][] = [];
+      while (index < lines.length && (lines[index] ?? '').trim().startsWith('|')) {
+        rows.push(splitTableRow(lines[index] ?? ''));
+        index += 1;
+      }
+      blocks.push(
+        <div key={`tbl-${start}`} className="ww-policy-table-wrap">
+          <table className="ww-policy-table">
+            <thead>
+              <tr>
+                {headers.map((header, i) => (
+                  <th key={i} scope="col">
+                    {renderInline(header)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIndex) => (
+                <tr key={rowIndex}>
+                  {headers.map((_, colIndex) => (
+                    <td key={colIndex}>{renderInline(row[colIndex] ?? '')}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>,
+      );
+      continue;
+    }
+
     if (/^[-*]\s+/.test(line)) {
       const start = index;
       const items: string[] = [];
@@ -127,7 +219,7 @@ export function renderPolicyMarkdown(markdown: string): ReactNode[] {
     while (
       index < lines.length &&
       (lines[index] ?? '').trim() !== '' &&
-      !/^(#{1,3}\s+|>\s+|[-*]\s+|\d+\.\s+|---$|\*\*\*$)/.test((lines[index] ?? '').trim())
+      !/^(#{1,3}\s+|>\s+|[-*]\s+|\d+\.\s+|\||---$|\*\*\*$)/.test((lines[index] ?? '').trim())
     ) {
       paraLines.push((lines[index] ?? '').trim());
       index += 1;
@@ -180,7 +272,7 @@ export function PolicyContent({
     <main className="ww-store-page ww-policy-page">
       <article className="ww-panel ww-policy-card">
         <nav className="ww-policy-nav" aria-label={t('policies')}>
-          {POLICY_TABS.map(tab => {
+          {MANDATORY_POLICY_LINKS.map(tab => {
             const active = slug === tab.slug;
             return (
               <Link
@@ -190,7 +282,7 @@ export function PolicyContent({
                 data-active={active ? 'true' : undefined}
                 aria-current={active ? 'page' : undefined}
               >
-                {t(tab.labelKey)}
+                {t(tab.tabLabelKey)}
               </Link>
             );
           })}

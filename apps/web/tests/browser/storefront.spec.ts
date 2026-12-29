@@ -47,7 +47,9 @@ async function apiMock(page: Page, options: { member?: boolean; expired?: boolea
 async function guestCart(page: Page, quantity = 1) { await page.addInitScript(({ variantId, quantity }) => localStorage.setItem('ww-cart', JSON.stringify({ items: [{ variantId, quantity }] })), { variantId, quantity }); }
 async function fillCheckout(page: Page) {
   for (const [label, value] of [['Họ và tên', 'Guest'], ['Số điện thoại', '0909123456'], ['Tỉnh / Thành phố', 'TP.HCM'], ['Quận / Huyện', 'Quận 3'], ['Phường / Xã', 'Phường 1'], ['Số nhà, đường', '123 Đường Rừng'], ['Email', 'guest@example.test']]) await page.getByLabel(label, { exact: true }).fill(value);
-  await page.getByLabel('Tôi đồng ý chính sách mua hàng và đổi trả.').check();
+  await expect(page.getByRole('button', { name: 'Tạo đơn & nhận VietQR', exact: true })).toBeDisabled();
+  await page.locator('[name="acceptedPolicy"]').check();
+  await expect(page.getByRole('button', { name: 'Tạo đơn & nhận VietQR', exact: true })).toBeEnabled();
 }
 test('catalog filters round-trip through URL, pagination metadata and locale', async ({ page }) => {
   const { calls } = await apiMock(page); await page.goto('/san-pham?category=TAROT&minPrice=500000&tags=moon');
@@ -443,7 +445,13 @@ test('round 3 refinements: compact tick-box filters, minimalist footer, combo De
   await expect(footer.locator('.ww-footer-contact')).toHaveCount(0);
   await expect(footer.locator('.ww-footer-antlers img.ww-footer-antlers-img--dark')).toHaveAttribute('src', '/assets/branding/footer-antlers-dark.webp');
   await expect(footer.locator('.ww-footer-antlers img.ww-footer-antlers-img--light')).toHaveAttribute('src', '/assets/branding/footer-antlers-light.webp');
-  await expect(footer.locator('.ww-footer-policies a')).toHaveCount(3);
+  await expect(footer.locator('.ww-footer-policies a')).toHaveCount(9);
+  const footerLegal = footer.locator('.ww-footer-legal');
+  await expect(footerLegal).toContainText('Trương Thế Ngọc');
+  await expect(footerLegal).toContainText('082204009238');
+  await expect(footerLegal).toContainText('Khu Phố 4, Xã Vĩnh Bình, Tỉnh Đồng Tháp');
+  await expect(footerLegal).toContainText('091 704 05 48');
+  await expect(footerLegal).toContainText('whisperingwoods291225@gmail.com');
   await expect(footer.locator('.ww-footer-meta')).toContainText('© 2026 WHISPERING WOODS');
   await expect(footer).not.toContainText(/BR-012/i);
 

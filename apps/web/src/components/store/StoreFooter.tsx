@@ -1,6 +1,12 @@
 "use client";
+import { Fragment } from "react";
 import Link from "next/link";
+import { MANDATORY_POLICY_LINKS } from "@/features/catalog/policyLinks";
+import { SHOP_EMAIL, SHOP_PHONE_DISPLAY } from "./StoreNavigationBar";
 import type { StoreShellContext } from "./useStoreShell";
+
+const SHOP_PHONE_HREF = `tel:${SHOP_PHONE_DISPLAY.replace(/\s+/g, "")}`;
+
 export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
   return (
     <footer className="ww-footer">
@@ -31,16 +37,42 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
           <div className="ww-footer-wordmark">WHISPERING WOODS</div>
         </div>
         <nav className="ww-footer-policies" aria-label={t("policies")}>
-          <Link href="/chinh-sach/purchase-policy">{t("footerPurchasePolicy")}</Link>
-          <span className="ww-footer-sep" aria-hidden="true">
-            ·
-          </span>
-          <Link href="/chinh-sach/return-policy">{t("footerReturnPolicy48")}</Link>
-          <span className="ww-footer-sep" aria-hidden="true">
-            ·
-          </span>
-          <Link href="/chinh-sach/privacy-policy">{t("footerPrivacyPolicy")}</Link>
+          {MANDATORY_POLICY_LINKS.map((item, index) => (
+            <Fragment key={item.slug}>
+              {index > 0 && (
+                <span className="ww-footer-sep" aria-hidden="true">
+                  ·
+                </span>
+              )}
+              <Link href={`/chinh-sach/${item.slug}`}>{t(item.footerLabelKey)}</Link>
+            </Fragment>
+          ))}
         </nav>
+        <address className="ww-footer-legal" aria-label={t("footerLegalTitle")}>
+          <p>
+            <span>{t("footerLegalOwner")}</span>
+            <span className="ww-footer-sep" aria-hidden="true">
+              {" · "}
+            </span>
+            <span className="tabular-nums">{t("footerLegalTax")}</span>
+          </p>
+          <p>{t("footerLegalAddress")}</p>
+          <p>
+            <span>
+              {t("footerHotline")}:{" "}
+              <a href={SHOP_PHONE_HREF} className="tabular-nums">
+                {SHOP_PHONE_DISPLAY}
+              </a>{" "}
+              ({t("footerLegalHours")})
+            </span>
+            <span className="ww-footer-sep" aria-hidden="true">
+              {" · "}
+            </span>
+            <span>
+              Email: <a href={`mailto:${SHOP_EMAIL}`}>{SHOP_EMAIL}</a>
+            </span>
+          </p>
+        </address>
         <p className="ww-footer-meta">© 2026 WHISPERING WOODS · {t("disclaimer")}</p>
       </div>
     </footer>
