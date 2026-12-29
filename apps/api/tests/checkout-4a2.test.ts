@@ -358,33 +358,34 @@ it('caps each benefit at 5% of full-price goods when sale goods are mixed in', a
 });
 
 it.each([
-  [false, false, 5],
-  [true, false, 2],
-  [false, true, 2],
-] as const)('enforces per-SKU caps (limited=%s highlight=%s)', async (limited, highlight, cap) => {
-  const sku = await variant('TAROT', limited, highlight);
-  const user = await member();
-  const body = input(sku.id, user, cap + 1);
-  await expect(checkout(body, user)).rejects.toMatchObject({ code: 'ORDER_QUANTITY_LIMIT' });
-  expect(
-    (await prisma.productVariant.findUniqueOrThrow({ where: { id: sku.id } })).stockQuantity,
-  ).toBe(200);
-  const accepted = await checkout(input(sku.id, user, cap), user);
-  expect(accepted).not.toHaveProperty('canonicalEmail');
-  expect(
-    (await prisma.order.findUniqueOrThrow({ where: { id: accepted.id } })).canonicalEmail,
-  ).toBe(canonicalEmail(user.email));
-});
+  [false, false, 6],
+  [true, false, 4],
+  [false, true, 4],
+] as const)(
+  'allows multi-unit purchases without artificial per-SKU caps (limited=%s highlight=%s)',
+  async (limited, highlight, qty) => {
+    const sku = await variant('TAROT', limited, highlight);
+    const user = await member();
+    const accepted = await checkout(input(sku.id, user, qty), user);
+    expect(accepted).not.toHaveProperty('canonicalEmail');
+    expect(
+      (await prisma.order.findUniqueOrThrow({ where: { id: accepted.id } })).canonicalEmail,
+    ).toBe(canonicalEmail(user.email));
+    expect(
+      (await prisma.productVariant.findUniqueOrThrow({ where: { id: sku.id } })).stockQuantity,
+    ).toBe(200 - qty);
+  },
+);
 
-it('caps totals at twenty and combines demand from direct SKU and combo entries', async () => {
+it('allows orders above twenty units within stock and still rejects combined direct + combo demand exceeding stock', async () => {
   const skus = await Promise.all(Array.from({ length: 5 }, () => variant()));
   const user = await member();
-  await expect(
-    checkout(
-      { ...input(skus[0]!.id, user), items: skus.map((v) => ({ variantId: v.id, quantity: 5 })) },
-      user,
-    ),
-  ).rejects.toMatchObject({ code: 'ORDER_QUANTITY_LIMIT' });
+  const largeOrder = await checkout(
+    { ...input(skus[0]!.id, user), items: skus.map((v) => ({ variantId: v.id, quantity: 5 })) },
+    user,
+  );
+  expect(largeOrder.items.reduce((sum, item) => sum + item.quantity, 0)).toBe(25);
+  await prisma.productVariant.update({ where: { id: skus[0]!.id }, data: { stockQuantity: 5 } });
   const combo = await prisma.combo.create({
     data: {
       slug: randomUUID(),
@@ -407,7 +408,7 @@ it('caps totals at twenty and combines demand from direct SKU and combo entries'
         },
         user,
       ),
-    ).rejects.toMatchObject({ code: 'ORDER_QUANTITY_LIMIT' });
+    ).rejects.toMatchObject({ code: 'INSUFFICIENT_STOCK' });
   } finally {
     await prisma.combo.delete({ where: { id: combo.id } });
   }
