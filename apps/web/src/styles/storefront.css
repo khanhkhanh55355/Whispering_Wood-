@@ -2707,12 +2707,20 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
   .ww-shell .ww-header-icon { min-width: 40px; padding: 4px; }
   .ww-shell .ww-header-cart { min-width: 40px; padding-inline: 4px; }
 }
-/* P1/P2 Polish: stable min-heights for CLS, ticker fade mask, checkout benefit CTA */
+/* P1/P2 Polish: stable min-heights for CLS, ticker fade mask, checkout benefit CTA, responsive picture */
 .ww-policy-body-wrap { min-height: 460px; }
 .ww-combo-stage { min-height: 320px; }
+.ww-checkout-stage[data-state="active"] { min-height: 760px; }
+.ww-checkout-notices { min-height: 64px; }
+.ww-checkout-notices:empty { display: block; }
+.ww-portal > picture { display: contents; }
 .ww-checkout-layout .ww-panel .ww-form-grid > button[type="submit"] { grid-column: 1 / -1; }
 .ww-utility-ticker {
   -webkit-mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
   mask-image: linear-gradient(to right, transparent, black 24px, black calc(100% - 24px), transparent);
 }
 .ww-hero-stage > * { width: 100%; height: 100%; }
+@media (max-width: 899px) {
+  .ww-checkout-stage[data-state="active"] { min-height: 640px; }
+  .ww-store-page { padding-bottom: 72px; }
+}

@@ -1,6 +1,7 @@
 'use client';
 import dynamic from 'next/dynamic';
 import { useEffect, useId, useRef, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { MessageCircle } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 
@@ -11,6 +12,8 @@ const FloatingLiveChatPanel = dynamic(
 
 export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string | null }) {
   const { t } = useLocale();
+  const pathname = usePathname();
+  const isCompactRoute = pathname === '/thanh-toan' || pathname === '/gio-hang';
   const [open, setOpen] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
   const [context, setContext] = useState<string>();
@@ -41,7 +44,7 @@ export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string
   };
 
   return (
-    <div className="ww-chat">
+    <div className="ww-chat" data-compact-route={isCompactRoute ? 'true' : undefined}>
       {hasOpened && (
         <FloatingLiveChatPanel
           id={id}
@@ -54,7 +57,7 @@ export function FloatingLiveChatWidget({ messengerUrl }: { messengerUrl?: string
       )}
       {!open && (
         <div className="flex justify-end">
-          <button ref={trigger} className="ww-button" onClick={openChat} aria-label={t('support')} aria-expanded={false} aria-controls={id}>
+          <button ref={trigger} className="ww-button ww-chat-launcher" onClick={openChat} aria-label={t('support')} aria-expanded={false} aria-controls={id}>
             <span className="ww-chat-launcher-dot" aria-hidden="true" />
             <MessageCircle size={18} aria-hidden="true" />
             <span className="hidden sm:inline">{t('support')}</span>

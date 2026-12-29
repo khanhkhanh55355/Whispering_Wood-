@@ -149,7 +149,11 @@ test('Storefront Hero carousel switches slides, translates with Vietnamese fallb
     await page.setViewportSize({ width, height: 900 });
     for (const theme of ['dark', 'light']) {
       if (await page.locator('html').getAttribute('data-theme') !== theme) {
+        const menuBtn = page.locator('.ww-mobile-menu-btn');
+        const needMenu = width < 900 && (await menuBtn.isVisible());
+        if (needMenu) await menuBtn.click();
         await page.locator('header button[aria-pressed]').click();
+        if (needMenu) await menuBtn.click();
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${width}-${theme}`).toBe(width);
       for (const frame of await page.locator('.ww-hero-stage, .ww-portal').all()) {

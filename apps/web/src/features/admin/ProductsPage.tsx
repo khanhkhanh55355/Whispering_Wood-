@@ -93,24 +93,32 @@ export function ProductsPage() {
             <Button variant="secondary" onClick={() => setExcel(true)}>
               {copy("erp157")}
             </Button>
-            {(["xlsx", "csv"] as const).map((format) => (
-              <Button
-                key={format}
-                variant="secondary"
-                state={form.busy ? "loading" : "default"}
-                onClick={() => {
-                  void form.run(async () => {
-                    saveFile(
-                      await adminApi.exportInventory(format),
-                      `inventory.${format}`,
-                    );
-                    emitToast({ message: copy("erpToastExported"), tone: "celestial" });
-                  });
-                }}
-              >
-                {copy("erp158")} {format.toUpperCase()}
-              </Button>
-            ))}
+            <details className="erp-export-menu">
+              <summary className="ww-button erp-export-trigger" data-variant="secondary">
+                {copy("erp158")} ▾
+              </summary>
+              <div className="erp-export-popover">
+                {(["xlsx", "csv"] as const).map((format) => (
+                  <Button
+                    key={format}
+                    variant="secondary"
+                    state={form.busy ? "loading" : "default"}
+                    onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      void form.run(async () => {
+                        saveFile(
+                          await adminApi.exportInventory(format),
+                          `inventory.${format}`,
+                        );
+                        emitToast({ message: copy("erpToastExported"), tone: "celestial" });
+                      });
+                    }}
+                  >
+                    {copy("erp158")} {format.toUpperCase()}
+                  </Button>
+                ))}
+              </div>
+            </details>
           </>
         )}
       </ErpHeading>

@@ -46,10 +46,10 @@ async function fetchStoreConfig(force = false): Promise<StoreConfig> {
   return request;
 }
 
-export function useStoreConfig() {
-  // Always start with null so SSR and client hydration render identically;
-  // hydrate from the in-memory client cache inside useEffect after mount.
-  const [config, setConfig] = useState<StoreConfig | null>(null);
+export function useStoreConfig(initialConfig?: StoreConfig | null) {
+  // Use optional SSR-provided initialConfig identically on server and initial client render;
+  // otherwise hydrate from the in-memory client cache inside useEffect after mount.
+  const [config, setConfig] = useState<StoreConfig | null>(() => initialConfig ?? null);
   const [error, setError] = useState<AppError | null>(null);
 
   const load = useCallback(async (force = false) => {

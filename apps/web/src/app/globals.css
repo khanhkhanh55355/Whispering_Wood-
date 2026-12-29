@@ -167,6 +167,29 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
 /* The closed chat launcher's empty space must not intercept shop controls. */
 .ww-chat { pointer-events: none; }
 .ww-chat-panel, .ww-chat button { pointer-events: auto; }
+@media (max-width: 639px) {
+  .ww-chat { right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); }
+  .ww-chat .ww-chat-launcher {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    gap: 0;
+  }
+  .ww-chat .ww-chat-launcher .ww-chat-launcher-dot {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
+  .ww-chat[data-compact-route="true"] .ww-chat-launcher {
+    opacity: 0.88;
+  }
+  .ww-chat[data-compact-route="true"] .ww-chat-launcher:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+}
 
 /* ==========================================================================
    Shared Noctra Woods Motion Primitives (Zero hardcoded hex · 0px geometry)

@@ -29,13 +29,22 @@ function report(error: AppError, quiet?: boolean) {
   if (typeof window !== 'undefined' && !quiet && !['PENDING_ORDER_LIMIT', 'REVIEW_ALREADY_EXISTS', 'REVIEW_PURCHASE_REQUIRED'].includes(error.code)) window.dispatchEvent(new CustomEvent('ww:api-error', { detail: error }));
   return error;
 }
+function resolveApiBase(): string | undefined {
+  const configured = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+  if (!configured) return undefined;
+  if (typeof window === 'undefined' && configured.startsWith('/')) {
+    const proxy = process.env.API_PROXY_TARGET?.replace(/\/$/, '');
+    if (proxy) return `${proxy}${configured}`;
+  }
+  return configured;
+}
 /** All HTTP traffic, including signed media uploads, passes through this module. */
 export async function api(path: string, options: ApiOptions & { binary: true }): Promise<Blob>;
 export async function api<T>(path: string, options?: ApiOptions): Promise<ApiSuccess<T>>;
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<ApiSuccess<T> | Blob> {
   if (options.method && options.method !== 'GET') inFlightGets.clear();
   const { body, query, guestChatToken, guestOrderToken, guestTicketToken, quiet, binary, antiBot, ...init } = options;
-  const base = process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, '');
+  const base = resolveApiBase();
   if (!base) throw report(new AppError('API_NOT_CONFIGURED', 'Chưa cấu hình kết nối cửa hàng.'), quiet);
   const headers = new Headers(init.headers);
   const action = antiBot ?? ({ '/auth/register': 'register', '/auth/forgot-password': 'forgot_password', '/support/live-chat/session': 'live_chat' } as Record<string, string>)[path];

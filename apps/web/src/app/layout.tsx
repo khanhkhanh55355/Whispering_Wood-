@@ -18,9 +18,34 @@ const philosopher = localFont({
   display: 'swap',
 });
 
+const SITE_URL = (() => {
+  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (!raw) return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
+  try {
+    return new URL(raw).origin;
+  } catch {
+    return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
+  }
+})();
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'Whispering Woods — Authentic Tarot & Oracle',
-  description: 'Cửa hàng bài Tarot chính hãng tại Việt Nam.',
+  description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam. Minh bạch chất giấy, mạ cạnh và thời gian dự kiến hàng về.',
+  openGraph: {
+    type: 'website',
+    locale: 'vi_VN',
+    siteName: 'Whispering Woods',
+    title: 'Whispering Woods — Authentic Tarot & Oracle',
+    description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam.',
+    images: [{ url: '/assets/branding/og-default.png', width: 1200, height: 630, alt: 'Whispering Woods — Authentic Tarot & Oracle' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Whispering Woods — Authentic Tarot & Oracle',
+    description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam.',
+    images: ['/assets/branding/og-default.png'],
+  },
 };
 
 const THEME_INIT_SCRIPT =

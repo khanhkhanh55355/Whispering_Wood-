@@ -16,18 +16,29 @@ import { DeckGridFixture } from '@/components/ui/SkeletonFixtures';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { activeHeroBanners, resolveBannerText, safeHeroHref } from './heroBanner';
 import { selectForestPicks } from './luxuryHelpers';
-import type { Product } from '@/types/catalog.types';
+import type { Product, StoreConfig } from '@/types/catalog.types';
 
 const HERO_INTERVAL_MS = 6000;
 const DEFAULT_HERO_BANNER_IMAGE = '/assets/banners/hero-default.webp';
+const DEFAULT_HERO_BANNER_MOBILE_IMAGE = '/assets/banners/hero-default-mobile.webp';
 const DEFAULT_PORTAL_IMAGES: Partial<Record<'TAROT' | 'ORACLE' | 'LENORMAND' | 'OTHER', string>> = {
   TAROT: '/assets/categories/tarot-portal-top.webp',
   OTHER: '/assets/categories/other-portal-top.webp',
 };
+const DEFAULT_PORTAL_MOBILE_IMAGES: Partial<Record<'TAROT' | 'ORACLE' | 'LENORMAND' | 'OTHER', string>> = {
+  TAROT: '/assets/categories/tarot-portal-top-mobile.webp',
+  OTHER: '/assets/categories/other-portal-top-mobile.webp',
+};
 
-export function HomePage() {
+export interface HomePageProps {
+  initialConfig?: StoreConfig;
+  initialProducts?: Product[];
+  initialCollector?: Product[];
+}
+
+export function HomePage({ initialConfig, initialProducts, initialCollector }: HomePageProps = {}) {
   const { locale, t } = useLocale();
-  const { config } = useStoreConfig();
+  const { config } = useStoreConfig(initialConfig);
   const reviewsAnchorRef = useRef<HTMLDivElement>(null);
   const [reviewsInView, setReviewsInView] = useState(false);
 
@@ -59,8 +70,15 @@ export function HomePage() {
       return selectForestPicks(preOrderRes.data, newestRes.data, 3);
     },
     `home:${locale}`,
+    true,
+    { initialData: locale === 'vi' ? initialProducts : undefined },
   );
-  const collector = useResource(() => catalogApi.products({ locale, collectorHighlight: true, sort: 'collector_order', limit: 4 }).then(r => r.data), `home-collector:${locale}`);
+  const collector = useResource(
+    () => catalogApi.products({ locale, collectorHighlight: true, sort: 'collector_order', limit: 4 }).then(r => r.data),
+    `home-collector:${locale}`,
+    true,
+    { initialData: locale === 'vi' ? initialCollector : undefined },
+  );
   const forestProducts = products.data?.filter(product => !collector.data?.some(item => item.id === product.id));
   const reviews = useResource(
     async () => {
@@ -123,6 +141,7 @@ export function HomePage() {
     </picture>
   ) : (
     <picture className="ww-hero-picture">
+      <source media="(max-width: 767px)" srcSet={DEFAULT_HERO_BANNER_MOBILE_IMAGE} />
       <ProgressiveImage
         className="ww-hero-image"
         src={DEFAULT_HERO_BANNER_IMAGE}
@@ -256,6 +275,7 @@ export function HomePage() {
           {categories.map(([code, slug, Icon], index) => {
             const category = config?.categories.find(c => c.code === code);
             const defaultImage = DEFAULT_PORTAL_IMAGES[code] ?? null;
+            const defaultMobileImage = !category?.imageUrl ? (DEFAULT_PORTAL_MOBILE_IMAGES[code] ?? null) : null;
             const portalImageUrl = category?.imageUrl || defaultImage;
             const hasImage = !!portalImageUrl;
             const defaultFocalClass = !category?.imageUrl && defaultImage ? ` ww-portal-photo--default-${code.toLowerCase()}` : '';
@@ -271,17 +291,22 @@ export function HomePage() {
                 >
                   {hasImage ? (
                     <>
-                      <ProgressiveImage
-                        className={`ww-portal-photo${defaultFocalClass}`}
-                        src={portalImageUrl!}
-                        cloudinaryWidth={720}
-                        alt={t(code)}
-                        loading="lazy"
-                      />
+                      <picture className="contents">
+                        {defaultMobileImage && (
+                          <source media="(max-width: 767px)" srcSet={defaultMobileImage} />
+                        )}
+                        <ProgressiveImage
+                          className={`ww-portal-photo${defaultFocalClass}`}
+                          src={portalImageUrl!}
+                          cloudinaryWidth={720}
+                          alt={t(code)}
+                          loading="lazy"
+                        />
+                      </picture>
                       <span className="ww-portal-scrim" aria-hidden="true">
                         <ProgressiveImage
                           className={`ww-portal-blur-img${defaultFocalClass}`}
-                          src={portalImageUrl!}
+                          src={defaultMobileImage ?? portalImageUrl!}
                           cloudinaryWidth={480}
                           alt=""
                           loading="lazy"

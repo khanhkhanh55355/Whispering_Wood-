@@ -14,6 +14,8 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
               alt=""
               width={920}
               height={372}
+              loading="lazy"
+              decoding="async"
             />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -22,6 +24,8 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
               alt=""
               width={920}
               height={372}
+              loading="lazy"
+              decoding="async"
             />
           </div>
           <div className="ww-footer-wordmark">WHISPERING WOODS</div>

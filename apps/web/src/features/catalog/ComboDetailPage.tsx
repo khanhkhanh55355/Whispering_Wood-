@@ -14,19 +14,34 @@ import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
 import { DeckGridFixture } from "@/components/ui/SkeletonFixtures";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
 import { useAuthForm } from "@/features/account/useAuthForm";
+import type { Combo } from "@/types/catalog.types";
+import type { ApiSuccess } from "@/types/common.types";
 
-export function ComboPage({ slug }: { slug?: string }) {
+export interface ComboPageProps {
+  slug?: string;
+  initialList?: ApiSuccess<Combo[]>;
+  initialPage?: number;
+  initialCombo?: Combo;
+}
+
+export function ComboPage({ slug, initialList, initialPage, initialCombo }: ComboPageProps) {
   const { t, locale, errorText } = useLocale();
   const params = useSearchParams();
   const router = useRouter();
-  const page = Number(params.get("page")) || 1;
+  const page = Number(params.get("page")) || initialPage || 1;
   const cart = useCart();
   const form = useAuthForm();
-  const list = useResource(() => catalogApi.combos({ page, limit: 12 }), `combos:${page}`, !slug);
+  const list = useResource(
+    () => catalogApi.combos({ page, limit: 12 }),
+    `combos:${page}`,
+    !slug,
+    { initialData: page === (initialPage ?? 1) ? initialList : undefined },
+  );
   const detail = useResource(
     () => catalogApi.combo(slug!).then((r) => r.data),
     `combo:${slug}`,
     !!slug,
+    { initialData: initialCombo },
   );
   const combos = slug ? (detail.data ? [detail.data] : []) : (list.data?.data ?? []);
   const total = list.data?.meta?.total ?? combos.length;

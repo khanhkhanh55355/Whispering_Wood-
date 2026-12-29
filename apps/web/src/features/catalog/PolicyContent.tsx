@@ -147,15 +147,21 @@ export function renderPolicyMarkdown(markdown: string): ReactNode[] {
   return blocks;
 }
 
-export function PolicyContent({ slug }: { slug: string }) {
+export function PolicyContent({
+  slug,
+  initialPolicy,
+}: {
+  slug: string;
+  initialPolicy?: PublicPolicy;
+}) {
   const { t, locale } = useLocale();
-  const [policy, setPolicy] = useState<PublicPolicy | null>(null);
+  const [policy, setPolicy] = useState<PublicPolicy | null>(() => initialPolicy ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    setPolicy(null);
+    setPolicy(prev => (prev?.slug === slug ? prev : null));
     setFailed(false);
     void catalogApi
       .policy(slug, locale)
