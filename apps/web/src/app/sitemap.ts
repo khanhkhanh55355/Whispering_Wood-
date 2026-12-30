@@ -85,6 +85,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     })),
     { url: `${base}/combo`, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${base}/chung-nhan`, changeFrequency: 'monthly', priority: 0.75 },
     ...MANDATORY_POLICY_LINKS.map((item) => ({
       url: `${base}/chinh-sach/${item.slug}`,
       changeFrequency: 'monthly' as const,

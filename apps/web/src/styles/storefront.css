@@ -3152,3 +3152,283 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
 .ww-qr-footer-actions {
   justify-content: center;
 }
+
+/* Studio Partnership Certificates (Noctra Woods Gallery & Lightbox) */
+.ww-trust-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 180ms var(--ease-editorial);
+}
+.ww-trust-link:hover {
+  color: var(--accent-gold);
+}
+.ww-cert-section {
+  scroll-margin-top: 96px;
+}
+.ww-cert-head {
+  align-items: flex-end;
+}
+.ww-cert-head-copy {
+  display: grid;
+  gap: 6px;
+  max-width: 68ch;
+}
+.ww-cert-head-copy h2,
+.ww-cert-head-copy p {
+  margin: 0;
+}
+.ww-cert-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+.ww-cert-page-hero {
+  display: grid;
+  gap: 12px;
+}
+.ww-cert-page-hero h1,
+.ww-cert-page-hero p {
+  margin: 0;
+}
+.ww-cert-page-hero > p.ww-muted {
+  max-width: 72ch;
+}
+.ww-cert-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+.ww-cert-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  text-align: left;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 180ms var(--ease-editorial), transform 240ms var(--ease-editorial), box-shadow 220ms var(--ease-editorial);
+}
+.ww-cert-card:hover,
+.ww-cert-card:focus-visible {
+  border-color: var(--accent-gold);
+  transform: translateY(-2px);
+  box-shadow: var(--card-shadow);
+}
+.ww-cert-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, var(--card-media-bg), var(--card-media-bg-end));
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ww-cert-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  transition: transform 420ms var(--ease-editorial);
+}
+.ww-cert-card:hover .ww-cert-img {
+  transform: scale(1.025);
+}
+.ww-cert-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--card-media-bg) 82%, transparent);
+  color: var(--deer-antler);
+}
+.ww-cert-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px 16px;
+  flex: 1;
+}
+.ww-cert-partner {
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+}
+.ww-cert-title {
+  font-size: 1rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+}
+.ww-cert-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ww-cert-card-foot {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+.ww-cert-inspect {
+  color: var(--accent-celestial);
+  margin-left: auto;
+}
+.ww-cert-lightbox {
+  display: grid;
+  gap: 18px;
+}
+.ww-cert-lightbox-stage {
+  width: 100%;
+  min-height: 240px;
+  max-height: min(68vh, 640px);
+  padding: clamp(10px, 2vw, 20px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(160deg, var(--card-media-bg), var(--card-media-bg-end));
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ww-cert-lightbox-img {
+  max-width: 100%;
+  max-height: min(62vh, 600px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.ww-cert-lightbox-meta {
+  display: grid;
+  gap: 14px;
+}
+.ww-cert-lightbox-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.ww-cert-lightbox-copy {
+  display: grid;
+  gap: 6px;
+  max-width: 68ch;
+}
+.ww-cert-lightbox-copy h3,
+.ww-cert-lightbox-copy p {
+  margin: 0;
+}
+.ww-cert-issued {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  font-size: 0.85rem;
+}
+.ww-cert-issued span {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.ww-cert-lightbox-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.ww-cert-lightbox-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.ww-cert-protected-note {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.ww-story-studio-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.ww-pdp-cert-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 52%, var(--border-subtle));
+  background: var(--pill-gold-bg);
+  color: var(--accent-gold);
+  font-size: 0.82rem;
+  line-height: 1.3;
+  cursor: pointer;
+  transition: border-color 180ms var(--ease-editorial), background-color 180ms var(--ease-editorial);
+}
+.ww-pdp-cert-badge:hover,
+.ww-pdp-cert-badge:focus-visible {
+  border-color: var(--accent-gold);
+  background: var(--bg-hover);
+}
+@media (max-width: 959px) {
+  .ww-cert-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 599px) {
+  .ww-cert-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ww-cert-frame {
+    padding: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ww-cert-card,
+  .ww-cert-img {
+    transition: none;
+  }
+  .ww-cert-card:hover,
+  .ww-cert-card:hover .ww-cert-img {
+    transform: none;
+  }
+}

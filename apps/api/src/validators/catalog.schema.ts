@@ -21,22 +21,25 @@ const tagsQuery = z
   .union([z.string(), z.array(z.string())])
   .transform((v) => (Array.isArray(v) ? v : v.split(',')).filter(Boolean))
   .pipe(z.array(z.string().min(1).max(100)).max(10));
+const studioFilterSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .refine(
+    (v) =>
+      /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
+    'Studio phải là slug hoặc UUID.',
+  );
+export const certificatesQuery = z.object({
+  studio: studioFilterSchema.optional(),
+});
 export const catalogQuery = catalogPagination
   .extend({
     locale: localeSchema.default('vi'),
     q: z.string().transform(sanitizeSearchQuery).optional(),
-    studio: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .refine(
-        (v) =>
-          /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(v) ||
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
-        'Studio phải là slug hoặc UUID.',
-      )
-      .optional(),
+    studio: studioFilterSchema.optional(),
     collectorHighlight: z
       .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
       .optional(),

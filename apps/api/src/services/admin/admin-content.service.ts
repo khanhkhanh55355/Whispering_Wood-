@@ -5,6 +5,81 @@ import { AppError } from '../../lib/errors';
 import * as schema from '../../validators/admin.schema';
 import { catalogAudit, catalogWrite } from './admin-shared';
 
+const certificateInclude = {
+  studio: { select: { id: true, slug: true, name: true, isActive: true } },
+} satisfies Prisma.StudioCertificateInclude;
+
+export async function saveCertificate(
+  actor: User,
+  input: z.infer<typeof schema.certificatePatchSchema>,
+  id?: string,
+) {
+  return catalogWrite(async (tx) => {
+    const before = id
+      ? await tx.studioCertificate.findUniqueOrThrow({ where: { id }, include: certificateInclude })
+      : undefined;
+    if (input.studioId) {
+      const studio = await tx.studio.findUnique({ where: { id: input.studioId } });
+      if (!studio) throw new AppError(404, 'STUDIO_NOT_FOUND', 'Không tìm thấy Studio.');
+    }
+    if (id) {
+      const { translations, ...scalar } = input;
+      const after = await tx.studioCertificate.update({
+        where: { id },
+        data: {
+          ...scalar,
+          ...(translations !== undefined
+            ? { translations: translations === null ? Prisma.DbNull : translations }
+            : {}),
+        },
+        include: certificateInclude,
+      });
+      await catalogAudit(
+        tx,
+        actor,
+        'CERTIFICATE_UPDATE',
+        'StudioCertificate',
+        after.id,
+        before,
+        after,
+      );
+      return after;
+    }
+    const parsed = schema.certificateSchema.parse(input);
+    const { translations, ...scalar } = parsed;
+    const after = await tx.studioCertificate.create({
+      data: {
+        ...scalar,
+        ...(translations !== undefined
+          ? { translations: translations === null ? Prisma.DbNull : translations }
+          : {}),
+      },
+      include: certificateInclude,
+    });
+    await catalogAudit(
+      tx,
+      actor,
+      'CERTIFICATE_CREATE',
+      'StudioCertificate',
+      after.id,
+      undefined,
+      after,
+    );
+    return after;
+  });
+}
+
+export async function deleteCertificate(actor: User, id: string) {
+  return catalogWrite(async (tx) => {
+    const before = await tx.studioCertificate.delete({
+      where: { id },
+      include: certificateInclude,
+    });
+    await catalogAudit(tx, actor, 'CERTIFICATE_DELETE', 'StudioCertificate', id, before);
+    return null;
+  });
+}
+
 export async function savePolicy(
   actor: User,
   slug: string,

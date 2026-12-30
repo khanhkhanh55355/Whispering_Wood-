@@ -4,6 +4,7 @@ import { get, post, segment, type ApiOptions } from './client';
 export const catalogApi = {
   health: () => get<{ status: 'ok'; db: 'connected'; timestamp: string }>('/health'),
   config: (options?: ApiOptions) => get<C.StoreConfig>('/store/config', undefined, options),
+  certificates: (studio?: string, options?: ApiOptions) => get<C.StudioCertificate[]>('/certificates', studio ? { studio } : undefined, options),
   policy: (slug: string, locale: Locale = 'vi', options?: ApiOptions) => get<C.PublicPolicy>(`/policies/${segment(slug)}`, { locale }, options),
   products: (query?: C.CatalogFilters, options?: ApiOptions) => get<C.Product[]>('/products', query, options),
   product: (slug: string, locale: Locale = 'vi', options?: ApiOptions, reviews?: Pick<C.ProductDetailQuery, 'reviewPage' | 'reviewLimit'>) => get<C.ProductDetail>(`/products/${segment(slug)}`, { locale, ...reviews }, options),

@@ -313,11 +313,38 @@ export const bannerSchema = z
   })
   .strict();
 export const bannerPatchSchema = bannerSchema.partial();
+const certificateDateSchema = z.union([
+  z.date(),
+  z
+    .string()
+    .date()
+    .transform((value) => new Date(`${value}T00:00:00.000Z`)),
+]);
+export const certificateSchema = z
+  .object({
+    studioId: z.string().uuid().nullable().optional(),
+    partnerName: z.string().trim().min(1).max(160),
+    title: text,
+    description: z
+      .string()
+      .trim()
+      .max(1000)
+      .nullable()
+      .optional()
+      .transform((v) => (v === '' ? null : v)),
+    translations: bannerTranslationsSchema.nullable().optional(),
+    imageUrl: cloudinaryUrl,
+    issuedDate: certificateDateSchema.nullable().optional(),
+    sortOrder: int.optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict();
+export const certificatePatchSchema = certificateSchema.partial();
 export const adminMediaSignSchema = z
   .object({
     mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']),
     sizeBytes: z.number().int().positive().max(2147483647),
-    scope: z.enum(['product', 'banner', 'category']).default('product'),
+    scope: z.enum(['product', 'banner', 'category', 'certificate']).default('product'),
     productId: z.string().uuid().optional(),
   })
   .strict()
@@ -332,7 +359,7 @@ export const adminMediaSignSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['mimeType'],
-        message: 'Banner và danh mục chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
+        message: 'Banner, danh mục và chứng nhận chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
       });
     const maxBytes = (v.mimeType.startsWith('video/') ? 50 : 10) * 1024 * 1024;
     if (v.sizeBytes > maxBytes)

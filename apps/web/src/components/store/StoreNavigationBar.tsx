@@ -202,6 +202,18 @@ export function StoreNavigationBar({
                 <Mail size={15} aria-hidden="true" />
                 <span>{SHOP_EMAIL}</span>
               </div>
+              <Link
+                href="/chung-nhan"
+                className="ww-nav-dropdown-item"
+                data-active={pathname === "/chung-nhan" ? "true" : undefined}
+                aria-current={pathname === "/chung-nhan" ? "page" : undefined}
+                onClick={() => {
+                  setOpenMenu(null);
+                  onNavigate?.();
+                }}
+              >
+                {t("certificatesNav")}
+              </Link>
               <a
                 className="ww-button ww-nav-contact-cta"
                 href={config?.messengerPageUrl || SHOP_FANPAGE_URL}

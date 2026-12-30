@@ -4,6 +4,7 @@ import type { z } from 'zod';
 import {
   catalogQuery,
   catalogPagination,
+  certificatesQuery,
   localeQuery,
   productDetailQuery,
 } from '../validators/catalog.schema';
@@ -29,6 +30,10 @@ export async function combo(req: Request, res: Response) {
 }
 export async function config(_req: Request, res: Response) {
   res.json({ success: true, data: await service.storeConfig() });
+}
+export async function certificates(req: Request, res: Response) {
+  const q = certificatesQuery.parse(req.query);
+  res.json({ success: true, data: await service.listCertificates(q.studio) });
 }
 export async function policy(req: Request, res: Response) {
   res.json({

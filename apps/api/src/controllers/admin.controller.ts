@@ -242,6 +242,21 @@ export async function deleteBanner(req: Request, res: Response) {
     .status(200)
     .json({ success: true, data: await service.deleteBanner(req.user!, String(req.params.id)) });
 }
+export async function createCertificate(req: Request, res: Response) {
+  res.status(201).json({ success: true, data: await service.saveCertificate(req.user!, req.body) });
+}
+export async function changeCertificate(req: Request, res: Response) {
+  res.status(200).json({
+    success: true,
+    data: await service.saveCertificate(req.user!, req.body, String(req.params.id)),
+  });
+}
+export async function deleteCertificate(req: Request, res: Response) {
+  res.status(200).json({
+    success: true,
+    data: await service.deleteCertificate(req.user!, String(req.params.id)),
+  });
+}
 export async function createTag(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.saveTag(req.user!, req.body) });
 }

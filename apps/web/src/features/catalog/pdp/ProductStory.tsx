@@ -1,10 +1,15 @@
 "use client";
+import { useState } from "react";
 import Link from "next/link";
+import { Award } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { renderPolicyMarkdown } from "../PolicyContent";
+import { CertificateLightboxModal } from "@/components/store/CertificateLightboxModal";
 import type { ProductDetail } from "@/types/catalog.types";
 export function ProductStory({ product }: { product: ProductDetail }) {
   const { t, label } = useLocale();
+  const [certIndex, setCertIndex] = useState<number | null>(null);
+  const studioCertificates = product.studioCertificates ?? [];
   return (
     <section id="pdp-story" className="ww-story-panel">
       <div className="ww-story-aside">
@@ -22,7 +27,29 @@ export function ProductStory({ product }: { product: ProductDetail }) {
               <dd>{product.illustrator}</dd>
             </div>
           )}
-          {product.studio && <div><dt>{t('studio')}</dt><dd><Link className="ww-text-link" href={`/san-pham?studio=${encodeURIComponent(product.studio.slug)}`}>{product.studio.slug === 'other' ? t('studioOther') : product.studio.name}</Link></dd></div>}
+          {product.studio && (
+            <div>
+              <dt>{t("studio")}</dt>
+              <dd className="ww-story-studio-cell">
+                <Link
+                  className="ww-text-link"
+                  href={`/san-pham?studio=${encodeURIComponent(product.studio.slug)}`}
+                >
+                  {product.studio.slug === "other" ? t("studioOther") : product.studio.name}
+                </Link>
+                {studioCertificates.length > 0 && (
+                  <button
+                    type="button"
+                    className="ww-pdp-cert-badge"
+                    onClick={() => setCertIndex(0)}
+                  >
+                    <Award size={14} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{t("certificateAuthorizedBadge")}</span>
+                  </button>
+                )}
+              </dd>
+            </div>
+          )}
           <div>
             <dt>{t("system")}</dt>
             <dd>{label(product.tarotSystem)}</dd>
@@ -51,6 +78,13 @@ export function ProductStory({ product }: { product: ProductDetail }) {
           <p className="ww-muted">{product.shortSummary}</p>
         )}
       </div>
+      {studioCertificates.length > 0 && (
+        <CertificateLightboxModal
+          certificates={studioCertificates}
+          activeIndex={certIndex}
+          onSelectIndex={setCertIndex}
+        />
+      )}
     </section>
   );
 }

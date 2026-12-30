@@ -354,6 +354,7 @@ export type CatalogResource =
   | 'combos'
   | 'vouchers'
   | 'banners'
+  | 'certificates'
   | 'tags'
   | 'categories'
   | 'policies'
@@ -391,6 +392,17 @@ export async function listCatalogResource(resource: CatalogResource, page: numbe
       const [rows, total] = await prisma.$transaction([
         prisma.banner.findMany({ ...paging, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
         prisma.banner.count(),
+      ]);
+      return { data: rows, meta: { page, limit, total } };
+    }
+    case 'certificates': {
+      const [rows, total] = await prisma.$transaction([
+        prisma.studioCertificate.findMany({
+          ...paging,
+          include: { studio: { select: { id: true, slug: true, name: true, isActive: true } } },
+          orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+        }),
+        prisma.studioCertificate.count(),
       ]);
       return { data: rows, meta: { page, limit, total } };
     }
@@ -440,16 +452,21 @@ export async function getCatalogResource(resource: CatalogResource, id: string) 
       ? await prisma.voucher.findUnique({ where: { id } })
       : resource === 'banners'
         ? await prisma.banner.findUnique({ where: { id } })
-        : resource === 'tags'
-          ? await prisma.tag.findUnique({ where: { id } })
-          : resource === 'categories'
-            ? await prisma.category.findUnique({ where: { id } })
-            : resource === 'policies'
-              ? await prisma.policyPage.findUnique({
-                  where: { id },
-                  include: { translations: true },
-                })
-              : await prisma.review.findUnique({ where: { id } });
+        : resource === 'certificates'
+          ? await prisma.studioCertificate.findUnique({
+              where: { id },
+              include: { studio: { select: { id: true, slug: true, name: true, isActive: true } } },
+            })
+          : resource === 'tags'
+            ? await prisma.tag.findUnique({ where: { id } })
+            : resource === 'categories'
+              ? await prisma.category.findUnique({ where: { id } })
+              : resource === 'policies'
+                ? await prisma.policyPage.findUnique({
+                    where: { id },
+                    include: { translations: true },
+                  })
+                : await prisma.review.findUnique({ where: { id } });
   if (!value) throw new AppError(404, 'CATALOG_NOT_FOUND', 'Không tìm thấy bản ghi.');
   return value;
 }
@@ -459,7 +476,7 @@ export async function deleteCategory(): Promise<never> {
 }
 
 export async function signAdminMedia(input: {
-  scope?: 'product' | 'banner' | 'category';
+  scope?: 'product' | 'banner' | 'category' | 'certificate';
   productId?: string;
   mimeType: string;
   sizeBytes: number;
@@ -468,6 +485,7 @@ export async function signAdminMedia(input: {
   let folder: string;
   if (scope === 'banner') folder = 'whispering/banners';
   else if (scope === 'category') folder = 'whispering/categories';
+  else if (scope === 'certificate') folder = 'whispering/certificates';
   else {
     if (input.productId && !(await prisma.product.findUnique({ where: { id: input.productId } })))
       throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');

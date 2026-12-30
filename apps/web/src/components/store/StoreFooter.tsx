@@ -37,6 +37,10 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
           <div className="ww-footer-wordmark">WHISPERING WOODS</div>
         </div>
         <nav className="ww-footer-policies" aria-label={t("policies")}>
+          <Link href="/chung-nhan">{t("certificatesNav")}</Link>
+          <span className="ww-footer-sep" aria-hidden="true">
+            ·
+          </span>
           {MANDATORY_POLICY_LINKS.map((item, index) => (
             <Fragment key={item.slug}>
               {index > 0 && (

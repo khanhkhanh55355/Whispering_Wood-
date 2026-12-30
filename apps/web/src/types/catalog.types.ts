@@ -33,7 +33,7 @@ export interface Product {
   title: string; shortSummary: string | null; storyMarkdown: string | null; contentLocale: Locale;
 }
 export interface PublicReview { id: string; authorName: string; rating: number; comment: string; mediaUrls: string[] | null; isVerified: boolean; createdAt: ISODate }
-export interface ProductDetail extends Product { reviews: PublicReview[]; reviewsMeta: {page: number; limit: number; total: number}; relatedProducts?: Product[]; relatedCombos?: Combo[] }
+export interface ProductDetail extends Product { reviews: PublicReview[]; reviewsMeta: {page: number; limit: number; total: number}; relatedProducts?: Product[]; relatedCombos?: Combo[]; studioCertificates?: StudioCertificate[] }
 export interface WishlistProduct extends Product { addedAt: ISODate }
 export interface BackInStockRequest { email: string; locale?: Locale }
 export interface BackInStockResponse { id: string; variantId: string; email: string; subscribed: true }
@@ -67,6 +67,17 @@ export interface Banner {
   imageUrl: string; mobileUrl: string | null; linkUrl: string | null; sortOrder: number; isActive: boolean;
 }
 export type BannerInput = Pick<Banner, 'title' | 'imageUrl'> & Partial<Omit<Banner, 'id' | 'title' | 'imageUrl'>>;
+export interface CertificateStudioSummary { id: string; slug: string; name: string; isActive: boolean; productCount?: number }
+export interface StudioCertificate {
+  id: string; studioId: string | null; partnerName: string; title: string; description: string | null;
+  translations: BannerTranslations | null; imageUrl: string; issuedDate: ISODate | null; sortOrder: number;
+  isActive: boolean; createdAt: ISODate; updatedAt: ISODate; studio: CertificateStudioSummary | null;
+}
+export interface StudioCertificateInput {
+  studioId?: string | null; partnerName: string; title: string; description?: string | null;
+  translations?: BannerTranslations | null; imageUrl: string; issuedDate?: string | null; sortOrder?: number; isActive?: boolean;
+}
+export type StudioCertificatePatchInput = Partial<StudioCertificateInput>;
 export type TagInput = Pick<Tag, 'slug' | 'nameVi'> & Partial<Pick<Tag, 'nameEn' | 'nameZh' | 'nameKo'>>;
 export interface PolicyTranslation { id: string; policyPageId: string; locale: Locale; title: string; bodyMarkdown: string }
 export interface PolicyPage { id: string; slug: string; updatedAt: ISODate; translations: PolicyTranslation[] }

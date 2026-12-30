@@ -2,7 +2,7 @@ import type { ISODate, Vnd } from './common.types';
 import type { OrderStatus } from './orders.types';
 import type { MediaSignRequest } from './support.types';
 
-export type AdminMediaScope = 'product' | 'banner' | 'category';
+export type AdminMediaScope = 'product' | 'banner' | 'category' | 'certificate';
 
 export interface AdminMediaSignRequest { mimeType: MediaSignRequest['mimeType']; sizeBytes: number; scope?: AdminMediaScope; productId?: string }
 

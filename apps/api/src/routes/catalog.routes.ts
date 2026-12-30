@@ -9,16 +9,24 @@ import { requireRole } from '../middlewares/rbac.middleware';
 import { lookupRateLimit, reviewRateLimit } from '../middlewares/rateLimit.middleware';
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
 export const catalogRouter = Router();
-catalogRouter.use(['/store/config', '/policies', '/products', '/combos'], (req, res, next) => {
-  const json = res.json.bind(res);
-  res.json = (body) => {
-    if (req.method === 'GET' && res.statusCode === 200 && body?.success)
-      res.set('Cache-Control', publicCatalogCacheControl);
-    return json(body);
-  };
-  next();
-});
+catalogRouter.use(
+  ['/store/config', '/certificates', '/policies', '/products', '/combos'],
+  (req, res, next) => {
+    const json = res.json.bind(res);
+    res.json = (body) => {
+      if (req.method === 'GET' && res.statusCode === 200 && body?.success)
+        res.set('Cache-Control', publicCatalogCacheControl);
+      return json(body);
+    };
+    next();
+  },
+);
 catalogRouter.get('/store/config', asyncHandler(controller.config));
+catalogRouter.get(
+  '/certificates',
+  validate(schema.certificatesQuery, 'query'),
+  asyncHandler(controller.certificates),
+);
 catalogRouter.get(
   '/policies/:slug',
   validate(schema.slugParams, 'params'),

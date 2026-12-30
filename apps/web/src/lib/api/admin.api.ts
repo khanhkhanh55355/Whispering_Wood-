@@ -7,7 +7,7 @@ import type { Locale } from '@/types/common.types';
 import { api, get, post, patch, put, remove, segment } from './client';
 type PageQuery = { page?: number; limit?: number };
 export type AdminProduct = C.Product;
-type Resources = { studios: C.Studio; products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
+type Resources = { studios: C.Studio; products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; certificates: C.StudioCertificate; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
 function accounts(group: 'customers' | 'staff') {
   const path = `/admin/${group}`;
   return {
@@ -63,6 +63,9 @@ export const adminApi = {
   createBanner: (body: C.BannerInput) => post<C.Banner>('/admin/banners', body),
   updateBanner: (id: string, body: Partial<C.BannerInput>) => patch<C.Banner>(`/admin/banners/${segment(id)}`, body),
   deleteBanner: (id: string) => remove(`/admin/banners/${segment(id)}`),
+  createCertificate: (body: C.StudioCertificateInput) => post<C.StudioCertificate>('/admin/certificates', body),
+  updateCertificate: (id: string, body: C.StudioCertificatePatchInput) => patch<C.StudioCertificate>(`/admin/certificates/${segment(id)}`, body),
+  deleteCertificate: (id: string) => remove(`/admin/certificates/${segment(id)}`),
   createTag: (body: C.TagInput) => post<C.Tag>('/admin/tags', body),
   updateTag: (id: string, body: Partial<C.TagInput>) => patch<C.Tag>(`/admin/tags/${segment(id)}`, body),
   deleteTag: (id: string) => remove(`/admin/tags/${segment(id)}`),

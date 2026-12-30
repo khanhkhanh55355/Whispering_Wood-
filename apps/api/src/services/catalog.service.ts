@@ -225,40 +225,48 @@ async function loadProduct(slug: string, locale: Locale, reviewPage: number, rev
     include: productInclude,
   });
   if (!product) throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');
-  const [reviews, relatedCandidates, relatedComboRows, reviewTotal] = await Promise.all([
-    prisma.review.findMany({
-      where: { productId: product.id, isVisible: true },
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      skip: (reviewPage - 1) * reviewLimit,
-      take: reviewLimit,
-      select: {
-        id: true,
-        authorName: true,
-        rating: true,
-        comment: true,
-        mediaUrls: true,
-        isVerified: true,
-        createdAt: true,
-      },
-    }),
-    prisma.product.findMany({
-      where: {
-        isPublished: true,
-        id: { not: product.id },
-        OR: [{ tarotSystem: product.tarotSystem }, { categoryId: product.categoryId }],
-      },
-      include: productInclude,
-      orderBy: [{ soldCount: 'desc' }, { createdAt: 'desc' }],
-      take: 8,
-    }),
-    prisma.combo.findMany({
-      where: { isPublished: true, items: { some: { variant: { productId: product.id } } } },
-      include: comboInclude,
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      take: 4,
-    }),
-    prisma.review.count({ where: { productId: product.id, isVisible: true } }),
-  ]);
+  const [reviews, relatedCandidates, relatedComboRows, reviewTotal, studioCertificateRows] =
+    await Promise.all([
+      prisma.review.findMany({
+        where: { productId: product.id, isVisible: true },
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        skip: (reviewPage - 1) * reviewLimit,
+        take: reviewLimit,
+        select: {
+          id: true,
+          authorName: true,
+          rating: true,
+          comment: true,
+          mediaUrls: true,
+          isVerified: true,
+          createdAt: true,
+        },
+      }),
+      prisma.product.findMany({
+        where: {
+          isPublished: true,
+          id: { not: product.id },
+          OR: [{ tarotSystem: product.tarotSystem }, { categoryId: product.categoryId }],
+        },
+        include: productInclude,
+        orderBy: [{ soldCount: 'desc' }, { createdAt: 'desc' }],
+        take: 8,
+      }),
+      prisma.combo.findMany({
+        where: { isPublished: true, items: { some: { variant: { productId: product.id } } } },
+        include: comboInclude,
+        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
+        take: 4,
+      }),
+      prisma.review.count({ where: { productId: product.id, isVisible: true } }),
+      product.studioId && product.studio?.isActive
+        ? prisma.studioCertificate.findMany({
+            where: { studioId: product.studioId, isActive: true },
+            include: publicCertificateInclude,
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+          })
+        : Promise.resolve([]),
+    ]);
   const rankedRelated = [...relatedCandidates]
     .sort((a, b) => {
       const score = (p: ProductWithRelations) =>
@@ -273,6 +281,7 @@ async function loadProduct(slug: string, locale: Locale, reviewPage: number, rev
     reviewsMeta: { page: reviewPage, limit: reviewLimit, total: reviewTotal },
     relatedProducts: rankedRelated.map((p) => productView(p, locale)),
     relatedCombos: relatedComboRows.map(comboView),
+    studioCertificates: studioCertificateRows.map(publicCertificateView),
   };
 }
 export async function subscribeBackInStock(
@@ -400,6 +409,56 @@ export async function getCombo(slug: string) {
   });
   if (!combo) throw new AppError(404, 'COMBO_NOT_FOUND', 'Không tìm thấy Combo.');
   return comboView(combo);
+}
+const publicCertificateInclude = {
+  studio: {
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      isActive: true,
+      _count: { select: { products: { where: { isPublished: true } } } },
+    },
+  },
+} satisfies Prisma.StudioCertificateInclude;
+type PublicCertificateRow = Prisma.StudioCertificateGetPayload<{
+  include: typeof publicCertificateInclude;
+}>;
+function publicCertificateView({ studio, ...certificate }: PublicCertificateRow) {
+  return {
+    ...certificate,
+    studio:
+      studio && studio.isActive
+        ? {
+            id: studio.id,
+            slug: studio.slug,
+            name: studio.name,
+            isActive: studio.isActive,
+            productCount: studio._count.products,
+          }
+        : null,
+  };
+}
+export function listCertificates(studio?: string) {
+  return cachedCatalog(`certificates:${studio ?? 'all'}`, () => loadCertificates(studio));
+}
+async function loadCertificates(studio?: string) {
+  const isUuid = studio
+    ? /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(studio)
+    : false;
+  const rows = await prisma.studioCertificate.findMany({
+    where: {
+      isActive: true,
+      ...(studio
+        ? isUuid
+          ? { studioId: studio }
+          : { studio: { slug: studio, isActive: true } }
+        : {}),
+    },
+    include: publicCertificateInclude,
+    orderBy: [{ sortOrder: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+  });
+  return rows.map(publicCertificateView);
 }
 export function storeConfig() {
   return cachedCatalog('config', loadStoreConfig);

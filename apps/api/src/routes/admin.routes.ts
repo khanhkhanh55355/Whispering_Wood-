@@ -216,6 +216,22 @@ adminRouter.delete(
   validate(idParams, 'params'),
   asyncHandler(controller.deleteBanner),
 );
+adminRouter.post(
+  '/certificates',
+  validate(schema.certificateSchema),
+  asyncHandler(controller.createCertificate),
+);
+adminRouter.patch(
+  '/certificates/:id',
+  validate(idParams, 'params'),
+  validate(schema.certificatePatchSchema),
+  asyncHandler(controller.changeCertificate),
+);
+adminRouter.delete(
+  '/certificates/:id',
+  validate(idParams, 'params'),
+  asyncHandler(controller.deleteCertificate),
+);
 adminRouter.post('/tags', validate(schema.tagSchema), asyncHandler(controller.createTag));
 adminRouter.patch(
   '/tags/:id',
@@ -278,6 +294,7 @@ for (const resource of [
   'combos',
   'vouchers',
   'banners',
+  'certificates',
   'tags',
   'categories',
   'policies',

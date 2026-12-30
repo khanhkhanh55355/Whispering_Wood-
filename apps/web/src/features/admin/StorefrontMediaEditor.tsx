@@ -2,6 +2,7 @@
 import { useLocale } from "@/features/account/AppProviders";
 import { HeroSlidesEditor } from "./media/HeroSlidesEditor";
 import { CategoryArchwaysEditor } from "./media/CategoryArchwaysEditor";
+import { StudioCertificatesEditor } from "./media/StudioCertificatesEditor";
 
 export function StorefrontMediaEditor() {
   const { t: copy } = useLocale();
@@ -14,6 +15,7 @@ export function StorefrontMediaEditor() {
       </div>
       <HeroSlidesEditor />
       <CategoryArchwaysEditor />
+      <StudioCertificatesEditor />
     </section>
   );
 }

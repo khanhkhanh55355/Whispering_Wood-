@@ -14,9 +14,10 @@ import { ScrollReveal } from '@/components/ui/ScrollReveal';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { DeckGridFixture } from '@/components/ui/SkeletonFixtures';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
+import { StudioCertificatesSection } from '@/components/store/StudioCertificatesSection';
 import { activeHeroBanners, resolveBannerText, safeHeroHref } from './heroBanner';
 import { selectForestPicks } from './luxuryHelpers';
-import type { Product, StoreConfig } from '@/types/catalog.types';
+import type { Product, StoreConfig, StudioCertificate } from '@/types/catalog.types';
 
 const HERO_INTERVAL_MS = 6000;
 const DEFAULT_HERO_BANNER_IMAGE = '/assets/banners/hero-default.webp';
@@ -34,9 +35,15 @@ export interface HomePageProps {
   initialConfig?: StoreConfig;
   initialProducts?: Product[];
   initialCollector?: Product[];
+  initialCertificates?: StudioCertificate[];
 }
 
-export function HomePage({ initialConfig, initialProducts, initialCollector }: HomePageProps = {}) {
+export function HomePage({
+  initialConfig,
+  initialProducts,
+  initialCollector,
+  initialCertificates,
+}: HomePageProps = {}) {
   const { locale, t } = useLocale();
   const { config } = useStoreConfig(initialConfig);
   const reviewsAnchorRef = useRef<HTMLDivElement>(null);
@@ -78,6 +85,15 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
     `home-collector:${locale}`,
     true,
     { initialData: locale === 'vi' ? initialCollector : undefined },
+  );
+  const certificates = useResource(
+    () => catalogApi.certificates().then(r => r.data),
+    'home-certificates',
+    true,
+    { initialData: initialCertificates },
+  );
+  const hasCertificates = Boolean(
+    Array.isArray(certificates.data) && certificates.data.some(cert => cert.isActive),
   );
   const forestProducts = products.data?.filter(product => !collector.data?.some(item => item.id === product.id));
   const reviews = useResource(
@@ -354,10 +370,19 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
         <div className="ww-trust">
           {[[ShieldCheck, 'authentic'], [Clock, 'reservation'], [Award, 'vipForever']].map(([Icon, key]) => {
             const Symbol = Icon as typeof Sun;
+            const text = t(key as Parameters<typeof t>[0]);
+            if (key === 'authentic' && hasCertificates) {
+              return (
+                <a key={String(key)} href="#chung-nhan-doi-tac" className="ww-trust-link">
+                  <Symbol size={22} strokeWidth={1} aria-hidden="true" />
+                  <p>{text}</p>
+                </a>
+              );
+            }
             return (
               <div key={String(key)}>
                 <Symbol size={22} strokeWidth={1} aria-hidden="true" />
-                <p>{t(key as Parameters<typeof t>[0])}</p>
+                <p>{text}</p>
               </div>
             );
           })}
@@ -396,6 +421,8 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
           </section>
         </ScrollReveal>
       )}
+
+      <StudioCertificatesSection certificates={certificates.data} variant="home" />
 
       <div ref={reviewsAnchorRef} className="ww-reviews-anchor">
         {!!reviews.data?.length && (
