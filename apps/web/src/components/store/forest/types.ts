@@ -175,6 +175,7 @@ export interface BranchNode {
   thickness: number;
   depth: number;
   curve: number;
+  barkSeed: number;
   phase: number;
   stiffness: number;
   damping: number;
@@ -206,6 +207,7 @@ export interface MainTree {
   maxDepth: number;
   roots: TreeRootAnchor[];
   root: BranchNode;
+  trunkSprite?: SpriteBox;
 }
 
 export interface FarBranchBlob {

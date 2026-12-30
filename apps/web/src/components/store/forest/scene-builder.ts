@@ -54,6 +54,7 @@ function buildTree(params: {
       thickness: thick,
       depth,
       curve: (rng() - 0.5) * (isTrunk ? 0.2 : gnarl) + (isWindswept ? windBias * 0.25 : 0),
+      barkSeed: Math.floor(rng() * 0x7fffffff) || 1,
       phase: rng() * Math.PI * 2,
       stiffness: isTrunk ? 185 : isTwig ? 54 : 95,
       damping: isTrunk ? 22 : isTwig ? 10 : 14,
@@ -87,7 +88,7 @@ function buildTree(params: {
       }
     }
 
-    if (isTrunk && !isTwin) {
+    if (isTrunk && !isTwin && thick >= 10) {
       const spurCount = Math.floor(1 + rng() * 2.2);
       for (let sp = 0; sp < spurCount; sp++) {
         const side = sp % 2 === 0 ? -1 : 1;
@@ -441,22 +442,47 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
     const xFrac = clamp((i + 0.1 + rng() * 0.8) / farCount, 0.02, 0.98);
     const fx = xFrac * width;
     const centerProximity = Math.max(0, 1 - Math.abs(xFrac - 0.5) / 0.24);
-    const trunkLen = height * (0.2 + rng() * 0.14 - centerProximity * 0.06);
+    const archetype = farArchetypes[Math.floor(rng() * farArchetypes.length)];
+    // Multi-age girth mix: slender saplings, medium trunks, and distant ancient giants
+    const girthRoll = rng();
+    let farThick =
+      girthRoll < 0.36
+        ? 4.2 + rng() * 3.4
+        : girthRoll < 0.78
+          ? 8.5 + rng() * 5.8
+          : 15.5 + rng() * 9.5;
+    if (archetype === "birch") farThick *= 0.76;
+    if (archetype === "oak" || archetype === "twin") farThick *= 1.18;
+    const trunkLen = height * (0.17 + rng() * 0.18 + (girthRoll > 0.78 ? 0.05 : 0) - centerProximity * 0.06);
     state.bgTrees.push(
       buildFarBranchTree({
         x: fx,
         y: getFloorY(fx, width, height, "far") + 10,
-        angle: -Math.PI / 2 + (rng() - 0.5) * 0.12,
+        angle: -Math.PI / 2 + (rng() - 0.5) * 0.14,
         length: trunkLen,
-        thickness: 7 + rng() * 7,
-        archetype: farArchetypes[Math.floor(rng() * farArchetypes.length)],
+        thickness: farThick,
+        archetype,
         rng
       })
     );
   }
 
   const speciesPool: TreeSpecies[] = ["oak", "birch", "willow", "windswept", "twin"];
+  const speciesGirthFactor = (sp: TreeSpecies): number =>
+    sp === "oak" || sp === "twin" ? 1.24 : sp === "willow" ? 1.12 : sp === "birch" ? 0.74 : 0.92;
+
   const midTotal = isMobile ? 5 : 10;
+  // Shuffled size tiers guarantee genuine thick/medium/slender contrast across the forest
+  const midTiers: Array<"slender" | "medium" | "ancient"> = isMobile
+    ? ["slender", "ancient", "medium", "slender", "medium"]
+    : ["ancient", "slender", "medium", "slender", "ancient", "medium", "slender", "medium", "ancient", "slender"];
+  for (let i = midTiers.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = midTiers[i];
+    midTiers[i] = midTiers[j];
+    midTiers[j] = tmp;
+  }
+
   for (let i = 0; i < midTotal; i++) {
     let xFrac = (i + 0.12 + rng() * 0.76) / midTotal;
     if (Math.abs(xFrac - 0.5) < 0.09) {
@@ -465,16 +491,37 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
     xFrac = clamp(xFrac, 0.05, 0.95);
     const mx = xFrac * width;
     const edgeBoost = Math.abs(xFrac - 0.5) * 2;
-    const species = speciesPool[Math.floor(rng() * speciesPool.length)];
+    const tier = midTiers[i];
+    const species =
+      tier === "ancient"
+        ? (rng() < 0.55 ? "oak" : rng() < 0.8 ? "willow" : "twin")
+        : tier === "slender"
+          ? (rng() < 0.52 ? "birch" : rng() < 0.82 ? "windswept" : "willow")
+          : speciesPool[Math.floor(rng() * speciesPool.length)];
     const leanCenter = xFrac < 0.5 ? 0.06 : -0.06;
+
+    const baseMidThick =
+      tier === "ancient"
+        ? 17 + edgeBoost * 5.5 + rng() * 7.5
+        : tier === "medium"
+          ? 10.5 + edgeBoost * 3.0 + rng() * 4.5
+          : 5.5 + edgeBoost * 1.4 + rng() * 3.2;
+    const midThick = clamp(baseMidThick * speciesGirthFactor(species), 5.0, 31.0);
+    const midLen =
+      tier === "ancient"
+        ? height * (0.2 + edgeBoost * 0.09 + rng() * 0.08)
+        : tier === "slender"
+          ? height * (0.14 + edgeBoost * 0.06 + rng() * 0.09)
+          : height * (0.16 + edgeBoost * 0.08 + rng() * 0.08);
+
     state.mainTrees.push(
       buildTree({
         x: mx,
         y: getFloorY(mx, width, height, "mid") + 10,
-        angle: -Math.PI / 2 + leanCenter + (rng() - 0.5) * 0.16,
-        length: height * (0.16 + edgeBoost * 0.09 + rng() * 0.08),
-        thickness: 7.5 + edgeBoost * 5.5 + rng() * 4.5,
-        maxDepth: rng() < 0.58 ? 4 : 3,
+        angle: -Math.PI / 2 + leanCenter + (rng() - 0.5) * 0.18,
+        length: midLen,
+        thickness: midThick,
+        maxDepth: tier === "slender" ? 3 : rng() < 0.65 ? 4 : 3,
         layer: "mid",
         species,
         rng
@@ -482,16 +529,60 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
     );
   }
 
-  const nearSpecs: Array<{ x: number; lean: number; len: number; thick: number; species: TreeSpecies }> = isMobile
+  // Asymmetric foreground guardian trees: wide ancient trunks paired unpredictably with slender saplings
+  const giantOnLeft = rng() < 0.5;
+  const nearSpecs: Array<{ x: number; lean: number; len: number; thick: number; species: TreeSpecies; maxDepth: number }> = isMobile
     ? [
-        { x: width * (0.01 + rng() * 0.05), lean: 0.18 + rng() * 0.1, len: height * (0.29 + rng() * 0.05), thick: 17, species: speciesPool[Math.floor(rng() * 3)] },
-        { x: width * (0.94 + rng() * 0.05), lean: -0.18 - rng() * 0.1, len: height * (0.3 + rng() * 0.05), thick: 18, species: speciesPool[Math.floor(rng() * speciesPool.length)] }
+        {
+          x: width * (0.01 + rng() * 0.05),
+          lean: 0.18 + rng() * 0.1,
+          len: height * (giantOnLeft ? 0.31 + rng() * 0.05 : 0.25 + rng() * 0.06),
+          thick: giantOnLeft ? 26 + rng() * 9 : 12 + rng() * 6,
+          species: giantOnLeft ? (rng() < 0.6 ? "oak" : "twin") : (rng() < 0.5 ? "birch" : "windswept"),
+          maxDepth: 4
+        },
+        {
+          x: width * (0.94 + rng() * 0.05),
+          lean: -0.18 - rng() * 0.1,
+          len: height * (!giantOnLeft ? 0.32 + rng() * 0.05 : 0.24 + rng() * 0.06),
+          thick: !giantOnLeft ? 27 + rng() * 9 : 13 + rng() * 6,
+          species: !giantOnLeft ? (rng() < 0.6 ? "oak" : "willow") : (rng() < 0.5 ? "birch" : "windswept"),
+          maxDepth: 4
+        }
       ]
     : [
-        { x: width * (0.01 + rng() * 0.04), lean: 0.2 + rng() * 0.09, len: height * (0.32 + rng() * 0.06), thick: 24, species: rng() < 0.5 ? "oak" : "twin" },
-        { x: width * (0.1 + rng() * 0.05), lean: 0.05 + rng() * 0.08, len: height * (0.24 + rng() * 0.06), thick: 15, species: rng() < 0.5 ? "birch" : "windswept" },
-        { x: width * (0.85 + rng() * 0.05), lean: -0.05 - rng() * 0.08, len: height * (0.25 + rng() * 0.06), thick: 16, species: rng() < 0.5 ? "windswept" : "birch" },
-        { x: width * (0.95 + rng() * 0.04), lean: -0.2 - rng() * 0.09, len: height * (0.33 + rng() * 0.06), thick: 25, species: rng() < 0.5 ? "willow" : "oak" }
+        {
+          x: width * (0.01 + rng() * 0.035),
+          lean: 0.19 + rng() * 0.09,
+          len: height * (giantOnLeft ? 0.34 + rng() * 0.06 : 0.29 + rng() * 0.06),
+          thick: giantOnLeft ? 34 + rng() * 11 : 21 + rng() * 7,
+          species: giantOnLeft ? (rng() < 0.6 ? "oak" : "twin") : (rng() < 0.5 ? "willow" : "oak"),
+          maxDepth: 4
+        },
+        {
+          x: width * (0.095 + rng() * 0.055),
+          lean: 0.04 + rng() * 0.09,
+          len: height * (0.21 + rng() * 0.09),
+          thick: giantOnLeft ? 9.5 + rng() * 4.5 : 17 + rng() * 7,
+          species: giantOnLeft ? (rng() < 0.65 ? "birch" : "windswept") : (rng() < 0.5 ? "oak" : "windswept"),
+          maxDepth: giantOnLeft ? 3 : 4
+        },
+        {
+          x: width * (0.845 + rng() * 0.055),
+          lean: -0.04 - rng() * 0.09,
+          len: height * (0.22 + rng() * 0.09),
+          thick: !giantOnLeft ? 9.5 + rng() * 4.5 : 16 + rng() * 7,
+          species: !giantOnLeft ? (rng() < 0.65 ? "birch" : "windswept") : (rng() < 0.5 ? "windswept" : "birch"),
+          maxDepth: !giantOnLeft ? 3 : 4
+        },
+        {
+          x: width * (0.955 + rng() * 0.035),
+          lean: -0.19 - rng() * 0.09,
+          len: height * (!giantOnLeft ? 0.35 + rng() * 0.06 : 0.28 + rng() * 0.06),
+          thick: !giantOnLeft ? 35 + rng() * 11 : 22 + rng() * 7,
+          species: !giantOnLeft ? (rng() < 0.6 ? "oak" : "willow") : (rng() < 0.5 ? "willow" : "twin"),
+          maxDepth: 4
+        }
       ];
 
   for (const ns of nearSpecs) {
@@ -502,7 +593,7 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
         angle: -Math.PI / 2 + ns.lean,
         length: ns.len,
         thickness: ns.thick,
-        maxDepth: 4,
+        maxDepth: ns.maxDepth,
         layer: "near",
         species: ns.species,
         rng
@@ -511,7 +602,7 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
   }
   state.mainTrees.sort((a, b) => a.y - b.y);
 
-  const nearTrees = state.mainTrees.filter((t) => t.layer === "near" && t.root.children.length > 0);
+  const nearTrees = state.mainTrees.filter((t) => t.layer === "near" && t.root.children.length > 0 && t.root.thickness >= 14);
   const perchTree = nearTrees[0] || state.mainTrees[0];
   if (perchTree && perchTree.root.children.length > 0) {
     const idx = Math.min(perchTree.root.children.length - 1, perchTree.x < width * 0.5 ? perchTree.root.children.length - 1 : 0);

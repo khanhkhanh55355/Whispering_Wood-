@@ -1,3 +1,4 @@
+import { computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
 import { createRng, mixHex, rgba } from "./palette";
 import type {
   BranchNode,
@@ -655,7 +656,10 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
 
   const skyBase = isDarkTheme ? palette.bgCanvas : palette.skyMid;
   const trunkCol = mixHex(skyBase, palette.midBark, isDarkTheme ? 0.38 : 0.46);
+  const farShadowCol = mixHex(trunkCol, palette.barkShadow, isDarkTheme ? 0.44 : 0.34);
+  const farRimCol = mixHex(trunkCol, palette.barkRim, isDarkTheme ? 0.24 : 0.32);
   for (const t of state.bgTrees) {
+    const farSideSign = t.x < width * 0.5 ? 1 : -1;
     let minX = 0;
     let maxX = 0;
     let minY = 0;
@@ -716,8 +720,39 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
       mctx.lineTo(ex + perpX * r1, ey + perpY * r1);
       mctx.quadraticCurveTo(cxN + perpX * ((r0 + r1) * 0.5), cyN + perpY * ((r0 + r1) * 0.5), sx + perpX * r0, sy + perpY * r0);
       mctx.closePath();
-      mctx.fillStyle = trunkCol;
+      if (node.depth === 0) {
+        const fg = mctx.createLinearGradient(
+          cxN - perpX * r0 * farSideSign,
+          cyN - perpY * r0 * farSideSign,
+          cxN + perpX * r0 * farSideSign,
+          cyN + perpY * r0 * farSideSign
+        );
+        fg.addColorStop(0, farShadowCol);
+        fg.addColorStop(0.58, trunkCol);
+        fg.addColorStop(1, farRimCol);
+        mctx.fillStyle = fg;
+      } else {
+        mctx.fillStyle = trunkCol;
+      }
       mctx.fill();
+
+      // Subtle bark ridge depth line on far trunks so distant silhouettes read gently wooden
+      if (node.depth === 0 && node.thickness >= 7) {
+        mctx.save();
+        mctx.beginPath();
+        mctx.moveTo(sx - perpX * r0 * 0.22 * farSideSign, sy - perpY * r0 * 0.22 * farSideSign);
+        mctx.quadraticCurveTo(
+          cxN - perpX * r0 * 0.14 * farSideSign,
+          cyN - perpY * r0 * 0.14 * farSideSign,
+          ex - perpX * r1 * 0.12 * farSideSign,
+          ey - perpY * r1 * 0.12 * farSideSign
+        );
+        mctx.strokeStyle = farShadowCol;
+        mctx.lineWidth = Math.max(0.8, node.thickness * 0.11);
+        mctx.globalAlpha = 0.42;
+        mctx.stroke();
+        mctx.restore();
+      }
 
       for (const ch of node.children) renderFar(ch, ex, ey, ang);
       for (let bi = 0; bi < node.blobs.length; bi++) {
@@ -752,9 +787,6 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     isRootNode: boolean,
     depthAlphaOverride: number
   ) => {
-    const isNear = tree.layer === "near";
-    const barkCol = isNear ? palette.nearBark : palette.midBark;
-    const barkShadow = mixHex(barkCol, palette.barkShadow, 0.56);
     const sideSign = tree.x < width * 0.5 ? 1 : -1;
     const ang = isRootNode ? 0 : pAngle + branch.relAngle;
     const ex = sx + Math.cos(ang) * branch.length;
@@ -763,135 +795,29 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     const perpY = Math.cos(ang);
     const cxB = (sx + ex) * 0.5 + perpX * branch.length * branch.curve;
     const cyB = (sy + ey) * 0.5 + perpY * branch.length * branch.curve;
-    const t0 = branch.thickness * 0.5;
-    const t1 = Math.max(0.45, branch.thickness * 0.28);
-    const flareT0 = branch.depth === 0 ? t0 * 1.95 : t0;
-    const rootCtrlX = branch.depth === 0 ? sx + (cxB - sx) * 0.5 : cxB;
-    const rootCtrlY = branch.depth === 0 ? sy + (cyB - sy) * 0.5 : cyB;
 
-    bctx.globalAlpha = depthAlphaOverride;
-    bctx.beginPath();
-    if (branch.depth === 0) {
-      const qx = sx + Math.cos(ang) * branch.length * 0.3 + perpX * branch.length * branch.curve * 0.25;
-      const qy = sy + Math.sin(ang) * branch.length * 0.3 + perpY * branch.length * branch.curve * 0.25;
-      bctx.moveTo(sx - flareT0 * 1.08, sy + 6);
-      bctx.quadraticCurveTo(qx - perpX * t0 * 0.94, qy - perpY * t0 * 0.94, cxB - perpX * ((t0 + t1) * 0.5), cyB - perpY * ((t0 + t1) * 0.5));
-      bctx.lineTo(ex - perpX * t1, ey - perpY * t1);
-      bctx.lineTo(ex + perpX * t1, ey + perpY * t1);
-      bctx.lineTo(cxB + perpX * ((t0 + t1) * 0.5), cyB + perpY * ((t0 + t1) * 0.5));
-      bctx.quadraticCurveTo(qx + perpX * t0 * 0.94, qy + perpY * t0 * 0.94, sx + flareT0 * 1.08, sy + 6);
-    } else {
-      bctx.moveTo(sx - perpX * t0, sy - perpY * t0);
-      bctx.quadraticCurveTo(cxB - perpX * ((t0 + t1) * 0.5), cyB - perpY * ((t0 + t1) * 0.5), ex - perpX * t1, ey - perpY * t1);
-      bctx.lineTo(ex + perpX * t1, ey + perpY * t1);
-      bctx.quadraticCurveTo(cxB + perpX * ((t0 + t1) * 0.5), cyB + perpY * ((t0 + t1) * 0.5), sx + perpX * t0, sy + perpY * t0);
-    }
-    bctx.closePath();
-    bctx.fillStyle = barkCol;
-    bctx.fill();
-
-    if (branch.depth === 0) {
-      bctx.beginPath();
-      bctx.moveTo(sx - t0 * 0.22, sy - branch.length * 0.2);
-      bctx.quadraticCurveTo(sx - t0 * 0.36, sy - 4, sx - flareT0 * 0.62, sy + 6);
-      bctx.lineTo(sx - flareT0 * 0.2, sy + 6);
-      bctx.quadraticCurveTo(sx - t0 * 0.14, sy - 6, sx - t0 * 0.22, sy - branch.length * 0.2);
-      bctx.fillStyle = barkShadow;
-      bctx.globalAlpha = depthAlphaOverride * 0.42;
-      bctx.fill();
-    }
-
-    if (branch.depth <= 2) {
-      const baseSy = branch.depth === 0 ? sy + 6 : sy - perpY * flareT0 * sideSign * 0.72;
-      const baseSx = branch.depth === 0 ? sx - flareT0 * sideSign * 0.78 : sx - perpX * flareT0 * sideSign * 0.72;
-      bctx.beginPath();
-      bctx.moveTo(baseSx, baseSy);
-      bctx.quadraticCurveTo(rootCtrlX - perpX * ((t0 + t1) * 0.4) * sideSign, rootCtrlY - perpY * ((t0 + t1) * 0.4) * sideSign, ex - perpX * t1 * sideSign * 0.78, ey - perpY * t1 * sideSign * 0.78);
-      bctx.strokeStyle = barkShadow;
-      bctx.lineWidth = Math.max(1.1, branch.thickness * 0.28);
-      bctx.globalAlpha = depthAlphaOverride * 0.62;
-      bctx.stroke();
-
-      const rimSy = branch.depth === 0 ? sy + 6 : sy + perpY * flareT0 * sideSign * 0.82;
-      const rimSx = branch.depth === 0 ? sx + flareT0 * sideSign * 0.88 : sx + perpX * flareT0 * sideSign * 0.82;
-      bctx.beginPath();
-      bctx.moveTo(rimSx, rimSy);
-      bctx.quadraticCurveTo(rootCtrlX + perpX * ((t0 + t1) * 0.44) * sideSign, rootCtrlY + perpY * ((t0 + t1) * 0.44) * sideSign, ex + perpX * t1 * sideSign * 0.88, ey + perpY * t1 * sideSign * 0.88);
-      bctx.strokeStyle = palette.barkRim;
-      bctx.lineWidth = branch.depth === 0 ? 1.5 : 0.9;
-      bctx.globalAlpha = depthAlphaOverride * 0.48;
-      bctx.stroke();
-    }
-
-    for (const st of branch.barkStreaks) {
-      const p0x = (1 - st.t0) * (1 - st.t0) * sx + 2 * (1 - st.t0) * st.t0 * cxB + st.t0 * st.t0 * ex + perpX * branch.thickness * st.offset;
-      const p0y = (1 - st.t0) * (1 - st.t0) * sy + 2 * (1 - st.t0) * st.t0 * cyB + st.t0 * st.t0 * ey + perpY * branch.thickness * st.offset;
-      const p1x = (1 - st.t1) * (1 - st.t1) * sx + 2 * (1 - st.t1) * st.t1 * cxB + st.t1 * st.t1 * ex + perpX * branch.thickness * st.offset * 0.6;
-      const p1y = (1 - st.t1) * (1 - st.t1) * sy + 2 * (1 - st.t1) * st.t1 * cyB + st.t1 * st.t1 * ey + perpY * branch.thickness * st.offset * 0.6;
-      bctx.beginPath();
-      bctx.moveTo(p0x, p0y);
-      bctx.lineTo(p1x, p1y);
-      bctx.strokeStyle = barkShadow;
-      bctx.lineWidth = 0.9;
-      bctx.globalAlpha = depthAlphaOverride * 0.4;
-      bctx.stroke();
-    }
-
-    for (const mp of branch.mossPatches) {
-      const mt = mp.t;
-      const mx = (1 - mt) * (1 - mt) * sx + 2 * (1 - mt) * mt * cxB + mt * mt * ex + perpX * t0 * 0.72 * mp.side;
-      const my = (1 - mt) * (1 - mt) * sy + 2 * (1 - mt) * mt * cyB + mt * mt * ey + perpY * t0 * 0.72 * mp.side;
-      const stamp = assets.leafStamps[1 % assets.leafStamps.length];
-      if (stamp) {
-        const sz = Math.max(7, t0 * 0.9);
-        bctx.save();
-        bctx.translate(mx, my);
-        bctx.rotate(ang + mp.side * 0.3);
-        bctx.globalAlpha = depthAlphaOverride * 0.65;
-        bctx.drawImage(stamp, -2, -sz * 0.35, sz * 1.15, sz * 0.7);
-        bctx.restore();
-      }
-    }
+    renderWoodSegment({
+      ctx: bctx,
+      branch,
+      species: tree.species,
+      layer: tree.layer,
+      roots: tree.roots,
+      sx,
+      sy,
+      ang,
+      sideSign,
+      palette,
+      isDarkTheme,
+      alpha: depthAlphaOverride
+    });
 
     for (const sp of branch.bareSpurs) {
-      const u = 1 - sp.t;
-      const spx = u * u * sx + 2 * u * sp.t * cxB + sp.t * sp.t * ex;
-      const spy = u * u * sy + 2 * u * sp.t * cyB + sp.t * sp.t * ey;
-      const sa = ang + sp.angle;
-      const tx = spx + Math.cos(sa) * sp.len;
-      const ty = spy + Math.sin(sa) * sp.len;
-      const mcx = (spx + tx) * 0.5;
-      const mcy = (spy + ty) * 0.5 + 4;
-      const spPerpX = -Math.sin(sa);
-      const spPerpY = Math.cos(sa);
-      const st0 = Math.max(1.4, branch.thickness * 0.14);
-
-      bctx.beginPath();
-      bctx.moveTo(spx - spPerpX * st0, spy - spPerpY * st0);
-      bctx.quadraticCurveTo(mcx - spPerpX * st0 * 0.5, mcy - spPerpY * st0 * 0.5, tx, ty);
-      bctx.quadraticCurveTo(mcx + spPerpX * st0 * 0.5, mcy + spPerpY * st0 * 0.5, spx + spPerpX * st0, spy + spPerpY * st0);
-      bctx.closePath();
-      bctx.fillStyle = barkCol;
-      bctx.globalAlpha = depthAlphaOverride;
-      bctx.fill();
-
-      const fu = 1 - sp.forkT;
-      const fx = fu * fu * spx + 2 * fu * sp.forkT * mcx + sp.forkT * sp.forkT * tx;
-      const fy = fu * fu * spy + 2 * fu * sp.forkT * mcy + sp.forkT * sp.forkT * ty;
-      const fa = sa + sp.forkAngle;
-      const ftx = fx + Math.cos(fa) * sp.len * 0.42;
-      const fty = fy + Math.sin(fa) * sp.len * 0.42;
-      bctx.beginPath();
-      bctx.moveTo(fx, fy);
-      bctx.lineTo(ftx, fty);
-      bctx.strokeStyle = barkCol;
-      bctx.lineWidth = Math.max(1.0, st0 * 0.75);
-      bctx.lineCap = "round";
-      bctx.stroke();
+      const g = computeSpurGeometry(branch, sx, sy, ang, sp);
+      drawWoodSpur(bctx, tree, g, palette, isDarkTheme, depthAlphaOverride);
 
       for (const [lx, ly, la, ls, lsi] of [
-        [fx, fy, fa - 0.35, 10 * sp.ornScale, sp.leafStamp],
-        [ftx, fty, fa + 0.25, 9 * sp.ornScale, (sp.leafStamp + 2) % 6]
+        [g.fx, g.fy, g.fa - 0.35, 10 * sp.ornScale, sp.leafStamp],
+        [g.ftx, g.fty, g.fa + 0.25, 9 * sp.ornScale, (sp.leafStamp + 2) % 6]
       ] as const) {
         const lst = assets.leafStamps[lsi % assets.leafStamps.length];
         if (lst) {
@@ -902,38 +828,6 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
           bctx.drawImage(lst, -2, -ls * 0.35, ls * 1.15, ls * 0.7);
           bctx.restore();
         }
-      }
-
-      if (sp.hasOrnament) {
-        const hu = 1 - sp.hangFrac;
-        const hx = hu * hu * spx + 2 * hu * sp.hangFrac * mcx + sp.hangFrac * sp.hangFrac * tx;
-        const hy = hu * hu * spy + 2 * hu * sp.hangFrac * mcy + sp.hangFrac * sp.hangFrac * ty;
-        bctx.save();
-        bctx.translate(hx, hy);
-        bctx.globalAlpha = depthAlphaOverride;
-        bctx.beginPath();
-        bctx.moveTo(0, 0);
-        bctx.lineTo(0, sp.cordLen);
-        bctx.strokeStyle = palette.barkRim;
-        bctx.lineWidth = 1.0;
-        bctx.stroke();
-        bctx.translate(0, sp.cordLen);
-        bctx.scale(sp.ornScale, sp.ornScale);
-        if (isDarkTheme) {
-          if (assets.glowSprites.gold) {
-            bctx.globalAlpha = depthAlphaOverride * 0.58;
-            bctx.drawImage(assets.glowSprites.gold, -26, 9 - 26, 52, 52);
-          }
-          const lantern = assets.ornamentSprites.lantern;
-          if (lantern) {
-            bctx.globalAlpha = depthAlphaOverride;
-            bctx.drawImage(lantern.canvas, -lantern.ox, -lantern.oy, lantern.w, lantern.h);
-          }
-        } else {
-          const os = assets.ornamentSprites[sp.lightVariant === "crystal-chime" ? "chime" : "dreamcatcher"];
-          if (os) bctx.drawImage(os.canvas, -os.ox, -os.oy, os.w, os.h);
-        }
-        bctx.restore();
       }
     }
 
@@ -987,7 +881,92 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     }
   };
 
+  const trunkScale = Math.min(2, Math.max(dpr, width < 700 ? 1.25 : 1.75));
   for (const tree of state.mainTrees) {
+    // Bake high-detail realistic wooden trunk + buttress roots + static spurs once per resize/theme
+    const trunk = tree.root;
+    const tAng = tree.baseAngle;
+    const tex = Math.cos(tAng) * trunk.length;
+    const tey = Math.sin(tAng) * trunk.length;
+    const tPerpX = -Math.sin(tAng);
+    const tPerpY = Math.cos(tAng);
+    const tcx = tex * 0.5 + tPerpX * trunk.length * trunk.curve;
+    const tcy = tey * 0.5 + tPerpY * trunk.length * trunk.curve;
+
+    let tMinX = 0;
+    let tMaxX = 0;
+    let tMinY = 0;
+    let tMaxY = 0;
+    const expandT = (x: number, y: number, pad = 0) => {
+      if (x - pad < tMinX) tMinX = x - pad;
+      if (x + pad > tMaxX) tMaxX = x + pad;
+      if (y - pad < tMinY) tMinY = y - pad;
+      if (y + pad > tMaxY) tMaxY = y + pad;
+    };
+
+    expandT(0, 4, trunk.thickness * 1.55 + 10);
+    expandT(tcx, tcy, trunk.thickness * 0.9);
+    expandT(tex, tey, trunk.thickness * 0.8);
+    for (const rt of tree.roots) {
+      expandT(rt.dx * 1.26, rt.dy + 6, rt.spread + 10);
+    }
+    for (const sp of trunk.bareSpurs) {
+      const g = computeSpurGeometry(trunk, 0, 0, tAng, sp);
+      expandT(g.sx, g.sy, 14);
+      expandT(g.tx, g.ty, 14);
+      expandT(g.fx, g.fy, 16);
+      expandT(g.ftx, g.fty, 16);
+    }
+
+    const tPad = 18;
+    const tw = Math.max(16, Math.ceil(tMaxX - tMinX + tPad * 2));
+    const th = Math.max(16, Math.ceil(tMaxY - tMinY + tPad * 2));
+    const tox = -tMinX + tPad;
+    const toy = -tMinY + tPad;
+    const tc = document.createElement("canvas");
+    tc.width = Math.round(tw * trunkScale);
+    tc.height = Math.round(th * trunkScale);
+    const tctx = tc.getContext("2d");
+    if (tctx) {
+      tctx.setTransform(trunkScale, 0, 0, trunkScale, tox * trunkScale, toy * trunkScale);
+      const sideSign = tree.x < width * 0.5 ? 1 : -1;
+      renderWoodSegment({
+        ctx: tctx,
+        branch: trunk,
+        species: tree.species,
+        layer: tree.layer,
+        roots: tree.roots,
+        sx: 0,
+        sy: 0,
+        ang: tAng,
+        sideSign,
+        palette,
+        isDarkTheme,
+        alpha: 1
+      });
+
+      for (const sp of trunk.bareSpurs) {
+        const g = computeSpurGeometry(trunk, 0, 0, tAng, sp);
+        drawWoodSpur(tctx, tree, g, palette, isDarkTheme, 1);
+        for (const [lx, ly, la, ls, lsi] of [
+          [g.fx, g.fy, g.fa - 0.35, 10 * sp.ornScale, sp.leafStamp],
+          [g.ftx, g.fty, g.fa + 0.25, 9 * sp.ornScale, (sp.leafStamp + 2) % 6]
+        ] as const) {
+          const lst = assets.leafStamps[lsi % assets.leafStamps.length];
+          if (lst) {
+            tctx.save();
+            tctx.translate(lx, ly);
+            tctx.rotate(la);
+            tctx.globalAlpha = 0.85;
+            tctx.drawImage(lst, -2, -ls * 0.35, ls * 1.15, ls * 0.7);
+            tctx.restore();
+          }
+        }
+      }
+
+      tree.trunkSprite = { canvas: tc, ox: tox, oy: toy, w: tw, h: th };
+    }
+
     for (const b1 of tree.root.children) {
       let minX = 0;
       let maxX = 0;

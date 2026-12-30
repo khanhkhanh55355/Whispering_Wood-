@@ -1,3 +1,4 @@
+import { computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
 import { clamp, mixHex, rgba, stepSpring } from "./palette";
 import { drawLeafStamp } from "./stamps";
 import { drawPerchedOwl, maybeSpawnLeaf } from "./wildlife";
@@ -14,10 +15,61 @@ export function updateAndDrawTree(
 ): void {
   const { width, dpr, pointer, sensitivity, reducedMotion, isDarkTheme, owlState } = state;
   const isNear = tree.layer === "near";
-  const barkCol = isNear ? palette.nearBark : palette.midBark;
-  const barkShadow = mixHex(barkCol, palette.barkShadow, 0.56);
   const depthAlpha = isNear ? 0.96 : 0.78;
   const sideSign = tree.x < width * 0.5 ? 1 : -1;
+
+  const drawHangingOrnament = (
+    sp: BranchNode["bareSpurs"][number],
+    hx: number,
+    hy: number
+  ) => {
+    let pendTarget = Math.sin(time * 1.45 + sp.phase) * 0.08;
+    if (pointer.active) {
+      const odist = Math.hypot(hx - pointer.x, hy + sp.cordLen - pointer.y);
+      if (odist < 135) {
+        pendTarget += clamp(pointer.vx * 0.00055, -0.58, 0.58) * (1 - odist / 135) * sensitivity;
+      }
+    }
+    if (!reducedMotion) {
+      stepSpring(sp.spring, clamp(pendTarget, -0.68, 0.68), dt, 56, 6.2);
+    } else {
+      sp.spring.x = 0;
+    }
+
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(sp.spring.x);
+    ctx.globalAlpha = depthAlpha;
+
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, sp.cordLen);
+    ctx.strokeStyle = palette.barkRim;
+    ctx.lineWidth = 1.0;
+    ctx.stroke();
+
+    ctx.translate(0, sp.cordLen);
+    ctx.scale(sp.ornScale, sp.ornScale);
+
+    if (isDarkTheme) {
+      const pulse = 0.82 + 0.18 * Math.sin(time * 3.1 + sp.phase);
+      if (assets.glowSprites.gold) {
+        ctx.globalAlpha = depthAlpha * 0.65 * pulse;
+        ctx.drawImage(assets.glowSprites.gold, -26, 9 - 26, 52, 52);
+      }
+      const lantern = assets.ornamentSprites.lantern;
+      if (lantern) {
+        ctx.globalAlpha = depthAlpha;
+        ctx.drawImage(lantern.canvas, -lantern.ox, -lantern.oy, lantern.w, lantern.h);
+      }
+    } else {
+      const os = assets.ornamentSprites[sp.lightVariant === "crystal-chime" ? "chime" : "dreamcatcher"];
+      if (os) {
+        ctx.drawImage(os.canvas, -os.ox, -os.oy, os.w, os.h);
+      }
+    }
+    ctx.restore();
+  };
 
   function walk(branch: BranchNode, startX: number, startY: number, parentAngle: number, windAmbient: number): void {
     const depthFactor = 0.55 + branch.depth * 0.38;
@@ -79,195 +131,63 @@ export function updateAndDrawTree(
       return;
     }
 
+    if (branch.depth === 0 && tree.trunkSprite) {
+      const sp = tree.trunkSprite;
+      const sway = branch.spring.x;
+      const cos = Math.cos(sway);
+      const sin = Math.sin(sway);
+      ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, startX * dpr, startY * dpr);
+      ctx.globalAlpha = depthAlpha;
+      ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 1;
+
+      for (const spur of branch.bareSpurs) {
+        if (!spur.hasOrnament) continue;
+        const g = computeSpurGeometry(branch, 0, 0, tree.baseAngle, spur);
+        const hx = startX + g.hx * cos - g.hy * sin;
+        const hy = startY + g.hx * sin + g.hy * cos;
+        drawHangingOrnament(spur, hx, hy);
+      }
+
+      for (const child of branch.children) {
+        walk(child, endX, endY, angle, windAmbient);
+      }
+      return;
+    }
+
     const midX = (startX + endX) * 0.5;
     const midY = (startY + endY) * 0.5;
     const perpX = -Math.sin(angle);
     const perpY = Math.cos(angle);
     const ctrlX = midX + perpX * branch.length * branch.curve;
     const ctrlY = midY + perpY * branch.length * branch.curve;
-
     const t0 = branch.thickness * 0.5;
-    const t1 = Math.max(0.45, branch.thickness * 0.28);
-    const flareT0 = branch.depth === 0 ? t0 * 1.95 : t0;
-    const rootCtrlX = branch.depth === 0 ? startX + (ctrlX - startX) * 0.5 : ctrlX;
-    const rootCtrlY = branch.depth === 0 ? startY + (ctrlY - startY) * 0.5 : ctrlY;
 
     ctx.save();
-    ctx.globalAlpha = depthAlpha;
-    ctx.beginPath();
-    if (branch.depth === 0) {
-      const qx = startX + Math.cos(angle) * branch.length * 0.3 + perpX * branch.length * branch.curve * 0.25;
-      const qy = startY + Math.sin(angle) * branch.length * 0.3 + perpY * branch.length * branch.curve * 0.25;
-      ctx.moveTo(startX - flareT0 * 1.08, startY + 6);
-      ctx.quadraticCurveTo(qx - perpX * t0 * 0.94, qy - perpY * t0 * 0.94, ctrlX - perpX * ((t0 + t1) * 0.5), cyB(ctrlY, perpY, t0, t1, -1));
-      ctx.lineTo(endX - perpX * t1, endY - perpY * t1);
-      ctx.lineTo(endX + perpX * t1, endY + perpY * t1);
-      ctx.lineTo(ctrlX + perpX * ((t0 + t1) * 0.5), cyB(ctrlY, perpY, t0, t1, 1));
-      ctx.quadraticCurveTo(qx + perpX * t0 * 0.94, qy + perpY * t0 * 0.94, startX + flareT0 * 1.08, startY + 6);
-    } else {
-      ctx.moveTo(startX - perpX * t0, startY - perpY * t0);
-      ctx.quadraticCurveTo(ctrlX - perpX * ((t0 + t1) * 0.5), ctrlY - perpY * ((t0 + t1) * 0.5), endX - perpX * t1, endY - perpY * t1);
-      ctx.lineTo(endX + perpX * t1, endY + perpY * t1);
-      ctx.quadraticCurveTo(ctrlX + perpX * ((t0 + t1) * 0.5), ctrlY + perpY * ((t0 + t1) * 0.5), startX + perpX * t0, startY + perpY * t0);
-    }
-    ctx.closePath();
-    ctx.fillStyle = barkCol;
-    ctx.fill();
-
-    if (branch.depth === 0) {
-      ctx.beginPath();
-      ctx.moveTo(startX - t0 * 0.22, startY - branch.length * 0.2);
-      ctx.quadraticCurveTo(startX - t0 * 0.36, startY - 4, startX - flareT0 * 0.62, startY + 6);
-      ctx.lineTo(startX - flareT0 * 0.2, startY + 6);
-      ctx.quadraticCurveTo(startX - t0 * 0.14, startY - 6, startX - t0 * 0.22, startY - branch.length * 0.2);
-      ctx.fillStyle = barkShadow;
-      ctx.globalAlpha = depthAlpha * 0.42;
-      ctx.fill();
-    }
-
-    if (branch.depth <= 2) {
-      const baseSy = branch.depth === 0 ? startY + 6 : startY - perpY * flareT0 * sideSign * 0.72;
-      const baseSx = branch.depth === 0 ? startX - flareT0 * sideSign * 0.78 : startX - perpX * flareT0 * sideSign * 0.72;
-      ctx.beginPath();
-      ctx.moveTo(baseSx, baseSy);
-      ctx.quadraticCurveTo(
-        rootCtrlX - perpX * ((t0 + t1) * 0.4) * sideSign,
-        rootCtrlY - perpY * ((t0 + t1) * 0.4) * sideSign,
-        endX - perpX * t1 * sideSign * 0.78,
-        endY - perpY * t1 * sideSign * 0.78
-      );
-      ctx.strokeStyle = barkShadow;
-      ctx.lineWidth = Math.max(1.1, branch.thickness * 0.28);
-      ctx.globalAlpha = depthAlpha * 0.62;
-      ctx.stroke();
-
-      const rimSy = branch.depth === 0 ? startY + 6 : startY + perpY * flareT0 * sideSign * 0.82;
-      const rimSx = branch.depth === 0 ? startX + flareT0 * sideSign * 0.88 : startX + perpX * flareT0 * sideSign * 0.82;
-      ctx.beginPath();
-      ctx.moveTo(rimSx, rimSy);
-      ctx.quadraticCurveTo(
-        rootCtrlX + perpX * ((t0 + t1) * 0.44) * sideSign,
-        rootCtrlY + perpY * ((t0 + t1) * 0.44) * sideSign,
-        endX + perpX * t1 * sideSign * 0.88,
-        endY + perpY * t1 * sideSign * 0.88
-      );
-      ctx.strokeStyle = palette.barkRim;
-      ctx.lineWidth = branch.depth === 0 ? 1.5 : 0.9;
-      ctx.globalAlpha = depthAlpha * 0.48;
-      ctx.stroke();
-    }
-
-    for (const st of branch.barkStreaks) {
-      const p0x = (1 - st.t0) * (1 - st.t0) * startX + 2 * (1 - st.t0) * st.t0 * ctrlX + st.t0 * st.t0 * endX + perpX * branch.thickness * st.offset;
-      const p0y = (1 - st.t0) * (1 - st.t0) * startY + 2 * (1 - st.t0) * st.t0 * ctrlY + st.t0 * st.t0 * endY + perpY * branch.thickness * st.offset;
-      const p1x = (1 - st.t1) * (1 - st.t1) * startX + 2 * (1 - st.t1) * st.t1 * ctrlX + st.t1 * st.t1 * endX + perpX * branch.thickness * st.offset * 0.6;
-      const p1y = (1 - st.t1) * (1 - st.t1) * startY + 2 * (1 - st.t1) * st.t1 * ctrlY + st.t1 * st.t1 * endY + perpY * branch.thickness * st.offset * 0.6;
-      ctx.beginPath();
-      ctx.moveTo(p0x, p0y);
-      ctx.lineTo(p1x, p1y);
-      ctx.strokeStyle = barkShadow;
-      ctx.lineWidth = 0.9;
-      ctx.globalAlpha = depthAlpha * 0.4;
-      ctx.stroke();
-    }
-
-    for (const mp of branch.mossPatches) {
-      const mt = mp.t;
-      const mx = (1 - mt) * (1 - mt) * startX + 2 * (1 - mt) * mt * ctrlX + mt * mt * endX + perpX * t0 * 0.72 * mp.side;
-      const my = (1 - mt) * (1 - mt) * startY + 2 * (1 - mt) * mt * ctrlY + mt * mt * endY + perpY * t0 * 0.72 * mp.side;
-      drawLeafStamp(ctx, dpr, assets, mx, my, angle + mp.side * 0.3, Math.max(7, t0 * 0.9), 1, depthAlpha * 0.65);
-    }
+    renderWoodSegment({
+      ctx,
+      branch,
+      species: tree.species,
+      layer: tree.layer,
+      roots: tree.roots,
+      sx: startX,
+      sy: startY,
+      ang: angle,
+      sideSign,
+      palette,
+      isDarkTheme,
+      alpha: depthAlpha
+    });
 
     for (const sp of branch.bareSpurs) {
-      const u = 1 - sp.t;
-      const sx = u * u * startX + 2 * u * sp.t * ctrlX + sp.t * sp.t * endX;
-      const sy = u * u * startY + 2 * u * sp.t * ctrlY + sp.t * sp.t * endY;
-      const sa = angle + sp.angle;
-      const tx = sx + Math.cos(sa) * sp.len;
-      const ty = sy + Math.sin(sa) * sp.len;
-      const mcx = (sx + tx) * 0.5;
-      const mcy = (sy + ty) * 0.5 + 4;
-      const spPerpX = -Math.sin(sa);
-      const spPerpY = Math.cos(sa);
-      const st0 = Math.max(1.4, branch.thickness * 0.14);
-
-      ctx.beginPath();
-      ctx.moveTo(sx - spPerpX * st0, sy - spPerpY * st0);
-      ctx.quadraticCurveTo(mcx - spPerpX * st0 * 0.5, mcy - spPerpY * st0 * 0.5, tx, ty);
-      ctx.quadraticCurveTo(mcx + spPerpX * st0 * 0.5, mcy + spPerpY * st0 * 0.5, sx + spPerpX * st0, sy + spPerpY * st0);
-      ctx.closePath();
-      ctx.fillStyle = barkCol;
-      ctx.globalAlpha = depthAlpha;
-      ctx.fill();
-
-      const fu = 1 - sp.forkT;
-      const fx = fu * fu * sx + 2 * fu * sp.forkT * mcx + sp.forkT * sp.forkT * tx;
-      const fy = fu * fu * sy + 2 * fu * sp.forkT * mcy + sp.forkT * sp.forkT * ty;
-      const fa = sa + sp.forkAngle;
-      const ftx = fx + Math.cos(fa) * sp.len * 0.42;
-      const fty = fy + Math.sin(fa) * sp.len * 0.42;
-      ctx.beginPath();
-      ctx.moveTo(fx, fy);
-      ctx.lineTo(ftx, fty);
-      ctx.strokeStyle = barkCol;
-      ctx.lineWidth = Math.max(1.0, st0 * 0.75);
-      ctx.lineCap = "round";
-      ctx.stroke();
-
-      drawLeafStamp(ctx, dpr, assets, fx, fy, fa - 0.35, 10 * sp.ornScale, sp.leafStamp, depthAlpha * 0.85);
-      drawLeafStamp(ctx, dpr, assets, ftx, fty, fa + 0.25, 9 * sp.ornScale, (sp.leafStamp + 2) % 6, depthAlpha * 0.85);
+      const g = computeSpurGeometry(branch, startX, startY, angle, sp);
+      drawWoodSpur(ctx, tree, g, palette, isDarkTheme, depthAlpha);
+      drawLeafStamp(ctx, dpr, assets, g.fx, g.fy, g.fa - 0.35, 10 * sp.ornScale, sp.leafStamp, depthAlpha * 0.85);
+      drawLeafStamp(ctx, dpr, assets, g.ftx, g.fty, g.fa + 0.25, 9 * sp.ornScale, (sp.leafStamp + 2) % 6, depthAlpha * 0.85);
 
       if (sp.hasOrnament) {
-        const hu = 1 - sp.hangFrac;
-        const hx = hu * hu * sx + 2 * hu * sp.hangFrac * mcx + sp.hangFrac * sp.hangFrac * tx;
-        const hy = hu * hu * sy + 2 * hu * sp.hangFrac * mcy + sp.hangFrac * sp.hangFrac * ty;
-
-        let pendTarget = Math.sin(time * 1.45 + sp.phase) * 0.08;
-        if (pointer.active) {
-          const odist = Math.hypot(hx - pointer.x, hy + sp.cordLen - pointer.y);
-          if (odist < 135) {
-            pendTarget += clamp(pointer.vx * 0.00055, -0.58, 0.58) * (1 - odist / 135) * sensitivity;
-          }
-        }
-        if (!reducedMotion) {
-          stepSpring(sp.spring, clamp(pendTarget, -0.68, 0.68), dt, 56, 6.2);
-        } else {
-          sp.spring.x = 0;
-        }
-
-        ctx.save();
-        ctx.translate(hx, hy);
-        ctx.rotate(sp.spring.x);
-        ctx.globalAlpha = depthAlpha;
-
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(0, sp.cordLen);
-        ctx.strokeStyle = palette.barkRim;
-        ctx.lineWidth = 1.0;
-        ctx.stroke();
-
-        ctx.translate(0, sp.cordLen);
-        ctx.scale(sp.ornScale, sp.ornScale);
-
-        if (isDarkTheme) {
-          const pulse = 0.82 + 0.18 * Math.sin(time * 3.1 + sp.phase);
-          if (assets.glowSprites.gold) {
-            ctx.globalAlpha = depthAlpha * 0.65 * pulse;
-            ctx.drawImage(assets.glowSprites.gold, -26, 9 - 26, 52, 52);
-          }
-          const lantern = assets.ornamentSprites.lantern;
-          if (lantern) {
-            ctx.globalAlpha = depthAlpha;
-            ctx.drawImage(lantern.canvas, -lantern.ox, -lantern.oy, lantern.w, lantern.h);
-          }
-        } else {
-          const os = assets.ornamentSprites[sp.lightVariant === "crystal-chime" ? "chime" : "dreamcatcher"];
-          if (os) {
-            ctx.drawImage(os.canvas, -os.ox, -os.oy, os.w, os.h);
-          }
-        }
-        ctx.restore();
+        drawHangingOrnament(sp, g.hx, g.hy);
       }
     }
     ctx.restore();
@@ -361,10 +281,6 @@ export function updateAndDrawTree(
 
   const baseAmbient = Math.sin(time * 0.65 + tree.x * 0.003) * 0.022;
   walk(tree.root, tree.x, tree.y, tree.baseAngle, baseAmbient);
-}
-
-function cyB(ctrlY: number, perpY: number, t0: number, t1: number, sign: number): number {
-  return ctrlY + sign * perpY * ((t0 + t1) * 0.5);
 }
 
 export function drawFarTrees(ctx: CanvasRenderingContext2D, state: ForestState, time: number, dt: number): void {
