@@ -173,7 +173,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               {filteredPages.map((p) => (
                 <button key={p.href} type="button" className="erp-cmd-item" onClick={() => go(p.href)}>
                   <span>{p.label}</span>
-                  <small className="ww-muted">{p.href}</small>
                 </button>
               ))}
             </div>

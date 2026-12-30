@@ -92,7 +92,7 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
           {copy("erp263")}
         </Button>
       </form>
-      <div className="erp-grid">
+      <div className="erp-grid erp-grid-start">
         {(["birthdayUserOffer", "birthdayShopOffer"] as const).map((key, index) => (
           <BirthdayForm
             key={key}

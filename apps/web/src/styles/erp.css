@@ -240,6 +240,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
 }
+.erp-grid-start {
+  align-items: start;
+}
 .erp-kpis {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -529,6 +532,7 @@
 }
 .erp-form {
   display: grid;
+  align-content: start;
   gap: 16px;
 }
 .erp-form label {

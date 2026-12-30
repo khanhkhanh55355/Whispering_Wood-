@@ -12,7 +12,6 @@ import {
   StatusBadge,
   ticketStatusTone,
 } from "@/components/admin/ErpUi";
-import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
 import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
 import { ErpInboxFixture } from "@/components/ui/SkeletonFixtures";
@@ -92,7 +91,6 @@ export function SupportInbox() {
       <>
         <ErpHeading title={copy("erp10")} />
         <p className="erp-panel">{copy("erp368")}</p>
-        <AuditLogTable />
       </>
     );
   return (
