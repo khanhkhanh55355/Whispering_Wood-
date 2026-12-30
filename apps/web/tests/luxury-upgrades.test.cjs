@@ -256,3 +256,33 @@ test('resolveProductTitle uses canonical general titles and dedupeMetaParts avoi
     ['Moon Tarot', 'Linnea Thorne', 'Ari Vane'],
   );
 });
+
+test('reconcileRecentlyViewed prunes deleted or unpublished products and refreshes live entries', () => {
+  const recentMod = loadTs('src/features/catalog/recentlyViewed.ts', specifier => {
+    if (specifier === './luxuryHelpers') return helpers;
+    return require(specifier);
+  });
+  const stored = [
+    { id: 'deleted-1', slug: 'old-deck', title: 'Deleted Deck', coverUrl: '/a.png', effectivePrice: 640000, price: 640000, isOnSale: false, stockMode: 'IN_STOCK', etaText: null },
+    { id: 'live-1', slug: 'monsoon-tarot', title: 'Tiếng Việt', coverUrl: '/old.png', effectivePrice: 900000, price: 900000, isOnSale: false, stockMode: 'IN_STOCK', etaText: null },
+  ];
+  const liveProducts = [
+    {
+      id: 'live-1',
+      slug: 'monsoon-tarot',
+      title: 'Tiếng Việt',
+      titleVi: 'Monsoon Tarot',
+      titleEn: 'Monsoon Tarot',
+      isPublished: true,
+      media: [{ mediaType: 'IMAGE', role: 'COVER', url: 'https://cdn.test/monsoon.webp' }],
+      variants: [{ effectivePrice: 1000000, price: 1000000, isOnSale: false, stockMode: 'IN_STOCK', etaText: null }],
+    },
+  ];
+  const { kept, unresolved } = recentMod.reconcileRecentlyViewed(stored, liveProducts, true, 'vi');
+  assert.equal(unresolved.length, 0);
+  assert.equal(kept.length, 1);
+  assert.equal(kept[0].id, 'live-1');
+  assert.equal(kept[0].title, 'Monsoon Tarot');
+  assert.equal(kept[0].effectivePrice, 1000000);
+  assert.equal(kept[0].coverUrl, 'https://cdn.test/monsoon.webp');
+});

@@ -10,12 +10,18 @@ import { useCart } from "@/features/cart/useCart";
 import { useResource } from "./useResource";
 import { useWishlist } from "./useWishlist";
 import {
+  clearRecentlyViewed,
   readRecentlyViewed,
+  reconcileRecentlyViewed,
   recordRecentlyViewed,
+  removeRecentlyViewedBySlug,
+  toRecentlyViewedItem,
+  writeRecentlyViewed,
   type RecentlyViewedItem,
 } from "./recentlyViewed";
 import { dedupeMetaParts, resolveCoverMedia, resolveProductTitle } from "./luxuryHelpers";
 import { catalogApi } from "@/lib/api/catalog.api";
+import { AppError } from "@/lib/api/client";
 import { formatMoney } from "@/lib/format";
 import type { ProductDetail } from "@/types/catalog.types";
 import { DeckCard, StockLabel } from "@/components/store/DeckCard";
@@ -76,9 +82,57 @@ export function ProductPage({
   }, [recent, product?.relatedProducts]);
 
   useEffect(() => {
+    if (resource.error instanceof AppError && resource.error.status === 404) {
+      removeRecentlyViewedBySlug(slug);
+    }
+  }, [resource.error, slug]);
+
+  useEffect(() => {
     if (!product) return;
     recordRecentlyViewed(product, locale);
-    setRecent(readRecentlyViewed(product.id));
+    const stored = readRecentlyViewed(product.id);
+    if (!stored.length) {
+      setRecent([]);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      try {
+        const res = await catalogApi.products({ locale, limit: 100 });
+        if (!active) return;
+        const complete = (res.meta?.total ?? res.data.length) <= res.data.length;
+        const { kept, unresolved } = reconcileRecentlyViewed(stored, res.data, complete, locale);
+        let finalItems = kept;
+        if (unresolved.length > 0) {
+          const checked = await Promise.all(
+            unresolved.map(async (item) => {
+              try {
+                const detail = await catalogApi.product(item.slug, locale);
+                return toRecentlyViewedItem(detail.data, locale);
+              } catch {
+                return null;
+              }
+            }),
+          );
+          if (!active) return;
+          const byId = new Map(
+            checked.filter((item): item is RecentlyViewedItem => Boolean(item)).map((i) => [i.id, i]),
+          );
+          const unresolvedIds = new Set(unresolved.map((u) => u.id));
+          finalItems = kept
+            .map((item) => (unresolvedIds.has(item.id) ? byId.get(item.id) ?? null : item))
+            .filter((item): item is RecentlyViewedItem => Boolean(item));
+        }
+        const currentEntry = toRecentlyViewedItem(product, locale);
+        writeRecentlyViewed(currentEntry ? [currentEntry, ...finalItems] : finalItems);
+        setRecent(finalItems);
+      } catch {
+        if (active) setRecent(stored);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [product, locale]);
 
   useEffect(() => {
@@ -422,7 +476,16 @@ export function ProductPage({
               </section>
             )}
 
-            {visibleRecent.length > 0 && <RecentlyViewedProducts items={visibleRecent} />}
+            {visibleRecent.length > 0 && (
+              <RecentlyViewedProducts
+                items={visibleRecent}
+                onClear={() => {
+                  clearRecentlyViewed();
+                  recordRecentlyViewed(product, locale);
+                  setRecent([]);
+                }}
+              />
+            )}
 
             {showStickyBar && (
               <div className="ww-pdp-sticky-bar" role="region" aria-label={displayTitle}>

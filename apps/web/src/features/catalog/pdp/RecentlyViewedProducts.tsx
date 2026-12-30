@@ -5,12 +5,23 @@ import { type RecentlyViewedItem } from "../recentlyViewed";
 import { formatMoney } from "@/lib/format";
 import { StockLabel } from "@/components/store/DeckCard";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
-export function RecentlyViewedProducts({ items }: { items: RecentlyViewedItem[] }) {
+export function RecentlyViewedProducts({
+  items,
+  onClear,
+}: {
+  items: RecentlyViewedItem[];
+  onClear?: () => void;
+}) {
   const { t, locale } = useLocale();
   return (
     <section className="ww-stack ww-pdp-discovery">
       <div className="ww-section-head">
         <h2>{t("recentlyViewed")}</h2>
+        {onClear && (
+          <button type="button" className="ww-text-link" onClick={onClear}>
+            {t("clearHistory")}
+          </button>
+        )}
       </div>
       <div className="ww-product-grid">
         {items.map((item) => (
