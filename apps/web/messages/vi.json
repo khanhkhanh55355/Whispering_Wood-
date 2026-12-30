@@ -743,6 +743,7 @@
     "invalidFields": "Thông tin chưa hợp lệ. Hãy kiểm tra các ô đã nhập, số lượng và mật khẩu nếu có.",
     "pointChange": "Thay đổi điểm",
     "urlName": "Tên đường dẫn",
+    "urlNameHint": "Tự tạo từ tên (chữ thường a-z, số 0-9, dấu -). Dùng làm đuôi link web, có thể sửa lại.",
     "guidebookLink": "Đường dẫn sách hướng dẫn",
     "messengerLink": "Đường dẫn Messenger",
     "REVOKE_REFUND": "Thu hồi điểm từ đơn hoàn",

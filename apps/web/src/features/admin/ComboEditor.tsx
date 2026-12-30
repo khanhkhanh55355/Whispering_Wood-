@@ -2,7 +2,7 @@
 import { useLocale } from "@/features/account/AppProviders";
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
-import { useAdminResource } from "./useAdmin";
+import { useAdminResource, useAutoSlug } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState, Pager, StatusBadge } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
@@ -104,6 +104,7 @@ function ComboForm({
   const { t: copy, locale } = useLocale();
   const c = combo === "new" ? undefined : combo;
   const form = useAuthForm();
+  const autoSlug = useAutoSlug(c?.slug ?? "", c?.id ?? "new");
   const [items, setItems] = useState(
     c?.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })) ?? [
       { variantId: "", quantity: 1 },
@@ -221,7 +222,10 @@ function ComboForm({
           <Input
             label={copy("urlName")}
             name="slug"
-            defaultValue={c?.slug ?? ""}
+            value={autoSlug.slug}
+            onChange={(e) => autoSlug.onSlugChange(e.target.value)}
+            placeholder="combo-nguoi-moi"
+            hint={copy("urlNameHint")}
             pattern={SLUG_PATTERN}
             maxLength={200}
             required
@@ -230,6 +234,12 @@ function ComboForm({
             label={copy("erp119")}
             name="titleVi"
             defaultValue={c?.titleVi ?? ""}
+            onChange={(e) => {
+              const titleEn =
+                (e.currentTarget.form?.elements.namedItem("titleEn") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(e.target.value, titleEn);
+            }}
             maxLength={255}
             required
           />
@@ -239,6 +249,12 @@ function ComboForm({
             label={copy("erp120")}
             name="titleEn"
             defaultValue={c?.titleEn ?? ""}
+            onChange={(e) => {
+              const titleVi =
+                (e.currentTarget.form?.elements.namedItem("titleVi") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(titleVi, e.target.value);
+            }}
             maxLength={255}
           />
           <Input

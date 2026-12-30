@@ -1,5 +1,6 @@
 "use client";
 import { useResource } from "@/features/catalog/useResource";
+import { useAutoSlug } from "../useAdmin";
 import { allStudios } from "../StudiosPanel";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
@@ -50,6 +51,7 @@ export function ProductGeneralTab({
   | "run"
 >) {
   const studios = useResource(allStudios, "editor-studios");
+  const autoSlug = useAutoSlug(current?.slug ?? "", current?.id ?? "new");
   return (
     <>
       <ErpState
@@ -176,7 +178,10 @@ export function ProductGeneralTab({
           <Input
             name="slug"
             label={copy("urlName")}
-            defaultValue={current?.slug ?? ""}
+            value={autoSlug.slug}
+            onChange={(e) => autoSlug.onSlugChange(e.target.value)}
+            placeholder="monsoon-tarot"
+            hint={copy("urlNameHint")}
             pattern={SLUG_PATTERN}
             maxLength={200}
             required
@@ -188,6 +193,12 @@ export function ProductGeneralTab({
             name="titleVi"
             label={copy("erp119")}
             defaultValue={current?.titleVi ?? ""}
+            onChange={(e) => {
+              const titleEn =
+                (e.currentTarget.form?.elements.namedItem("titleEn") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(e.target.value, titleEn);
+            }}
             maxLength={255}
             required
           />
@@ -195,6 +206,12 @@ export function ProductGeneralTab({
             name="titleEn"
             label={copy("erp120")}
             defaultValue={current?.titleEn ?? ""}
+            onChange={(e) => {
+              const titleVi =
+                (e.currentTarget.form?.elements.namedItem("titleVi") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(titleVi, e.target.value);
+            }}
             maxLength={255}
             required
           />

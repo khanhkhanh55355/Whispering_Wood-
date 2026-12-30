@@ -56,6 +56,18 @@ export function isValidSlug(value: string): boolean {
   return trimmed.length > 0 && trimmed.length <= 200 && SLUG_REGEX.test(trimmed);
 }
 
+export function toSlug(value: string): string {
+  return value
+    .replace(/[đĐ]/g, 'd')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 200)
+    .replace(/-+$/, '');
+}
+
 export function isValidVoucherCode(value: string): boolean {
   return VOUCHER_CODE_REGEX.test(value.trim());
 }

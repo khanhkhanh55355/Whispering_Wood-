@@ -743,6 +743,7 @@
     "invalidFields": "部分信息不正确，请检查输入内容、数量及密码（如有）。",
     "pointChange": "积分变动",
     "urlName": "网址名称",
+    "urlNameHint": "根据名称自动生成（仅限小写字母 a-z、数字 0-9 和连字符 -），用作网页链接后缀，可修改。",
     "guidebookLink": "指南链接",
     "messengerLink": "Messenger链接",
     "REVOKE_REFUND": "退款积分收回",

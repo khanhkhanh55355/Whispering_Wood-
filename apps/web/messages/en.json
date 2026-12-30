@@ -743,6 +743,7 @@
     "invalidFields": "Some details need checking. Review your entries, quantities and password if provided.",
     "pointChange": "Point adjustment",
     "urlName": "URL name",
+    "urlNameHint": "Auto-filled from the name (a-z, 0-9, and hyphens). Used in the page link; editable.",
     "guidebookLink": "Guidebook link",
     "messengerLink": "Messenger link",
     "REVOKE_REFUND": "Refund points reversal",

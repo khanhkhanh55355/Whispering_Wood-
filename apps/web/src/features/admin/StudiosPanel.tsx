@@ -8,6 +8,8 @@ import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { StoreStates } from "@/components/store/StoreStates";
+import { SLUG_PATTERN } from "@/lib/validation";
+import { useAutoSlug } from "./useAdmin";
 import type { Studio } from "@/types/catalog.types";
 
 export async function allStudios() {
@@ -23,6 +25,7 @@ export function StudiosPanel() {
   const form = useAuthForm();
   const [editing, setEditing] = useState<Studio | null>(null);
   const [revision, setRevision] = useState(0);
+  const autoSlug = useAutoSlug(editing?.slug ?? "", editing?.id ?? `new:${revision}`);
   const list = useResource(allStudios, `studios:${revision}`);
   return (
     <section className="erp-panel erp-form">
@@ -68,15 +71,19 @@ export function StudiosPanel() {
           required
           maxLength={120}
           defaultValue={editing?.name ?? ""}
+          onChange={(event) => autoSlug.syncFromSource(event.target.value)}
         />
         <Input
           name="slug"
           label={t("urlName")}
           readOnly={editing?.slug === "other"}
+          value={autoSlug.slug}
+          onChange={(event) => autoSlug.onSlugChange(event.target.value)}
+          placeholder="woh-studio"
+          hint={editing?.slug === "other" ? undefined : t("urlNameHint")}
           required
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
+          pattern={SLUG_PATTERN}
           maxLength={200}
-          defaultValue={editing?.slug ?? ""}
         />
         <Input
           name="sortOrder"

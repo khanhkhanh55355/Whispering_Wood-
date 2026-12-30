@@ -5,7 +5,7 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
 import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
-import { useAdminResource } from "./useAdmin";
+import { useAdminResource, useAutoSlug } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpHeading, ErpState, ErpTabs, Pager } from "@/components/admin/ErpUi";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
@@ -248,6 +248,7 @@ function PolicyForm({
   const { t: copy, label } = useLocale();
   const p = policy === "new" ? undefined : policy;
   const form = useAuthForm();
+  const autoSlug = useAutoSlug(p?.slug ?? "", p?.id ?? "new");
   const [translations, setTranslations] = useState<PolicyInput["translations"]>(
     p?.translations.map(({ locale, title, bodyMarkdown }) => ({
       locale,
@@ -257,12 +258,18 @@ function PolicyForm({
   );
   const [locale, setLocale] = useState<Locale>("vi");
   const current = translations.find((t) => t.locale === locale);
-  const update = (key: "title" | "bodyMarkdown", value: string) =>
+  const update = (key: "title" | "bodyMarkdown", value: string) => {
     setTranslations((rows) =>
       rows.some((r) => r.locale === locale)
         ? rows.map((r) => (r.locale === locale ? { ...r, [key]: value } : r))
         : [...rows, { locale, title: "", bodyMarkdown: "", [key]: value }],
     );
+    if (!p && key === "title") {
+      const viTitle = locale === "vi" ? value : (translations.find((r) => r.locale === "vi")?.title ?? "");
+      const enTitle = locale === "en" ? value : (translations.find((r) => r.locale === "en")?.title ?? "");
+      autoSlug.syncFromSource(viTitle, enTitle);
+    }
+  };
   return (
     <form
       className="erp-panel erp-form"
@@ -291,7 +298,10 @@ function PolicyForm({
       <Input
         label={copy("erp311")}
         name="slug"
-        defaultValue={p?.slug}
+        value={autoSlug.slug}
+        onChange={(e) => autoSlug.onSlugChange(e.target.value)}
+        placeholder="chinh-sach-doi-tra"
+        hint={p ? undefined : copy("urlNameHint")}
         pattern={SLUG_PATTERN}
         maxLength={200}
         readOnly={!!p}

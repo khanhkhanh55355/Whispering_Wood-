@@ -62,3 +62,22 @@ test('voucher HTML pattern works with Unicode sets used by browsers', () => {
   assert.equal(htmlPattern.test('MOON_05'), true);
   assert.equal(htmlPattern.test('BAD CODE!'), false);
 });
+
+test('toSlug generates valid lowercase ASCII slugs for Vietnamese and English titles', () => {
+  assert.equal(validation.toSlug('Monsoon Tarot'), 'monsoon-tarot');
+  assert.equal(validation.toSlug('Bộ Bài Ánh Trăng Đêm (Bản Đặc Biệt)'), 'bo-bai-anh-trang-dem-ban-dac-biet');
+  assert.equal(validation.toSlug('Chính sách đổi trả & bảo hành 24h'), 'chinh-sach-doi-tra-bao-hanh-24h');
+  assert.equal(validation.toSlug('  ---WOH Studio---  '), 'woh-studio');
+  assert.equal(validation.toSlug('ĐƯỜNG DẪN ĐẶC BIỆT'), 'duong-dan-dac-biet');
+  assert.equal(validation.toSlug('   ---   '), '');
+  assert.equal(validation.toSlug('月光塔罗'), '');
+
+  const longInput = `${'ab '.repeat(70)}end`;
+  const longSlug = validation.toSlug(longInput);
+  assert.ok(longSlug.length <= 200);
+  assert.equal(validation.isValidSlug(longSlug), true);
+
+  for (const sample of ['Monsoon Tarot', 'Bộ Bài Ánh Trăng Đêm', 'WOH Studio', 'Bản Tiêu Chuẩn 2026']) {
+    assert.equal(validation.isValidSlug(validation.toSlug(sample)), true);
+  }
+});

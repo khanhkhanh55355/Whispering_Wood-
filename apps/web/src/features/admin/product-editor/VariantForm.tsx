@@ -2,6 +2,7 @@
 import { localDateTime } from './productEditor.helpers';
 import { useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
+import { useAutoSlug } from "../useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
@@ -35,6 +36,7 @@ export function VariantForm({
   const [remove, setRemove] = useState(false);
   const [allowOrder, setAllowOrder] = useState(v?.allowOrder ?? false);
   const [isPreOrder, setIsPreOrder] = useState(v?.isPreOrder ?? false);
+  const autoSlug = useAutoSlug(v?.slug ?? "", v?.id ?? "new");
 
   return (
     <div className="erp-panel erp-form">
@@ -154,7 +156,10 @@ export function VariantForm({
           <Input
             name="slug"
             label={copy("erp207")}
-            defaultValue={v?.slug ?? ""}
+            value={autoSlug.slug}
+            onChange={(e) => autoSlug.onSlugChange(e.target.value)}
+            placeholder="standard-edition"
+            hint={copy("urlNameHint")}
             pattern={SLUG_PATTERN}
             maxLength={200}
             required
@@ -165,6 +170,12 @@ export function VariantForm({
             name="nameVi"
             label={copy("erp119")}
             defaultValue={v?.nameVi ?? ""}
+            onChange={(e) => {
+              const nameEn =
+                (e.currentTarget.form?.elements.namedItem("nameEn") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(e.target.value, nameEn);
+            }}
             maxLength={255}
             required
           />
@@ -173,6 +184,12 @@ export function VariantForm({
             label={copy("erp120")}
             maxLength={255}
             defaultValue={v?.nameEn ?? ""}
+            onChange={(e) => {
+              const nameVi =
+                (e.currentTarget.form?.elements.namedItem("nameVi") as HTMLInputElement | null)
+                  ?.value ?? "";
+              autoSlug.syncFromSource(nameVi, e.target.value);
+            }}
           />
         </div>
         <div className="erp-grid">
