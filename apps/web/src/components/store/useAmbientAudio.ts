@@ -171,13 +171,13 @@ export function useAmbientAudio(pathname: string): AmbientAudioController {
     }
   }, [pruneActiveVideos, startPlayback, stopPlayback]);
 
-  // Hydrate saved user preference on mount.
+  // Hydrate saved user preference on mount (volume stays locked at 15%).
   useEffect(() => {
     const pref = loadAmbientPreference(safeLocalStorage());
     enabledRef.current = pref.enabled;
-    volumeRef.current = pref.volume;
+    volumeRef.current = AMBIENT_DEFAULT_VOLUME;
     setEnabled(pref.enabled);
-    setVolumeState(pref.volume);
+    setVolumeState(AMBIENT_DEFAULT_VOLUME);
     setStatus(pref.enabled ? 'armed' : 'muted');
     setHydrated(true);
   }, []);
@@ -274,7 +274,7 @@ export function useAmbientAudio(pathname: string): AmbientAudioController {
       return;
     }
 
-    const nextVolume = resolvePlayVolume(volumeRef.current);
+    const nextVolume = resolvePlayVolume(AMBIENT_DEFAULT_VOLUME);
     enabledRef.current = true;
     volumeRef.current = nextVolume;
     suspendedRef.current = false;

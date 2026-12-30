@@ -1,7 +1,7 @@
 export const AMBIENT_TRACK_TITLE = 'Leaving with the Wind';
 export const AMBIENT_TRACK_SRC = '/assets/audio/lorenzobuczek-leaving-with-the-wind-160935.mp3';
 export const AMBIENT_STORAGE_KEY = 'ww-ambient-audio';
-export const AMBIENT_DEFAULT_VOLUME = 0.25;
+export const AMBIENT_DEFAULT_VOLUME = 0.15;
 export const AMBIENT_FADE_IN_MS = 1500;
 export const AMBIENT_FADE_OUT_MS = 400;
 

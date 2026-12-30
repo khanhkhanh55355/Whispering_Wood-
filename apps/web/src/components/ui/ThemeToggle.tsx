@@ -55,6 +55,7 @@ export function ThemeToggle({ compact = false, className = '' }: ThemeToggleProp
       type="button"
       onClick={toggle}
       aria-label={t(theme === 'dark' ? 'light' : 'dark')}
+      title={t(theme === 'dark' ? 'light' : 'dark')}
       aria-pressed={theme === 'light'}
       className={`ww-button ${className}`}
       data-variant="secondary"

@@ -612,17 +612,49 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 .ww-shell :is(.ww-header-icon, .ww-header-account a, .ww-header-account button, .ww-locale):hover { color: var(--accent-gold); }
 .ww-audio-control { position: static; display: inline-flex; align-items: center; }
 .ww-audio-trigger { position: relative; }
-.ww-audio-trigger[data-playing="true"],
-.ww-audio-trigger[data-open="true"] { color: var(--accent-gold); }
-.ww-audio-trigger[data-playing="true"]::after {
-  content: "";
-  position: absolute;
-  bottom: 7px;
-  left: 50%;
-  width: 14px;
-  height: 1.5px;
-  transform: translateX(-50%);
-  background: var(--accent-gold);
+.ww-audio-trigger[data-playing="true"] { color: var(--accent-gold); }
+.ww-header-ambient-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 85%, transparent);
+  background: var(--surface-glass-control);
+  overflow: hidden;
+}
+.ww-shell .ww-header .ww-header-ambient-stack > * {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+.ww-shell .ww-header .ww-header-ambient-stack .ww-header-mini-btn,
+.ww-shell .ww-header .ww-header-ambient-stack .ww-header-mini-btn[aria-pressed="true"] {
+  min-width: 28px;
+  min-height: 21px;
+  width: 28px;
+  height: 21px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--text-primary);
+}
+.ww-shell .ww-header .ww-header-ambient-stack > :not(:first-child) {
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 75%, transparent);
+}
+.ww-shell .ww-header .ww-header-ambient-stack .ww-header-mini-btn:hover {
+  background: var(--bg-hover);
+  color: var(--accent-gold);
+}
+.ww-shell .ww-header .ww-header-ambient-stack .ww-audio-trigger[data-playing="true"],
+.ww-shell .ww-header .ww-header-ambient-stack .ww-audio-trigger[data-playing="true"][aria-pressed="true"] {
+  color: var(--accent-gold);
+  background: var(--pill-gold-bg);
 }
 .ww-audio-popover {
   position: absolute;
@@ -711,7 +743,7 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   .ww-brand-title { font-size: 24px; }
   .ww-header-left { justify-content: flex-start; }
   .ww-navigation { justify-content: flex-start; gap: 6px; }
-  .ww-shell .ww-nav { gap: 0 14px; font-size: 13.5px; flex-wrap: nowrap; }
+  .ww-shell .ww-nav { gap: 0 12px; font-size: 13.5px; flex-wrap: nowrap; }
   .ww-shell .ww-utilities { justify-content: flex-end; flex-wrap: nowrap; gap: 6px 10px; }
   .ww-header-account { gap: 6px; font-size: 13px; }
 }
@@ -2811,7 +2843,7 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     padding-inline: 6px;
   }
   /* Collapsed by default on mobile; expands cleanly as drawer when data-mobile-menu="open" */
-  .ww-shell .ww-header[data-mobile-menu="closed"] :is(.ww-navigation, .ww-utilities-secondary, .ww-header-account) {
+  .ww-shell .ww-header[data-mobile-menu="closed"] :is(.ww-navigation, .ww-utilities-secondary, .ww-header-account, .ww-header-ambient-stack) {
     display: none;
   }
   .ww-shell .ww-header[data-mobile-menu="open"] {
@@ -2894,14 +2926,32 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding: 10px 0;
+    padding: 10px 0 4px;
     margin-top: 4px;
     border-top: 1px solid var(--border-subtle);
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-header-ambient-stack {
+    display: inline-flex;
+    flex-direction: row;
+    grid-column: 1 / -1;
+    grid-row: 4;
+    justify-self: center;
+    margin-bottom: 6px;
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-header-ambient-stack > :not(:first-child) {
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--border-subtle) 75%, transparent);
+  }
+  .ww-shell .ww-header[data-mobile-menu="open"] .ww-header-ambient-stack .ww-header-mini-btn {
+    min-width: 44px;
+    min-height: 44px;
+    width: 44px;
+    height: 44px;
   }
   .ww-shell .ww-header[data-mobile-menu="open"] .ww-header-account {
     display: flex;
     grid-column: 1 / -1;
-    grid-row: 4;
+    grid-row: 5;
     align-items: center;
     justify-content: center;
     gap: 12px;

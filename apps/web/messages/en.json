@@ -1312,6 +1312,8 @@
     "certificatesSubtitle": "Every deck at Whispering Woods comes with verified provenance and official distribution authorization from our partner studios.",
     "certificatesViewAll": "View all certificates",
     "certificatesNav": "Partner Certificates",
+    "certificatesNavShort": "Certificates",
+    "headerAmbientStack": "Theme and ambient music",
     "certificatesPageTitle": "Official Studio Partnership Certificates",
     "certificatesPageIntro": "Verified partnership and official distribution authorization certificates from the Tarot & Oracle studios working with Whispering Woods.",
     "certificatesEmpty": "No studio partnership certificates have been published yet.",

@@ -45,6 +45,7 @@ export function StoreNavigationBar({
   const isProductDetail = pathname.startsWith("/san-pham/");
   const isCombo = pathname === "/combo" || pathname.startsWith("/combo/");
   const isProductsSection = isCatalog || isProductDetail || isCombo;
+  const isCertificates = pathname === "/chung-nhan";
   const isLookup = pathname === "/tra-cuu-don";
 
   useEffect(() => {
@@ -174,6 +175,32 @@ export function StoreNavigationBar({
           )}
         </div>
 
+        <Link
+          href="/chung-nhan"
+          className="ww-nav-link"
+          data-active={isCertificates ? "true" : undefined}
+          aria-current={isCertificates ? "page" : undefined}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
+        >
+          {t("certificatesNavShort")}
+        </Link>
+
+        <Link
+          href="/tra-cuu-don"
+          className="ww-nav-link"
+          data-active={isLookup ? "true" : undefined}
+          aria-current={isLookup ? "page" : undefined}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
+        >
+          {t("lookup")}
+        </Link>
+
         <div className="ww-nav-item">
           <button
             ref={contactBtnRef}
@@ -202,18 +229,6 @@ export function StoreNavigationBar({
                 <Mail size={15} aria-hidden="true" />
                 <span>{SHOP_EMAIL}</span>
               </div>
-              <Link
-                href="/chung-nhan"
-                className="ww-nav-dropdown-item"
-                data-active={pathname === "/chung-nhan" ? "true" : undefined}
-                aria-current={pathname === "/chung-nhan" ? "page" : undefined}
-                onClick={() => {
-                  setOpenMenu(null);
-                  onNavigate?.();
-                }}
-              >
-                {t("certificatesNav")}
-              </Link>
               <a
                 className="ww-button ww-nav-contact-cta"
                 href={config?.messengerPageUrl || SHOP_FANPAGE_URL}
@@ -229,19 +244,6 @@ export function StoreNavigationBar({
             </div>
           )}
         </div>
-
-        <Link
-          href="/tra-cuu-don"
-          className="ww-nav-link"
-          data-active={isLookup ? "true" : undefined}
-          aria-current={isLookup ? "page" : undefined}
-          onClick={() => {
-            setOpenMenu(null);
-            onNavigate?.();
-          }}
-        >
-          {t("lookup")}
-        </Link>
       </nav>
     </div>
   );

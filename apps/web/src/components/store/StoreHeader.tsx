@@ -113,19 +113,6 @@ export function StoreHeader({
               onNavigate={() => setMobileMenuOpen(false)}
             />
           </Suspense>
-          <button
-            type="button"
-            className="ww-header-icon ww-header-search-btn"
-            aria-label={t(searchOpen ? "close" : "search")}
-            aria-expanded={searchOpen}
-            aria-controls="store-search"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setSearchOpen((open) => !open);
-            }}
-          >
-            {searchOpen ? <X size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
-          </button>
         </div>
 
         <Link className="ww-brand" href="/" onClick={() => setMobileMenuOpen(false)}>
@@ -148,10 +135,21 @@ export function StoreHeader({
         </Link>
 
         <div className="ww-utilities" id="store-mobile-drawer">
+          <button
+            type="button"
+            className="ww-header-icon ww-header-search-btn"
+            aria-label={t(searchOpen ? "close" : "search")}
+            aria-expanded={searchOpen}
+            aria-controls="store-search"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              setSearchOpen((open) => !open);
+            }}
+          >
+            {searchOpen ? <X size={18} aria-hidden="true" /> : <Search size={18} aria-hidden="true" />}
+          </button>
           <div className="ww-utilities-secondary">
             <LocaleSwitcher compact />
-            <ThemeToggle compact className="ww-header-icon" />
-            <AmbientAudioControl pathname={pathname} />
           </div>
           <Link
             href="/gio-hang"
@@ -262,6 +260,10 @@ export function StoreHeader({
                 </Link>
               </>
             )}
+          </div>
+          <div className="ww-header-ambient-stack" role="group" aria-label={t("headerAmbientStack")}>
+            <ThemeToggle compact className="ww-header-icon ww-header-mini-btn" />
+            <AmbientAudioControl pathname={pathname} compact />
           </div>
         </div>
       </div>

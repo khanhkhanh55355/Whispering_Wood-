@@ -38,7 +38,7 @@ test('default track constants and asset file match Leaving with the Wind MP3', (
   assert.equal(audio.AMBIENT_TRACK_TITLE, 'Leaving with the Wind');
   assert.equal(audio.AMBIENT_TRACK_SRC, '/assets/audio/lorenzobuczek-leaving-with-the-wind-160935.mp3');
   assert.equal(audio.AMBIENT_STORAGE_KEY, 'ww-ambient-audio');
-  assert.equal(audio.AMBIENT_DEFAULT_VOLUME, 0.25);
+  assert.equal(audio.AMBIENT_DEFAULT_VOLUME, 0.15);
   assert.equal(audio.AMBIENT_FADE_IN_MS, 1500);
   assert.equal(audio.AMBIENT_FADE_OUT_MS, 400);
 
@@ -52,8 +52,8 @@ test('clampVolume bounds values to [0, 1] and recovers from non-finite inputs', 
   assert.equal(audio.clampVolume(0), 0);
   assert.equal(audio.clampVolume(0.37), 0.37);
   assert.equal(audio.clampVolume(1.5), 1);
-  assert.equal(audio.clampVolume(Number.NaN), 0.25);
-  assert.equal(audio.clampVolume(Number.POSITIVE_INFINITY), 0.25);
+  assert.equal(audio.clampVolume(Number.NaN), 0.15);
+  assert.equal(audio.clampVolume(Number.POSITIVE_INFINITY), 0.15);
 });
 
 test('loadAmbientPreference and saveAmbientPreference round-trip safely and survive corrupt or throwing storage', () => {
@@ -63,13 +63,13 @@ test('loadAmbientPreference and saveAmbientPreference round-trip safely and surv
     setItem: (key, value) => store.set(key, value),
   };
 
-  assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: true, volume: 0.25 });
+  assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: true, volume: 0.15 });
 
   audio.saveAmbientPreference({ enabled: false, volume: 0.6 }, memoryStorage);
   assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: false, volume: 0.6 });
 
   store.set(audio.AMBIENT_STORAGE_KEY, '{broken-json');
-  assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: true, volume: 0.25 });
+  assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: true, volume: 0.15 });
 
   store.set(audio.AMBIENT_STORAGE_KEY, JSON.stringify({ enabled: 'yes', volume: 99 }));
   assert.deepEqual(audio.loadAmbientPreference(memoryStorage), { enabled: true, volume: 1 });
@@ -78,7 +78,7 @@ test('loadAmbientPreference and saveAmbientPreference round-trip safely and surv
     getItem: () => { throw new Error('SecurityError'); },
     setItem: () => { throw new Error('QuotaExceededError'); },
   };
-  assert.deepEqual(audio.loadAmbientPreference(throwingStorage), { enabled: true, volume: 0.25 });
+  assert.deepEqual(audio.loadAmbientPreference(throwingStorage), { enabled: true, volume: 0.15 });
   assert.doesNotThrow(() => audio.saveAmbientPreference({ enabled: true, volume: 0.4 }, throwingStorage));
 });
 
@@ -99,8 +99,8 @@ test('shouldSuspendPlayback suspends when tab is hidden or any video is active',
 });
 
 test('resolvePlayVolume restores default audible volume when starting from zero', () => {
-  assert.equal(audio.resolvePlayVolume(0), 0.25);
-  assert.equal(audio.resolvePlayVolume(-1), 0.25);
+  assert.equal(audio.resolvePlayVolume(0), 0.15);
+  assert.equal(audio.resolvePlayVolume(-1), 0.15);
   assert.equal(audio.resolvePlayVolume(0.15), 0.15);
   assert.equal(audio.resolvePlayVolume(0.8), 0.8);
 });
