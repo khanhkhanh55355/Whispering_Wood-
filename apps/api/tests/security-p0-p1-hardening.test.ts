@@ -130,7 +130,7 @@ describe('P0 & P1 Cyber Security Hardening', () => {
 
       // Cookie login through verified Cloudflare origin records CF-Connecting-IP on AuditLog
       const loginRes = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', 'https://whisperingwoods.vn')
         .set('x-origin-verify', env.ORIGIN_VERIFY_SECRET)
         .set('cf-connecting-ip', '203.0.113.88')
@@ -208,7 +208,7 @@ describe('P0 & P1 Cyber Security Hardening', () => {
 
       // 1. Login before 2FA setup -> succeeds with totpRequired: true
       const login1 = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.90')
         .send({ email: admin.email, password });
@@ -288,7 +288,7 @@ describe('P0 & P1 Cyber Security Hardening', () => {
 
       // 6. Login with one-time recovery code succeeds once and cannot be replayed
       const rcLogin1 = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.91')
         .send({ email: admin.email, password, recoveryCode: recoveryCodes[0] });
@@ -297,7 +297,7 @@ describe('P0 & P1 Cyber Security Hardening', () => {
       const cookie3 = extractCookie(rcLogin1);
 
       const rcReplay = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.92')
         .send({ email: admin.email, password, recoveryCode: recoveryCodes[0] });
@@ -317,7 +317,7 @@ describe('P0 & P1 Cyber Security Hardening', () => {
       const cookie4 = extractCookie(regen);
 
       const oldRcAfterRegen = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.93')
         .send({ email: admin.email, password, recoveryCode: recoveryCodes[1] });

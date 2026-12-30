@@ -34,18 +34,28 @@ export async function register(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.register(req.body) });
 }
 export async function login(req: Request, res: Response) {
+  assertOriginMatchesRole(req, 'MEMBER');
+  const sessionData = await service.login(req.body.email, req.body.password, {
+    ip: requestClientIp(req),
+    turnstileToken: req.get('x-turnstile-token'),
+    portal: 'storefront',
+  });
+  respondSession(res, sessionData);
+}
+export async function adminLogin(req: Request, res: Response) {
+  assertOriginMatchesRole(req, 'ADMIN');
   const sessionData = await service.login(req.body.email, req.body.password, {
     ip: requestClientIp(req),
     turnstileToken: req.get('x-turnstile-token'),
     totpCode: req.body.totpCode,
     recoveryCode: req.body.recoveryCode,
+    portal: 'admin',
   });
-  assertOriginMatchesRole(req, sessionData.user.role);
   respondSession(res, sessionData);
 }
 export async function google(req: Request, res: Response) {
+  assertOriginMatchesRole(req, 'MEMBER');
   const sessionData = await service.googleLogin(req.body.idToken);
-  assertOriginMatchesRole(req, sessionData.user.role);
   respondSession(res, sessionData);
 }
 export async function verifyEmail(req: Request, res: Response) {

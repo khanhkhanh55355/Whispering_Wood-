@@ -54,7 +54,7 @@ export function ErpLogin() {
                     currentPassword: String(data.get("currentPassword")),
                     password,
                   })
-                : await authApi.login({
+                : await authApi.adminLogin({
                     email,
                     password,
                     ...(!useRecovery && totpCode ? { totpCode } : {}),

@@ -138,7 +138,7 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
         if ((mode === 'register' || tokens.reset) && !validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
         if (mode === 'login') {
           const result = await authApi.login({ email, password }); acceptSession(result.data);
-          router.replace(result.data.user.mustChangePassword ? '/dang-nhap?changePassword=1' : result.data.user.role !== 'MEMBER' ? '/admin' : safeNext(new URLSearchParams(window.location.search).get('next')));
+          router.replace(result.data.user.mustChangePassword ? '/dang-nhap?changePassword=1' : safeNext(new URLSearchParams(window.location.search).get('next')));
         } else if (mode === 'register') {
           const fullName = requireTrimmed(data.get('fullName'), 'Vui lòng nhập họ và tên.', 255);
           const phone = optionalTrimmed(data.get('phone'));
@@ -166,10 +166,10 @@ export function AuthForm({ mode }: { mode: 'login' | 'register' | 'forgot' }) {
 }
 function ChangePasswordForm() {
   const { user, acceptSession } = useAccount(); const { t, errorText } = useLocale(); const form = useAuthForm(); const router = useRouter();
-  if (!user?.mustChangePassword) return null;
+  if (!user?.mustChangePassword || user.role !== 'MEMBER') return null;
   return <form className="ww-stack" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); void form.run(async () => {
     const password = String(data.get('newPassword')); if (!validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
     const session = (await authApi.changePassword({ currentPassword: String(data.get('currentPassword')), password })).data;
-    acceptSession(session); router.replace(session.user.role === 'MEMBER' ? '/tai-khoan' : '/admin');
+    acceptSession(session); router.replace('/tai-khoan');
   }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required maxLength={72} /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required maxLength={72} hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
 }

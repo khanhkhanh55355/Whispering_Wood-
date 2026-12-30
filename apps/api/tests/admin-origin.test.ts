@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { createApp } from '../src/app';
 import { env, envSchema } from '../src/config/env';
 import { prisma } from '../src/lib/prisma';
 import { hashPassword } from '../src/lib/crypto';
+import { encryptTotpSecret, generateTotpSecret } from '../src/lib/totp';
+import { authRateLimit } from '../src/middlewares/rateLimit.middleware';
 import { cleanupAuditLogs } from './helpers/audit-cleanup';
 
 function extractCookie(res: request.Response): string {
@@ -16,6 +18,10 @@ function extractCookie(res: request.Response): string {
 }
 
 describe('Admin Subdomain Origin Isolation (ADMIN_ORIGIN)', () => {
+  beforeEach(() => {
+    for (const key of ['::ffff:127.0.0.1', '::1', '127.0.0.1']) authRateLimit.resetKey(key);
+  });
+
   it('validates ADMIN_ORIGIN as explicit HTTPS origin in production env schema', () => {
     const baseProd = {
       ...env,
@@ -46,6 +52,115 @@ describe('Admin Subdomain Origin Isolation (ADMIN_ORIGIN)', () => {
       ADMIN_ORIGIN: 'https://erp.whisperingwoods.vn',
     });
     expect(httpsAdmin.success).toBe(true);
+  });
+
+  it('blocks cross-portal logins even without ADMIN_ORIGIN without leaking role or TOTP state', async () => {
+    const suffix = randomUUID().slice(0, 8);
+    const password = 'ValidPassword123!';
+    const passwordHash = await hashPassword(password);
+    const adminEmail = `admin-portal-${suffix}@test.local`;
+    const staffEmail = `staff-portal-${suffix}@test.local`;
+    const memberEmail = `member-portal-${suffix}@test.local`;
+
+    const [adminUser, staffUser, memberUser] = await Promise.all([
+      prisma.user.create({
+        data: {
+          email: adminEmail,
+          canonicalEmail: adminEmail,
+          passwordHash,
+          fullName: 'Portal Admin',
+          role: 'ADMIN',
+          emailVerifiedAt: new Date(),
+          totpSecretEnc: encryptTotpSecret(generateTotpSecret()),
+          totpEnabledAt: new Date(),
+        },
+      }),
+      prisma.user.create({
+        data: {
+          email: staffEmail,
+          canonicalEmail: staffEmail,
+          passwordHash,
+          fullName: 'Portal Staff',
+          role: 'STAFF',
+          emailVerifiedAt: new Date(),
+        },
+      }),
+      prisma.user.create({
+        data: {
+          email: memberEmail,
+          canonicalEmail: memberEmail,
+          passwordHash,
+          fullName: 'Portal Member',
+          role: 'MEMBER',
+          emailVerifiedAt: new Date(),
+        },
+      }),
+    ]);
+
+    const prevAdminOrigin = env.ADMIN_ORIGIN;
+    env.ADMIN_ORIGIN = undefined;
+    const app = createApp();
+
+    try {
+      // Admin with TOTP enabled cannot log in on Storefront and must NOT leak TOTP_REQUIRED or audit ADMIN_LOGIN_SUCCESS
+      const adminOnStore = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: adminEmail, password });
+      expect(adminOnStore.status).toBe(401);
+      expect(adminOnStore.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(adminOnStore.headers['set-cookie']).toBeUndefined();
+
+      const staffOnStore = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: staffEmail, password });
+      expect(staffOnStore.status).toBe(401);
+      expect(staffOnStore.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(staffOnStore.headers['set-cookie']).toBeUndefined();
+
+      // Storefront login must not poison admin/staff failedLoginCount or write ADMIN_LOGIN_SUCCESS
+      const [freshAdmin, freshStaff, adminAudits] = await Promise.all([
+        prisma.user.findUniqueOrThrow({ where: { id: adminUser.id } }),
+        prisma.user.findUniqueOrThrow({ where: { id: staffUser.id } }),
+        prisma.auditLog.count({
+          where: { actorId: { in: [adminUser.id, staffUser.id] }, action: 'ADMIN_LOGIN_SUCCESS' },
+        }),
+      ]);
+      expect(freshAdmin.failedLoginCount).toBe(0);
+      expect(freshStaff.failedLoginCount).toBe(0);
+      expect(adminAudits).toBe(0);
+
+      // Member cannot log in via ERP admin login endpoint
+      const memberOnAdmin = await request(app)
+        .post('/api/v1/auth/admin/login')
+        .send({ email: memberEmail, password });
+      expect(memberOnAdmin.status).toBe(401);
+      expect(memberOnAdmin.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(memberOnAdmin.headers['set-cookie']).toBeUndefined();
+      expect(
+        (await prisma.user.findUniqueOrThrow({ where: { id: memberUser.id } })).failedLoginCount,
+      ).toBe(0);
+
+      // Staff logs in via ERP admin login endpoint successfully; Member logs in via Storefront endpoint
+      const staffOnAdmin = await request(app)
+        .post('/api/v1/auth/admin/login')
+        .send({ email: staffEmail, password });
+      expect(staffOnAdmin.status).toBe(200);
+      extractCookie(staffOnAdmin);
+
+      const memberOnStore = await request(app)
+        .post('/api/v1/auth/login')
+        .send({ email: memberEmail, password });
+      expect(memberOnStore.status).toBe(200);
+      extractCookie(memberOnStore);
+    } finally {
+      env.ADMIN_ORIGIN = prevAdminOrigin;
+      await cleanupAuditLogs({
+        actorId: { in: [adminUser.id, staffUser.id, memberUser.id] },
+      });
+      await prisma.user.deleteMany({
+        where: { id: { in: [adminUser.id, staffUser.id, memberUser.id] } },
+      });
+    }
   });
 
   it('isolates /api/v1/admin/*, /api/v1/staff/*, and role logins by origin when ADMIN_ORIGIN is set', async () => {
@@ -96,31 +211,47 @@ describe('Admin Subdomain Origin Isolation (ADMIN_ORIGIN)', () => {
     const app = createApp();
 
     try {
-      // 1. Admin/Staff cannot log in from Storefront origin (no cookie issued)
+      // 1. Admin/Staff cannot log in from Storefront origin on either endpoint (no cookie, no role oracle)
       const adminOnStore = await request(app)
         .post('/api/v1/auth/login')
         .set('Origin', storeOrigin)
         .send({ email: adminEmail, password });
-      expect(adminOnStore.status).toBe(403);
-      expect(adminOnStore.body.error.code).toBe('AUTH_ADMIN_ORIGIN_REQUIRED');
+      expect(adminOnStore.status).toBe(401);
+      expect(adminOnStore.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
       expect(adminOnStore.headers['set-cookie']).toBeUndefined();
 
       const staffOnStore = await request(app)
         .post('/api/v1/auth/login')
         .set('Origin', storeOrigin)
         .send({ email: staffEmail, password });
-      expect(staffOnStore.status).toBe(403);
-      expect(staffOnStore.body.error.code).toBe('AUTH_ADMIN_ORIGIN_REQUIRED');
+      expect(staffOnStore.status).toBe(401);
+      expect(staffOnStore.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
       expect(staffOnStore.headers['set-cookie']).toBeUndefined();
 
-      // 2. Member cannot log in from Admin origin (no cookie issued)
-      const memberOnAdmin = await request(app)
+      const adminEndpointFromStore = await request(app)
+        .post('/api/v1/auth/admin/login')
+        .set('Origin', storeOrigin)
+        .send({ email: adminEmail, password });
+      expect(adminEndpointFromStore.status).toBe(403);
+      expect(adminEndpointFromStore.body.error.code).toBe('ADMIN_ORIGIN_REJECTED');
+      expect(adminEndpointFromStore.headers['set-cookie']).toBeUndefined();
+
+      // 2. Member cannot log in from Admin origin on either endpoint (no cookie issued)
+      const memberOnAdminStoreEndpoint = await request(app)
         .post('/api/v1/auth/login')
         .set('Origin', adminOrigin)
         .send({ email: memberEmail, password });
-      expect(memberOnAdmin.status).toBe(403);
-      expect(memberOnAdmin.body.error.code).toBe('AUTH_FORBIDDEN');
-      expect(memberOnAdmin.headers['set-cookie']).toBeUndefined();
+      expect(memberOnAdminStoreEndpoint.status).toBe(403);
+      expect(memberOnAdminStoreEndpoint.body.error.code).toBe('AUTH_FORBIDDEN');
+      expect(memberOnAdminStoreEndpoint.headers['set-cookie']).toBeUndefined();
+
+      const memberOnAdminEndpoint = await request(app)
+        .post('/api/v1/auth/admin/login')
+        .set('Origin', adminOrigin)
+        .send({ email: memberEmail, password });
+      expect(memberOnAdminEndpoint.status).toBe(401);
+      expect(memberOnAdminEndpoint.body.error.code).toBe('AUTH_INVALID_CREDENTIALS');
+      expect(memberOnAdminEndpoint.headers['set-cookie']).toBeUndefined();
 
       // 3. Member logs in from Storefront origin successfully
       const memberOnStore = await request(app)
@@ -130,16 +261,16 @@ describe('Admin Subdomain Origin Isolation (ADMIN_ORIGIN)', () => {
       expect(memberOnStore.status).toBe(200);
       extractCookie(memberOnStore);
 
-      // 4. Admin and Staff log in from Admin origin successfully
+      // 4. Admin and Staff log in from Admin origin successfully via /auth/admin/login
       const adminLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', adminOrigin)
         .send({ email: adminEmail, password });
       expect(adminLogin.status).toBe(200);
       const adminCookie = extractCookie(adminLogin);
 
       const staffLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', adminOrigin)
         .send({ email: staffEmail, password });
       expect(staffLogin.status).toBe(200);

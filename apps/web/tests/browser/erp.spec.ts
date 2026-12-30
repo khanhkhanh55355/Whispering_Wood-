@@ -104,7 +104,7 @@ async function mock(
     let data: unknown = [];
     let meta = { page: 1, limit: 24, total: 0 };
     if (path === "/me") data = user;
-    else if (path === "/auth/login") data = { user, accessToken: "mock" };
+    else if (path === "/auth/admin/login") data = { user, accessToken: "mock" };
     else if (path === "/auth/change-password") {
       user = { ...user, mustChangePassword: false };
       data = { user, accessToken: "mock" };

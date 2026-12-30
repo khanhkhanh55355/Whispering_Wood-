@@ -27,7 +27,8 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
   if (req.get('sec-fetch-site') === 'cross-site')
     return next(new AppError(403, 'CSRF_ORIGIN_REJECTED', 'Nguồn yêu cầu không hợp lệ.'));
   const sessionEndpoint =
-    /^\/api\/v1\/auth\/(login|google)$/.test(req.path) || /\/claim-account$/.test(req.path);
+    /^\/api\/v1\/auth\/((?:admin\/)?login|google)$/.test(req.path) ||
+    /\/claim-account$/.test(req.path);
   if (!req.cookies?.accessToken && !sessionEndpoint) return next();
   const source = extractRequestOrigin(req);
   if (!req.cookies?.accessToken && !source && !req.get('sec-fetch-site')) return next();
@@ -38,7 +39,7 @@ export const csrfProtection: RequestHandler = (req, _res, next) => {
 
 export const adminOriginGuard: RequestHandler = (req, _res, next) => {
   if (req.method === 'OPTIONS') return next();
-  if (!/^\/api\/v1\/(admin|staff)(?:\/|$)/i.test(req.path)) return next();
+  if (!/^\/api\/v1\/(admin|staff|auth\/admin)(?:\/|$)/i.test(req.path)) return next();
   const adminOrigins = getAdminOrigins();
   if (adminOrigins.length === 0) return next();
   if (req.get('sec-fetch-site') === 'cross-site')

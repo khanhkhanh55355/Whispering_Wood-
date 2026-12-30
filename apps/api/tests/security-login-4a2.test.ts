@@ -60,10 +60,11 @@ it.each(['MEMBER', 'ADMIN', 'STAFF'] as const)(
     const user = await fixture(role);
     const ip = `198.51.100.${ids.length + (role === 'MEMBER' ? 10 : role === 'ADMIN' ? 20 : 30)}`;
     authRateLimit.resetKey(ip);
+    const endpoint = role === 'MEMBER' ? '/api/v1/auth/login' : '/api/v1/auth/admin/login';
     const app = createApp();
     for (let i = 0; i < 2; i++) {
       const res = await request(app)
-        .post('/api/v1/auth/login')
+        .post(endpoint)
         .set('x-real-ip', ip)
         .send({ email: user.email, password: 'Wrong123' });
       expect(res.status).toBe(401);
@@ -73,14 +74,14 @@ it.each(['MEMBER', 'ADMIN', 'STAFF'] as const)(
     );
     const verify = vi.spyOn(crypto, 'verifyPassword');
     const challenge = await request(app)
-      .post('/api/v1/auth/login')
+      .post(endpoint)
       .set('x-real-ip', ip)
       .send({ email: user.email, password: 'Password123' });
     expect(challenge.status).toBe(403);
     expect(challenge.body.error.code).toBe('TURNSTILE_REQUIRED');
     expect(verify).not.toHaveBeenCalled();
     const accepted = await request(app)
-      .post('/api/v1/auth/login')
+      .post(endpoint)
       .set('x-real-ip', ip)
       .set('x-turnstile-token', 'valid-token')
       .send({ email: user.email, password: 'Password123' });
@@ -142,22 +143,27 @@ it.each(['ADMIN', 'STAFF'] as const)(
     const ip = randomUUID();
     for (let i = 0; i < 5; i++)
       await expect(
-        login(user.email, 'Wrong123', { ip, turnstileToken: 'valid' }),
+        login(user.email, 'Wrong123', { ip, turnstileToken: 'valid', portal: 'admin' }),
       ).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
     const locked = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(locked.failedLoginCount).toBe(5);
     expect(locked.loginLockedUntil).toBeNull();
     await expect(
-      login(user.email, 'Password123', { ip, turnstileToken: 'valid' }),
+      login(user.email, 'Password123', { ip, turnstileToken: 'valid', portal: 'admin' }),
     ).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
     expect(
-      (await login(user.email, 'Password123', { ip: randomUUID(), turnstileToken: 'valid' })).user
-        .id,
+      (
+        await login(user.email, 'Password123', {
+          ip: randomUUID(),
+          turnstileToken: 'valid',
+          portal: 'admin',
+        })
+      ).user.id,
     ).toBe(user.id);
     const anotherIp = randomUUID();
     for (let i = 0; i < 5; i++)
       await expect(
-        login(user.email, 'Wrong123', { ip: anotherIp, turnstileToken: 'valid' }),
+        login(user.email, 'Wrong123', { ip: anotherIp, turnstileToken: 'valid', portal: 'admin' }),
       ).rejects.toMatchObject({ code: 'AUTH_INVALID_CREDENTIALS' });
     expect(
       vi.mocked(mail.sendEmail).mock.calls.filter(([type]) => type === 'SECURITY_ALERT'),

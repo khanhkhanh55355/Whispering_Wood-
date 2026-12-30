@@ -50,6 +50,12 @@ export const loginSchema = z
   .object({
     email: emailSchema,
     password: z.string().min(1).max(72),
+  })
+  .strict();
+export const adminLoginSchema = z
+  .object({
+    email: emailSchema,
+    password: z.string().min(1).max(72),
     totpCode: totpCodeSchema.optional(),
     recoveryCode: recoveryCodeSchema.optional(),
   })

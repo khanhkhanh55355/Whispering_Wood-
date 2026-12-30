@@ -1,4 +1,4 @@
-﻿import type { User } from '@prisma/client';
+﻿import type { Role, User } from '@prisma/client';
 import { Prisma } from '@prisma/client';
 import { env, isStaffTotpEnforced } from '../config/env';
 import { prisma } from '../lib/prisma';
@@ -107,37 +107,55 @@ export async function register(data: z.infer<typeof registerSchema>) {
   });
   return publicUser(user);
 }
+export type LoginPortal = 'storefront' | 'admin';
+
+function matchesLoginPortal(
+  user: { role: Role; isDeleted: boolean } | null | undefined,
+  portal: LoginPortal,
+): boolean {
+  if (!user || user.isDeleted) return false;
+  return portal === 'admin' ? user.role !== 'MEMBER' : user.role === 'MEMBER';
+}
+
 export async function login(
   email: string,
   password: string,
-  context: { ip: string; turnstileToken?: string; totpCode?: string; recoveryCode?: string } = {
+  context: {
+    ip: string;
+    turnstileToken?: string;
+    totpCode?: string;
+    recoveryCode?: string;
+    portal?: LoginPortal;
+  } = {
     ip: 'unknown',
   },
 ) {
+  const portal: LoginPortal = context.portal ?? 'storefront';
   const user = await prisma.user.findUnique({ where: { email } });
+  const targetUser = matchesLoginPortal(user, portal) ? user : null;
   let challengeVerified = !env.TURNSTILE_SECRET_KEY && env.NODE_ENV !== 'production';
-  if (loginChallengeRequired(user?.id, context.ip) || context.turnstileToken) {
+  if (loginChallengeRequired(targetUser?.id, context.ip) || context.turnstileToken) {
     await verifyTurnstile(context.turnstileToken, context.ip, 'login');
     challengeVerified = true;
   }
   const valid = await verifyPassword(
     password,
-    user?.passwordHash ?? '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
+    targetUser?.passwordHash ?? '$2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW',
   );
-  if (!user || user.isDeleted) {
+  if (!targetUser) {
     if (!challengeVerified && loginChallengeRequired(undefined, context.ip))
       throw new AppError(403, 'TURNSTILE_REQUIRED', 'Vui lòng hoàn tất xác minh.');
     recordLoginFailure(undefined, context.ip);
     throw new AppError(401, 'AUTH_INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng.');
   }
   const outcome = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${user.id}::uuid FOR UPDATE`;
-    const current = await tx.user.findUnique({ where: { id: user.id } });
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${targetUser.id}::uuid FOR UPDATE`;
+    const current = await tx.user.findUnique({ where: { id: targetUser.id } });
     if (
       !current ||
-      current.isDeleted ||
-      current.tokenVersion !== user.tokenVersion ||
-      current.passwordHash !== user.passwordHash
+      !matchesLoginPortal(current, portal) ||
+      current.tokenVersion !== targetUser.tokenVersion ||
+      current.passwordHash !== targetUser.passwordHash
     )
       return { user: null, alert: false, invalidTotp: false };
     // Concurrent attempts may have crossed the threshold while bcrypt was running.
@@ -255,9 +273,9 @@ export async function login(
   });
   if (outcome.alert) {
     try {
-      await sendEmail('SECURITY_ALERT', user.email, {
+      await sendEmail('SECURITY_ALERT', targetUser.email, {
         title:
-          user.role === 'MEMBER'
+          targetUser.role === 'MEMBER'
             ? 'Cảnh báo bảo mật tài khoản'
             : 'Cảnh báo bảo mật tài khoản nội bộ',
         event: outcome.usedRecoveryCode
@@ -266,7 +284,7 @@ export async function login(
             ? 'Đăng nhập tài khoản nội bộ thành công.'
             : 'Nhiều lần đăng nhập sai. Vui lòng kiểm tra bảo mật tài khoản.',
         actionHint:
-          user.role === 'MEMBER'
+          targetUser.role === 'MEMBER'
             ? 'Nếu không phải bạn, hãy đặt lại mật khẩu và liên hệ CSKH Whispering Woods ngay.'
             : 'Nếu không phải bạn, hãy đổi mật khẩu và liên hệ chủ shop ngay.',
       });

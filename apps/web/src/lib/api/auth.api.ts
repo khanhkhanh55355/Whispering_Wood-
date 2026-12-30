@@ -6,6 +6,7 @@ import { get, post, patch, remove, segment } from './client';
 export const authApi = {
   register: (body: A.RegisterRequest) => post<A.UserProfile>('/auth/register', body),
   login: (body: A.LoginRequest) => post<A.AuthSession>('/auth/login', body, { quiet: true }),
+  adminLogin: (body: A.LoginRequest) => post<A.AuthSession>('/auth/admin/login', body, { quiet: true }),
   google: (body: A.GoogleLoginRequest) => post<A.AuthSession>('/auth/google', body, { quiet: true }),
   verifyEmail: (body: A.TokenRequest) => post<A.UserProfile>('/auth/verify-email', body, { quiet: true }),
   forgotPassword: (body: A.EmailRequest) => post<{ message: string }>('/auth/forgot-password', body, { quiet: true }),

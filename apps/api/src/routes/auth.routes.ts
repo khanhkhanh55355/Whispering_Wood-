@@ -15,6 +15,11 @@ authRouter.post(
   asyncHandler(controller.register),
 );
 authRouter.post('/login', validate(schema.loginSchema), asyncHandler(controller.login));
+authRouter.post(
+  '/admin/login',
+  validate(schema.adminLoginSchema),
+  asyncHandler(controller.adminLogin),
+);
 authRouter.post('/google', validate(schema.googleSchema), asyncHandler(controller.google));
 authRouter.post(
   '/verify-email',

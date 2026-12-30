@@ -113,7 +113,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
 
       // Staff logs in without 2FA before enabling
       const staffLogin1 = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.12')
         .send({ email: staff.email, password });
@@ -171,7 +171,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
 
       // Login with wrong password does NOT reveal TOTP_REQUIRED
       const wrongPassLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.13')
         .send({ email: staff.email, password: 'WrongPassword1!' });
@@ -180,7 +180,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
 
       // Login with right password but missing TOTP -> TOTP_REQUIRED, no cookie
       const missingTotpLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.13')
         .send({ email: staff.email, password });
@@ -190,7 +190,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
 
       // Replay of the exact code already consumed in confirm -> rejected
       const replayLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.13')
         .send({ email: staff.email, password, totpCode: prevCode });
@@ -200,7 +200,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
       // Valid current-step code -> login succeeds
       const currentCode = generateTotpForStep(secret, currentStep);
       const totpLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.14')
         .send({ email: staff.email, password, totpCode: currentCode });
@@ -248,7 +248,7 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
 
       // Admin logs in, cannot self-reset, CAN reset staff 2FA with reason
       const adminLogin = await request(app)
-        .post('/api/v1/auth/login')
+        .post('/api/v1/auth/admin/login')
         .set('Origin', origin)
         .set('x-real-ip', '198.51.100.16')
         .send({ email: admin.email, password });

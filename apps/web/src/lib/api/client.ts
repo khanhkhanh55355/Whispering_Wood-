@@ -70,7 +70,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<Ap
   if (response.ok && binary) return response.blob();
   const result = await response.json().catch(() => null);
   if (result?.error?.code === 'TURNSTILE_REQUIRED' && !headers.has('x-turnstile-token')) {
-    const adaptiveAction = path === '/auth/login' ? 'login' : path === '/orders' ? 'checkout' : path.endsWith('/back-in-stock') ? 'back_in_stock' : undefined;
+    const adaptiveAction = path === '/auth/login' || path === '/auth/admin/login' ? 'login' : path === '/orders' ? 'checkout' : path.endsWith('/back-in-stock') ? 'back_in_stock' : undefined;
     if (adaptiveAction) {
       const token = await requestTurnstile(adaptiveAction);
       if (token) { headers.set('x-turnstile-token', token); return api<T>(path, { ...options, headers, antiBot: '' }); }

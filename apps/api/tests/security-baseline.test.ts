@@ -28,7 +28,9 @@ describe('4A production security baseline', () => {
     });
     const send = vi.spyOn(emailAdapter, 'sendEmail').mockResolvedValue(undefined);
     try {
-      await expect(login(user.email, 'Password123')).rejects.toMatchObject({
+      await expect(
+        login(user.email, 'Password123', { ip: 'unknown', portal: 'admin' }),
+      ).rejects.toMatchObject({
         code: 'ACCOUNT_SUSPENDED',
       });
       expect(send).not.toHaveBeenCalled();

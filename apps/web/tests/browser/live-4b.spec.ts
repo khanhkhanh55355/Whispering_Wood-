@@ -101,7 +101,7 @@ for (const role of ['STAFF', 'ADMIN'] as const) {
     expect((await context.cookies()).some(c => c.name === 'accessToken')).toBe(false);
     const wrong = String((Number(totp(secret)) + 1) % 1000000).padStart(6, '0');
     await page.locator('[name=totpCode]').fill(wrong);
-    const invalid = page.waitForResponse(r => r.url().endsWith('/auth/login') && r.status() === 401);
+    const invalid = page.waitForResponse(r => r.url().endsWith('/auth/admin/login') && r.status() === 401);
     await page.locator('form button[type=submit]').click();
     expect((await (await invalid).json()).error.code).toBe('AUTH_INVALID_TOTP');
     await page.locator('[name=totpCode]').fill(await nextCode(secret, step));
@@ -171,7 +171,7 @@ test('local release headers, catalog cache, private PII, blocked CSRF and unpubl
   const pii = await request.get('http://localhost:4000/api/v1/me');
   expect(pii.status()).toBe(401);
   expect(pii.headers()['cache-control']).toMatch(/no-store/);
-  const csrf = await request.post('http://localhost:4000/api/v1/auth/login', { headers: { Origin: 'https://untrusted.example' }, data: { email: staffEmail, password } });
+  const csrf = await request.post('http://localhost:4000/api/v1/auth/admin/login', { headers: { Origin: 'https://untrusted.example' }, data: { email: staffEmail, password } });
   expect(csrf.status()).toBe(403);
   for (const path of ['/.env', '/.env.local', '/_next/static/chunks/main-app.js.map']) {
     const response = await request.get(path);
