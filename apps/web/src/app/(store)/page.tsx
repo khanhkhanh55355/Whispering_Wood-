@@ -1,8 +1,23 @@
+import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { HomePage } from '@/features/catalog/HomePage';
 import { selectForestPicks } from '@/features/catalog/luxuryHelpers';
 import { catalogApi } from '@/lib/api/catalog.api';
+import { DEFAULT_DESCRIPTION, DEFAULT_OG_IMAGE, DEFAULT_TITLE } from '@/lib/seo';
 import type { Product } from '@/types/catalog.types';
+
+export const metadata: Metadata = {
+  title: { absolute: DEFAULT_TITLE },
+  description: DEFAULT_DESCRIPTION,
+  alternates: { canonical: '/' },
+  openGraph: {
+    type: 'website',
+    url: '/',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: DEFAULT_TITLE }],
+  },
+};
 
 export default async function Page() {
   const ssrOptions = { signal: AbortSignal.timeout(2500), quiet: true } as const;

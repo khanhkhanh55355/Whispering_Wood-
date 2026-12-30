@@ -1,38 +1,56 @@
-import { useLocale } from "@/features/account/AppProviders";
-import type { ProductDetail } from "@/types/catalog.types";
+import { useLocale } from '@/features/account/AppProviders';
+import {
+  buildBreadcrumbJsonLd,
+  schemaAvailability,
+  toAbsoluteUrl,
+  truncateMetaDescription,
+} from '@/lib/seo';
+import type { ProductDetail } from '@/types/catalog.types';
+
 export function buildProductStructuredData(
   product: ProductDetail | undefined,
-  selected: ProductDetail["variants"][number] | undefined,
-  media: ProductDetail["media"],
-  t: ReturnType<typeof useLocale>["t"],
+  selected: ProductDetail['variants'][number] | undefined,
+  media: ProductDetail['media'],
+  t: ReturnType<typeof useLocale>['t'],
 ) {
+  const productPath = product ? `/san-pham/${encodeURIComponent(product.slug)}` : '';
+  const productUrl = product ? toAbsoluteUrl(productPath) : '';
+
+  const activeVariants = product?.variants.filter((v) => v.isActive) ?? [];
+  const offerVariants = activeVariants.length > 0 ? activeVariants : selected ? [selected] : [];
+  const offersList = offerVariants.map((variant) => ({
+    '@type': 'Offer',
+    url:
+      offerVariants.length > 1
+        ? toAbsoluteUrl(`${productPath}?variant=${encodeURIComponent(variant.slug)}`)
+        : productUrl,
+    sku: variant.sku,
+    priceCurrency: 'VND',
+    price: variant.effectivePrice,
+    itemCondition: 'https://schema.org/NewCondition',
+    availability: schemaAvailability(variant.stockMode),
+  }));
+
   const productJsonLd =
     product && selected
       ? {
-          "@context": "https://schema.org",
-          "@type": "Product",
+          '@context': 'https://schema.org',
+          '@type': 'Product',
           name: product.title,
-          description: product.shortSummary ?? undefined,
+          description:
+            truncateMetaDescription(product.shortSummary || product.storyMarkdown, 300, '') ||
+            undefined,
           sku: selected.sku,
-          image: media.filter((m) => m.mediaType === "IMAGE").map((m) => m.url),
-          brand: product.publisher ? { "@type": "Brand", name: product.publisher } : undefined,
-          offers: {
-            "@type": "Offer",
-            priceCurrency: "VND",
-            price: selected.effectivePrice,
-            availability:
-              selected.stockMode === "IN_STOCK"
-                ? "https://schema.org/InStock"
-                : selected.stockMode === "PRE_ORDER"
-                  ? "https://schema.org/PreOrder"
-                  : selected.stockMode === "ORDER"
-                    ? "https://schema.org/BackOrder"
-                    : "https://schema.org/OutOfStock",
-          },
+          url: productUrl,
+          image: media
+            .filter((m) => m.mediaType === 'IMAGE' && m.url)
+            .map((m) => toAbsoluteUrl(m.url)),
+          brand: product.publisher ? { '@type': 'Brand', name: product.publisher } : undefined,
+          offers: offersList.length === 1 ? offersList[0] : offersList,
           ...(product.ratingCount > 0
             ? {
                 aggregateRating: {
-                  "@type": "AggregateRating",
+                  '@type': 'AggregateRating',
                   ratingValue: Number(product.ratingAvg),
                   reviewCount: product.ratingCount,
                 },
@@ -40,21 +58,14 @@ export function buildProductStructuredData(
             : {}),
         }
       : null;
+
   const breadcrumbJsonLd = product
-    ? {
-        "@context": "https://schema.org",
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: t("home"), item: "/" },
-          { "@type": "ListItem", position: 2, name: t("productsNav"), item: "/san-pham" },
-          {
-            "@type": "ListItem",
-            position: 3,
-            name: product.title,
-            item: `/san-pham/${product.slug}`,
-          },
-        ],
-      }
+    ? buildBreadcrumbJsonLd([
+        { name: t('home'), path: '/' },
+        { name: t('productsNav'), path: '/san-pham' },
+        { name: product.title, path: productPath },
+      ])
     : null;
+
   return { productJsonLd, breadcrumbJsonLd };
 }

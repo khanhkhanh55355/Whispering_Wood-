@@ -8,6 +8,7 @@ import {
   normalizeHostname,
   resolveHostRouteAction,
 } from './lib/adminHost';
+import { isPreviewDeploymentHost, isPrivateNoIndexPath } from './lib/seo';
 
 const NOT_FOUND_REWRITE_PATH = '/__ww_not_found__';
 
@@ -37,7 +38,11 @@ export function middleware(request: NextRequest) {
   const requestHost = request.headers.get('host') ?? request.nextUrl.hostname;
   const onAdminHost = isAdminRequestHost(requestHost, adminHostname);
   const onAdminPath = isAdminPath(pathname);
-  const noIndex = onAdminHost || onAdminPath;
+  const noIndex =
+    onAdminHost ||
+    onAdminPath ||
+    isPrivateNoIndexPath(pathname) ||
+    isPreviewDeploymentHost(requestHost);
 
   const action = resolveHostRouteAction({
     adminHostname,

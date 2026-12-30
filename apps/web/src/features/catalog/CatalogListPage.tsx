@@ -7,7 +7,9 @@ import { useLocale } from "@/features/account/AppProviders";
 import { useResource } from "./useResource";
 import { catalogApi } from "@/lib/api/catalog.api";
 import { formatMoney } from "@/lib/format";
-import type { CatalogFilters } from "@/types/catalog.types";
+import type { CatalogFilters, Product } from "@/types/catalog.types";
+import type { ApiSuccess } from "@/types/common.types";
+import { buildBreadcrumbJsonLd } from "@/lib/seo";
 import { DeckCard } from "@/components/store/DeckCard";
 import { FilterSidebar } from "@/components/store/FilterSidebar";
 import { StoreStates } from "@/components/store/StoreStates";
@@ -22,7 +24,12 @@ export const CATALOG_LIMITS = [12, 24, 48] as const;
 
 export const CATALOG_SORTS = ["newest", "bestselling", "price_asc", "price_desc"] as const;
 
-export function CatalogPage() {
+export interface CatalogPageProps {
+  initialData?: ApiSuccess<Product[]>;
+  initialSearch?: string;
+}
+
+export function CatalogPage({ initialData, initialSearch }: CatalogPageProps = {}) {
   const { locale, t, label } = useLocale();
   const params = useSearchParams();
   const { config } = useStoreConfig();
@@ -49,11 +56,21 @@ export function CatalogPage() {
       .flatMap((value) => value.split(","))
       .filter(Boolean);
 
+  const matchesInitial =
+    locale === "vi" &&
+    initialSearch !== undefined &&
+    params.toString() === initialSearch &&
+    initialData !== undefined;
+
   const resource = useResource(
     () => catalogApi.products({ ...(query as CatalogFilters), locale, limit }),
     `products:${params}:${locale}:${limit}`,
     true,
-    { keepPreviousData: true },
+    {
+      keepPreviousData: true,
+      initialData: matchesInitial ? initialData : undefined,
+      skipInitialFetch: matchesInitial,
+    },
   );
   const page = Number(params.get("page")) || 1;
   const total = resource.data?.meta?.total ?? 0;
@@ -133,14 +150,13 @@ export function CatalogPage() {
     { key: "onSale", value: "true", label: t("presetOnSale") },
   ] as const;
 
-  const breadcrumbJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "BreadcrumbList",
-    itemListElement: [
-      { "@type": "ListItem", position: 1, name: t("home"), item: "/" },
-      { "@type": "ListItem", position: 2, name: heading, item: "/san-pham" },
-    ],
-  };
+  const breadcrumbPath = params.get("category")
+    ? `/san-pham?category=${encodeURIComponent(params.get("category")!)}`
+    : "/san-pham";
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: t("home"), path: "/" },
+    { name: heading, path: breadcrumbPath },
+  ]);
 
   return (
     <main className="ww-store-page">

@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/Button";
 import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
 import { DeckGridFixture } from "@/components/ui/SkeletonFixtures";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
+import { JsonLd } from '@/components/ui/JsonLd';
+import { buildBreadcrumbJsonLd, buildComboStructuredData } from '@/lib/seo';
 import { useAuthForm } from "@/features/account/useAuthForm";
 import type { Combo } from "@/types/catalog.types";
 import type { ApiSuccess } from "@/types/common.types";
@@ -48,8 +50,15 @@ export function ComboPage({ slug, initialList, initialPage, initialCombo }: Comb
   const heading = `${t("productsNav")} / ${t("erp111")}`;
 
   if (slug) {
+    const activeCombo = combos[0];
+    const { comboJsonLd, breadcrumbJsonLd } = buildComboStructuredData(activeCombo, {
+      home: t("home"),
+      combos: t("erp111"),
+    });
     return (
       <main className="ww-store-page ww-stack">
+        {comboJsonLd && <JsonLd data={comboJsonLd} />}
+        {breadcrumbJsonLd && <JsonLd data={breadcrumbJsonLd} />}
         <Link className="ww-text-link" href="/combo">
           ← {heading}
         </Link>
@@ -131,8 +140,14 @@ export function ComboPage({ slug, initialList, initialPage, initialCombo }: Comb
     );
   }
 
+  const listBreadcrumbJsonLd = buildBreadcrumbJsonLd([
+    { name: t("home"), path: "/" },
+    { name: t("erp111"), path: "/combo" },
+  ]);
+
   return (
     <main className="ww-store-page ww-stack">
+      <JsonLd data={listBreadcrumbJsonLd} />
       <header className="ww-section-head">
         <div>
           <h1>{heading}</h1>

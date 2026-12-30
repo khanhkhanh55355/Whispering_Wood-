@@ -1,53 +1,43 @@
-import type { MetadataRoute } from "next";
-import { headers } from "next/headers";
+import type { MetadataRoute } from 'next';
+import { headers } from 'next/headers';
 import {
   getAdminHostname,
   isAdminHostSplitEnabled,
   isAdminRequestHost,
-} from "@/lib/adminHost";
+} from '@/lib/adminHost';
+import {
+  isPreviewDeploymentHost,
+  PRIVATE_NOINDEX_PATHS,
+  resolveSiteUrl,
+} from '@/lib/seo';
 
-export const dynamic = "force-dynamic";
-
-const DEFAULT_SITE_URL = "https://whispering-woods-web.khanhkhanh55355.workers.dev";
-
-function resolveSiteUrl(): string {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!raw) return DEFAULT_SITE_URL;
-  try {
-    return new URL(raw).origin.replace(/\.workers\.dev\.workers\.dev$/i, '.workers.dev');
-  } catch {
-    return DEFAULT_SITE_URL;
-  }
-}
+export const dynamic = 'force-dynamic';
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
+  const reqHeaders = await headers();
+  const requestHost = reqHeaders.get('host');
   const adminHostname = getAdminHostname();
   const splitEnabled = isAdminHostSplitEnabled(adminHostname);
-  if (splitEnabled) {
-    const reqHeaders = await headers();
-    const requestHost = reqHeaders.get("host");
-    if (isAdminRequestHost(requestHost, adminHostname)) {
-      return {
-        rules: {
-          userAgent: "*",
-          disallow: "/",
-        },
-      };
-    }
+  const base = resolveSiteUrl();
+
+  if (
+    (splitEnabled && isAdminRequestHost(requestHost, adminHostname)) ||
+    isPreviewDeploymentHost(requestHost, base)
+  ) {
+    return {
+      rules: {
+        userAgent: '*',
+        disallow: '/',
+      },
+    };
   }
 
-  const base = resolveSiteUrl();
-  const disallow = [
-    ...(splitEnabled ? [] : ["/admin"]),
-    "/tai-khoan",
-    "/thanh-toan",
-    "/tra-cuu-don",
-    "/gio-hang",
-  ];
+  const disallow = PRIVATE_NOINDEX_PATHS.filter((path) => !(splitEnabled && path === '/admin'));
+
   return {
     rules: {
-      userAgent: "*",
-      allow: "/",
+      userAgent: '*',
+      allow: '/',
       disallow,
     },
     sitemap: `${base}/sitemap.xml`,

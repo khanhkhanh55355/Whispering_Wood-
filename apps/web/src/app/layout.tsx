@@ -18,33 +18,36 @@ const philosopher = localFont({
   display: 'swap',
 });
 
-const SITE_URL = (() => {
-  const raw = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (!raw) return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
-  try {
-    return new URL(raw).origin.replace(/\.workers\.dev\.workers\.dev$/i, '.workers.dev');
-  } catch {
-    return 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
-  }
-})();
+import {
+  DEFAULT_DESCRIPTION,
+  DEFAULT_OG_IMAGE,
+  DEFAULT_TITLE,
+  SITE_NAME,
+  resolveSiteUrl,
+} from '@/lib/seo';
+
+const SITE_URL = resolveSiteUrl();
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'Whispering Woods — Authentic Tarot & Oracle',
-  description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam. Minh bạch chất giấy, mạ cạnh và thời gian dự kiến hàng về.',
+  title: {
+    default: DEFAULT_TITLE,
+    template: `%s | ${SITE_NAME}`,
+  },
+  description: DEFAULT_DESCRIPTION,
   openGraph: {
     type: 'website',
     locale: 'vi_VN',
-    siteName: 'Whispering Woods',
-    title: 'Whispering Woods — Authentic Tarot & Oracle',
-    description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam.',
-    images: [{ url: '/assets/branding/og-default.png', width: 1200, height: 630, alt: 'Whispering Woods — Authentic Tarot & Oracle' }],
+    siteName: SITE_NAME,
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: DEFAULT_TITLE }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Whispering Woods — Authentic Tarot & Oracle',
-    description: 'Cửa hàng bài Tarot & Oracle chính hãng tại Việt Nam.',
-    images: ['/assets/branding/og-default.png'],
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
   },
 };
 

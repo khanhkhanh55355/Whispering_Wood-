@@ -1,2 +1,9 @@
+import type { Metadata } from 'next';
 import { GuestOrderSupport } from '@/features/support/GuestOrderSupport';
-export default function Page() { return <GuestOrderSupport />; }
+import { buildNoIndexMetadata } from '@/lib/seo';
+
+export const metadata: Metadata = buildNoIndexMetadata('Tra cứu đơn hàng');
+
+export default function Page() {
+  return <GuestOrderSupport />;
+}
