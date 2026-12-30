@@ -533,7 +533,8 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
           : 15.5 + rng() * 9.5;
     if (archetype === "birch") farThick *= 0.76;
     if (archetype === "oak" || archetype === "twin") farThick *= 1.18;
-    const trunkLen = height * (0.17 + rng() * 0.18 + (girthRoll > 0.78 ? 0.05 : 0) - centerProximity * 0.06);
+    const celestialZone = Math.max(0, 1 - Math.abs(xFrac - 0.8) / 0.16);
+    const trunkLen = height * (0.24 + rng() * 0.19 + (girthRoll > 0.78 ? 0.05 : 0) + celestialZone * 0.06 - centerProximity * 0.05);
     state.bgTrees.push(
       buildFarBranchTree({
         x: fx,
@@ -587,12 +588,13 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
           ? 10.5 + edgeBoost * 3.0 + rng() * 4.5
           : 5.5 + edgeBoost * 1.4 + rng() * 3.2;
     const midThick = clamp(baseMidThick * speciesGirthFactor(species), 5.0, 31.0);
+    const celestialBoost = Math.max(0, 1 - Math.abs(xFrac - 0.8) / 0.15) * 0.07;
     const midLen =
       tier === "ancient"
-        ? height * (0.2 + edgeBoost * 0.09 + rng() * 0.08)
+        ? height * (0.26 + edgeBoost * 0.1 + celestialBoost + rng() * 0.08)
         : tier === "slender"
-          ? height * (0.14 + edgeBoost * 0.06 + rng() * 0.09)
-          : height * (0.16 + edgeBoost * 0.08 + rng() * 0.08);
+          ? height * (0.19 + edgeBoost * 0.08 + celestialBoost + rng() * 0.09)
+          : height * (0.22 + edgeBoost * 0.09 + celestialBoost + rng() * 0.08);
 
     state.mainTrees.push(
       buildTree({
@@ -609,23 +611,23 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
     );
   }
 
-  // Asymmetric foreground guardian trees: wide ancient trunks paired unpredictably with slender saplings
+  // Asymmetric foreground guardian trees: tall canopies framing the sky and veiling the moon/sun
   const giantOnLeft = rng() < 0.5;
   const nearSpecs: Array<{ x: number; lean: number; len: number; thick: number; species: TreeSpecies; maxDepth: number }> = isMobile
     ? [
         {
           x: width * (0.01 + rng() * 0.05),
-          lean: 0.18 + rng() * 0.1,
-          len: height * (giantOnLeft ? 0.31 + rng() * 0.05 : 0.25 + rng() * 0.06),
+          lean: 0.16 + rng() * 0.09,
+          len: height * (giantOnLeft ? 0.37 + rng() * 0.05 : 0.32 + rng() * 0.06),
           thick: giantOnLeft ? 26 + rng() * 9 : 12 + rng() * 6,
           species: giantOnLeft ? (rng() < 0.6 ? "oak" : "twin") : (rng() < 0.5 ? "birch" : "windswept"),
           maxDepth: 4
         },
         {
-          x: width * (0.94 + rng() * 0.05),
-          lean: -0.18 - rng() * 0.1,
-          len: height * (!giantOnLeft ? 0.32 + rng() * 0.05 : 0.24 + rng() * 0.06),
-          thick: !giantOnLeft ? 27 + rng() * 9 : 13 + rng() * 6,
+          x: width * (0.86 + rng() * 0.08),
+          lean: -0.14 - rng() * 0.08,
+          len: height * (!giantOnLeft ? 0.39 + rng() * 0.05 : 0.35 + rng() * 0.05),
+          thick: !giantOnLeft ? 27 + rng() * 9 : 14 + rng() * 6,
           species: !giantOnLeft ? (rng() < 0.6 ? "oak" : "willow") : (rng() < 0.5 ? "birch" : "windswept"),
           maxDepth: 4
         }
@@ -633,32 +635,33 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
     : [
         {
           x: width * (0.01 + rng() * 0.035),
-          lean: 0.19 + rng() * 0.09,
-          len: height * (giantOnLeft ? 0.34 + rng() * 0.06 : 0.29 + rng() * 0.06),
+          lean: 0.17 + rng() * 0.08,
+          len: height * (giantOnLeft ? 0.4 + rng() * 0.05 : 0.35 + rng() * 0.06),
           thick: giantOnLeft ? 34 + rng() * 11 : 21 + rng() * 7,
           species: giantOnLeft ? (rng() < 0.6 ? "oak" : "twin") : (rng() < 0.5 ? "willow" : "oak"),
           maxDepth: 4
         },
         {
           x: width * (0.095 + rng() * 0.055),
-          lean: 0.04 + rng() * 0.09,
-          len: height * (0.21 + rng() * 0.09),
+          lean: 0.04 + rng() * 0.08,
+          len: height * (0.29 + rng() * 0.08),
           thick: giantOnLeft ? 9.5 + rng() * 4.5 : 17 + rng() * 7,
           species: giantOnLeft ? (rng() < 0.65 ? "birch" : "windswept") : (rng() < 0.5 ? "oak" : "windswept"),
           maxDepth: giantOnLeft ? 3 : 4
         },
         {
-          x: width * (0.845 + rng() * 0.055),
-          lean: -0.04 - rng() * 0.09,
-          len: height * (0.22 + rng() * 0.09),
-          thick: !giantOnLeft ? 9.5 + rng() * 4.5 : 16 + rng() * 7,
-          species: !giantOnLeft ? (rng() < 0.65 ? "birch" : "windswept") : (rng() < 0.5 ? "windswept" : "birch"),
-          maxDepth: !giantOnLeft ? 3 : 4
+          // Tall airy tree positioned along the moon/sun sightline (x ~ 80%) so celestial glow peeks through its crown
+          x: width * (0.8 + rng() * 0.045),
+          lean: -0.02 - rng() * 0.06,
+          len: height * (0.33 + rng() * 0.06),
+          thick: !giantOnLeft ? 10.5 + rng() * 4.5 : 16 + rng() * 7,
+          species: !giantOnLeft ? (rng() < 0.7 ? "birch" : "windswept") : (rng() < 0.55 ? "birch" : "windswept"),
+          maxDepth: 4
         },
         {
-          x: width * (0.955 + rng() * 0.035),
-          lean: -0.19 - rng() * 0.09,
-          len: height * (!giantOnLeft ? 0.35 + rng() * 0.06 : 0.28 + rng() * 0.06),
+          x: width * (0.945 + rng() * 0.04),
+          lean: -0.17 - rng() * 0.08,
+          len: height * (!giantOnLeft ? 0.41 + rng() * 0.05 : 0.36 + rng() * 0.05),
           thick: !giantOnLeft ? 35 + rng() * 11 : 22 + rng() * 7,
           species: !giantOnLeft ? (rng() < 0.6 ? "oak" : "willow") : (rng() < 0.5 ? "willow" : "twin"),
           maxDepth: 4
