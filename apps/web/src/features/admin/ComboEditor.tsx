@@ -2,13 +2,13 @@
 import { useLocale } from "@/features/account/AppProviders";
 import { useEffect, useMemo, useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
-import { useAdminResource, useAutoSlug } from "./useAdmin";
+import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState, Pager, StatusBadge } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { CLOUDINARY_URL_PATTERN, MAX_INT, SLUG_PATTERN, failValidation, isValidCloudinaryUrl, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
+import { CLOUDINARY_URL_PATTERN, MAX_INT, failValidation, isValidCloudinaryUrl, isValidSlug, optionalTrimmed, requireTrimmed, toSlug } from "@/lib/validation";
 import type { Combo } from "@/types/catalog.types";
 export function ComboEditor() {
   const { t: copy, locale } = useLocale();
@@ -104,7 +104,6 @@ function ComboForm({
   const { t: copy, locale } = useLocale();
   const c = combo === "new" ? undefined : combo;
   const form = useAuthForm();
-  const autoSlug = useAutoSlug(c?.slug ?? "", c?.id ?? "new");
   const [items, setItems] = useState(
     c?.items.map((i) => ({ variantId: i.variantId, quantity: i.quantity })) ?? [
       { variantId: "", quantity: 1 },
@@ -184,11 +183,11 @@ function ComboForm({
           e.preventDefault();
           const d = new FormData(e.currentTarget);
           void form.run(async () => {
-            const slug = requireTrimmed(d.get("slug"), "Vui lòng nhập đường dẫn (slug).", 200);
-            if (!isValidSlug(slug)) failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
             const titleVi = requireTrimmed(d.get("titleVi"), "Vui lòng nhập tên tiếng Việt.", 255);
             const titleEn = optionalTrimmed(d.get("titleEn"));
             if (titleEn && titleEn.length > 255) failValidation("Tên tiếng Anh tối đa 255 ký tự.");
+            const slug = c?.slug ?? (toSlug(titleVi) || toSlug(titleEn ?? ""));
+            if (!isValidSlug(slug)) failValidation("Tên combo cần có chữ cái hoặc số để tạo đường dẫn hợp lệ.");
             const description = optionalTrimmed(d.get("description"));
             if (description && description.length > 10000) failValidation("Mô tả tối đa 10.000 ký tự.");
             const coverUrl = optionalTrimmed(d.get("cover"));
@@ -220,52 +219,27 @@ function ComboForm({
         <ErpState error={form.error} />
         <div className="erp-grid">
           <Input
-            label={copy("urlName")}
-            name="slug"
-            value={autoSlug.slug}
-            onChange={(e) => autoSlug.onSlugChange(e.target.value)}
-            placeholder="combo-nguoi-moi"
-            hint={copy("urlNameHint")}
-            pattern={SLUG_PATTERN}
-            maxLength={200}
-            required
-          />
-          <Input
             label={copy("erp119")}
             name="titleVi"
             defaultValue={c?.titleVi ?? ""}
-            onChange={(e) => {
-              const titleEn =
-                (e.currentTarget.form?.elements.namedItem("titleEn") as HTMLInputElement | null)
-                  ?.value ?? "";
-              autoSlug.syncFromSource(e.target.value, titleEn);
-            }}
             maxLength={255}
             required
           />
-        </div>
-        <div className="erp-grid">
           <Input
             label={copy("erp120")}
             name="titleEn"
             defaultValue={c?.titleEn ?? ""}
-            onChange={(e) => {
-              const titleVi =
-                (e.currentTarget.form?.elements.namedItem("titleVi") as HTMLInputElement | null)
-                  ?.value ?? "";
-              autoSlug.syncFromSource(titleVi, e.target.value);
-            }}
             maxLength={255}
           />
-          <Input
-            label={copy("erp123")}
-            name="cover"
-            type="url"
-            pattern={CLOUDINARY_URL_PATTERN}
-            maxLength={2000}
-            defaultValue={c?.coverUrl ?? ""}
-          />
         </div>
+        <Input
+          label={copy("erp123")}
+          name="cover"
+          type="url"
+          pattern={CLOUDINARY_URL_PATTERN}
+          maxLength={2000}
+          defaultValue={c?.coverUrl ?? ""}
+        />
         <Input
           label={copy("erp121")}
           name="description"

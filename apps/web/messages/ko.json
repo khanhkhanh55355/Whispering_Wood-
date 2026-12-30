@@ -1060,7 +1060,7 @@
     "erpProdMissingPrefix": "필요 항목:",
     "erpProdMissingVariant": "활성 버전 1개 이상",
     "erpProdMissingMedia": "이미지/영상 3개 이상",
-    "erpProdSectionIdentity": "이름 및 주소",
+    "erpProdSectionIdentity": "이름 및 카테고리",
     "erpProdSectionDetails": "분류 및 제작 정보",
     "erpProdStepBasic": "기본 정보",
     "erpProdStepVariants": "버전 및 재고",

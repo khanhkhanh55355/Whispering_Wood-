@@ -104,7 +104,7 @@ test('pending quota opens recovery modal and cancellation preserves checkout fie
 test('Admin Studio panel creates and archives without a delete action', async ({ page }) => {
   const calls = await mock(page, { role: 'ADMIN' }); await page.goto('/admin/san-pham?tab=studios');
   await expect(page.getByText(vi.ui.studioArchiveHint)).toBeVisible();
-  await page.locator('[name="name"]').fill('New Studio'); await page.locator('[name="slug"]').fill('new-studio');
+  await page.locator('[name="name"]').fill('New Studio');
   await page.getByRole('button', { name: vi.ui.save, exact: true }).click();
   await expect.poll(() => calls.some(c => c.path === '/admin/studios' && c.method === 'POST' && c.body.name === 'New Studio')).toBeTruthy();
   await page.getByRole('button', { name: new RegExp('Forest Studio') }).click();

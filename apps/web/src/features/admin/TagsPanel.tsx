@@ -9,12 +9,11 @@ import { Input } from "@/components/ui/Input";
 import { ErpState } from "@/components/admin/ErpUi";
 import { emitToast } from "@/lib/toast";
 import {
-  SLUG_PATTERN,
   failValidation,
   isValidSlug,
   requireTrimmed,
+  toSlug,
 } from "@/lib/validation";
-import { useAutoSlug } from "./useAdmin";
 import type { Tag, TagInput } from "@/types/catalog.types";
 
 export async function allTags(): Promise<Tag[]> {
@@ -32,7 +31,6 @@ export function TagsPanel() {
   const [editing, setEditing] = useState<Tag | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [revision, setRevision] = useState(0);
-  const autoSlug = useAutoSlug(editing?.slug ?? "", editing?.id ?? `new:${revision}`);
   const list = useResource(allTags, `admin-tags:${revision}`);
 
   const resetForm = () => {
@@ -70,7 +68,6 @@ export function TagsPanel() {
             <thead>
               <tr>
                 <th>{t("erpTagName")}</th>
-                <th>{t("urlName")}</th>
                 <th>{t("erp75")}</th>
               </tr>
             </thead>
@@ -78,7 +75,6 @@ export function TagsPanel() {
               {list.data.map((tag) => (
                 <tr key={tag.id}>
                   <td>{tag.nameVi}</td>
-                  <td>{tag.slug}</td>
                   <td>
                     <Button
                       type="button"
@@ -108,16 +104,12 @@ export function TagsPanel() {
           void form.run(async () => {
             const nameVi = requireTrimmed(
               data.get("nameVi"),
-              "Vui lòng nhập tên chủ đề.",
+              "Vui lòng nhập tên Tag.",
               255,
             );
-            const slug = requireTrimmed(
-              data.get("slug"),
-              "Vui lòng nhập đường dẫn (slug).",
-              200,
-            );
+            const slug = editing?.slug ?? toSlug(nameVi);
             if (!isValidSlug(slug)) {
-              failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
+              failValidation("Tên Tag cần có chữ cái hoặc số hợp lệ.");
             }
             const body: TagInput = {
               slug,
@@ -136,27 +128,13 @@ export function TagsPanel() {
       >
         <h3>{editing ? t("erpTagEdit") : t("erpTagNew")}</h3>
         <ErpState error={form.error} />
-        <div className="erp-grid">
-          <Input
-            name="nameVi"
-            label={t("erpTagName")}
-            required
-            maxLength={255}
-            defaultValue={editing?.nameVi ?? ""}
-            onChange={(event) => autoSlug.syncFromSource(event.target.value)}
-          />
-          <Input
-            name="slug"
-            label={t("urlName")}
-            value={autoSlug.slug}
-            onChange={(event) => autoSlug.onSlugChange(event.target.value)}
-            placeholder="tarot-co-dien"
-            hint={t("urlNameHint")}
-            pattern={SLUG_PATTERN}
-            maxLength={200}
-            required
-          />
-        </div>
+        <Input
+          name="nameVi"
+          label={t("erpTagName")}
+          required
+          maxLength={255}
+          defaultValue={editing?.nameVi ?? ""}
+        />
         <div className="erp-actions">
           <Button type="submit" state={form.busy ? "loading" : "default"}>
             {t("save")}

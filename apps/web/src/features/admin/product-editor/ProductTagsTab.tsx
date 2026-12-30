@@ -9,12 +9,11 @@ import { Input } from "@/components/ui/Input";
 import { StoreStates } from "@/components/store/StoreStates";
 import { emitToast } from "@/lib/toast";
 import {
-  SLUG_PATTERN,
   failValidation,
   isValidSlug,
   requireTrimmed,
+  toSlug,
 } from "@/lib/validation";
-import { useAutoSlug } from "../useAdmin";
 import { allTags } from "../TagsPanel";
 import type { Product } from "@/types/catalog.types";
 
@@ -30,7 +29,6 @@ export function ProductTagsTab({
   const quickForm = useAuthForm();
   const [ids, setIds] = useState(product.tags.map((tag) => tag.id));
   const [revision, setRevision] = useState(0);
-  const autoSlug = useAutoSlug("", `quick-tag:${revision}`);
   const tags = useResource(allTags, `editor-tags:${revision}`);
   return (
     <section className="erp-form">
@@ -95,16 +93,12 @@ export function ProductTagsTab({
           void quickForm.run(async () => {
             const nameVi = requireTrimmed(
               data.get("nameVi"),
-              "Vui lòng nhập tên chủ đề.",
+              "Vui lòng nhập tên Tag.",
               255,
             );
-            const slug = requireTrimmed(
-              data.get("slug"),
-              "Vui lòng nhập đường dẫn (slug).",
-              200,
-            );
+            const slug = toSlug(nameVi);
             if (!isValidSlug(slug)) {
-              failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
+              failValidation("Tên Tag cần có chữ cái hoặc số hợp lệ.");
             }
             const created = (
               await adminApi.createTag({
@@ -132,26 +126,12 @@ export function ProductTagsTab({
             {errorText(quickForm.error)}
           </p>
         )}
-        <div className="erp-grid">
-          <Input
-            name="nameVi"
-            label={t("erpTagName")}
-            required
-            maxLength={255}
-            onChange={(event) => autoSlug.syncFromSource(event.target.value)}
-          />
-          <Input
-            name="slug"
-            label={t("urlName")}
-            value={autoSlug.slug}
-            onChange={(event) => autoSlug.onSlugChange(event.target.value)}
-            placeholder="tarot-co-dien"
-            hint={t("urlNameHint")}
-            pattern={SLUG_PATTERN}
-            maxLength={200}
-            required
-          />
-        </div>
+        <Input
+          name="nameVi"
+          label={t("erpTagName")}
+          required
+          maxLength={255}
+        />
         <div className="erp-actions">
           <Button
             type="submit"

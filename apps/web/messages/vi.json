@@ -1060,7 +1060,7 @@
     "erpProdMissingPrefix": "Cần thêm:",
     "erpProdMissingVariant": "≥ 1 phiên bản đang hoạt động",
     "erpProdMissingMedia": "tối thiểu 3 ảnh/video",
-    "erpProdSectionIdentity": "Tên & Đường dẫn web (Slug)",
+    "erpProdSectionIdentity": "Tên & Danh mục",
     "erpProdSectionDetails": "Phân loại & Tác giả",
     "erpProdStepBasic": "Thông tin chung",
     "erpProdStepVariants": "Biến thể & Tồn kho",

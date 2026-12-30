@@ -526,7 +526,6 @@ test("Admin creates a catalog draft through the typed product form", async ({
     .selectOption("cat");
   await dialog.getByLabel("Tên tiếng Việt", { exact: true }).fill("Bài Mặt Trăng");
   await dialog.getByLabel("Tên tiếng Anh", { exact: true }).fill("Moon Tarot");
-  await dialog.getByLabel("Đường dẫn web (Slug)", { exact: true }).fill("moon-tarot");
   await dialog
     .getByRole("button", { name: "Lưu sản phẩm", exact: true })
     .click();
@@ -551,7 +550,6 @@ test("Policy editor preserves Vietnamese draft while switching to English", asyn
   await page.goto("/admin/cai-dat");
   await page.getByRole("tab", { name: "Chính sách", exact: true }).click();
   await page.getByRole("button", { name: "Thêm trang chính sách" }).click();
-  await page.getByLabel("Đường dẫn chính sách (Slug)").fill("doi-tra");
   await page.getByLabel("Tiêu đề", { exact: true }).fill("Đổi trả");
   await page.getByLabel("Nội dung (hỗ trợ định dạng Markdown)").fill("Chủ shop nhập chính sách.");
   await page

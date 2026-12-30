@@ -1,6 +1,5 @@
 "use client";
 import { useResource } from "@/features/catalog/useResource";
-import { useAutoSlug } from "../useAdmin";
 import { allStudios } from "../StudiosPanel";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
@@ -10,12 +9,12 @@ import type * as C from "@/types/catalog.types";
 import { emitToast } from "@/lib/toast";
 import {
   HTTPS_URL_PATTERN,
-  SLUG_PATTERN,
   failValidation,
   isValidHttpsUrl,
   isValidSlug,
   optionalTrimmed,
   requireTrimmed,
+  toSlug,
 } from "@/lib/validation";
 import type { ProductEditorContext } from "./useProductEditor";
 export function ProductGeneralTab({
@@ -56,7 +55,6 @@ export function ProductGeneralTab({
   | "run"
 > & { createMode: boolean }) {
   const studios = useResource(allStudios, "editor-studios");
-  const autoSlug = useAutoSlug(current?.slug ?? "", current?.id ?? "new");
   const canCollect = Boolean(
     current?.isPublished &&
       current.variants.some((v) => v.isActive && !v.isPreOrder && v.stockQuantity > 0),
@@ -80,15 +78,6 @@ export function ProductGeneralTab({
               d.get("categoryId"),
               "Vui lòng chọn danh mục.",
             );
-            const slug = requireTrimmed(
-              d.get("slug"),
-              "Vui lòng nhập đường dẫn (slug).",
-              200,
-            );
-            if (!isValidSlug(slug))
-              failValidation(
-                "Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.",
-              );
             const titleVi = requireTrimmed(
               d.get("titleVi"),
               "Vui lòng nhập tên tiếng Việt.",
@@ -99,6 +88,11 @@ export function ProductGeneralTab({
               "Vui lòng nhập tên tiếng Anh.",
               255,
             );
+            const slug = current?.slug ?? (toSlug(titleVi) || toSlug(titleEn));
+            if (!isValidSlug(slug))
+              failValidation(
+                "Tên sản phẩm cần có chữ cái hoặc số để tạo đường dẫn hợp lệ.",
+              );
             const studioId = optionalTrimmed(d.get("studioId"));
             const author = optionalTrimmed(d.get("author"));
             const illustrator = optionalTrimmed(d.get("illustrator"));
@@ -164,12 +158,6 @@ export function ProductGeneralTab({
               name="titleVi"
               label={copy("erp119")}
               defaultValue={current?.titleVi ?? ""}
-              onChange={(e) => {
-                const titleEn =
-                  (e.currentTarget.form?.elements.namedItem("titleEn") as HTMLInputElement | null)
-                    ?.value ?? "";
-                autoSlug.syncFromSource(e.target.value, titleEn);
-              }}
               maxLength={255}
               required
             />
@@ -177,28 +165,11 @@ export function ProductGeneralTab({
               name="titleEn"
               label={copy("erp120")}
               defaultValue={current?.titleEn ?? ""}
-              onChange={(e) => {
-                const titleVi =
-                  (e.currentTarget.form?.elements.namedItem("titleVi") as HTMLInputElement | null)
-                    ?.value ?? "";
-                autoSlug.syncFromSource(titleVi, e.target.value);
-              }}
               maxLength={255}
               required
             />
           </div>
           <div className="erp-grid">
-            <Input
-              name="slug"
-              label={copy("urlName")}
-              value={autoSlug.slug}
-              onChange={(e) => autoSlug.onSlugChange(e.target.value)}
-              placeholder="monsoon-tarot"
-              hint={copy("urlNameHint")}
-              pattern={SLUG_PATTERN}
-              maxLength={200}
-              required
-            />
             <label>
               {copy("erp175")}
               <select
@@ -216,12 +187,6 @@ export function ProductGeneralTab({
                 ))}
               </select>
             </label>
-          </div>
-        </section>
-
-        <section className="erp-section-group">
-          <h3 className="erp-section-title">{copy("erpProdSectionDetails")}</h3>
-          <div className="erp-grid">
             <label>
               {copy("erp181")}
               <select
@@ -236,6 +201,12 @@ export function ProductGeneralTab({
                 ))}
               </select>
             </label>
+          </div>
+        </section>
+
+        <section className="erp-section-group">
+          <h3 className="erp-section-title">{copy("erpProdSectionDetails")}</h3>
+          <div className="erp-grid">
             <label>
               {copy("erp182")}
               <select
@@ -250,118 +221,61 @@ export function ProductGeneralTab({
                 ))}
               </select>
             </label>
+            <label>
+              {copy("studio")}
+              <select
+                key={studios.data ? "studios-ready" : "studios-loading"}
+                className="ww-input"
+                name="studioId"
+                disabled={!studios.data}
+                defaultValue={
+                  current?.studioId ??
+                  studios.data?.find((studio) => studio.slug === "other")?.id ??
+                  ""
+                }
+              >
+                {!studios.data?.some((studio) => studio.slug === "other") && (
+                  <option value="">{copy("studioOther")}</option>
+                )}
+                {studios.data?.map((studio) => (
+                  <option
+                    key={studio.id}
+                    value={studio.id}
+                    disabled={!studio.isActive && current?.studioId !== studio.id}
+                  >
+                    {studio.slug === "other" ? copy("studioOther") : studio.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="erp-grid">
+            <Input
+              name="author"
+              label={copy("erp178")}
+              maxLength={255}
+              defaultValue={current?.author ?? ""}
+            />
+            <Input
+              name="illustrator"
+              label={copy("erp179")}
+              maxLength={255}
+              defaultValue={current?.illustrator ?? ""}
+            />
           </div>
           {createMode ? (
-            <>
-              <div className="erp-grid">
-                <label>
-                  {copy("studio")}
-                  <select
-                    key={studios.data ? "studios-ready" : "studios-loading"}
-                    className="ww-input"
-                    name="studioId"
-                    disabled={!studios.data}
-                    defaultValue={
-                      current?.studioId ??
-                      studios.data?.find((studio) => studio.slug === "other")?.id ??
-                      ""
-                    }
-                  >
-                    {!studios.data?.some((studio) => studio.slug === "other") && (
-                      <option value="">{copy("studioOther")}</option>
-                    )}
-                    {studios.data?.map((studio) => (
-                      <option
-                        key={studio.id}
-                        value={studio.id}
-                        disabled={!studio.isActive && current?.studioId !== studio.id}
-                      >
-                        {studio.slug === "other" ? copy("studioOther") : studio.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <Input
-                  name="author"
-                  label={copy("erp178")}
-                  maxLength={255}
-                  defaultValue={current?.author ?? ""}
-                />
-              </div>
-              <div className="erp-grid">
-                <Input
-                  name="illustrator"
-                  label={copy("erp179")}
-                  maxLength={255}
-                  defaultValue={current?.illustrator ?? ""}
-                />
-                <Input
-                  name="freeGuidebookUrl"
-                  label={copy("guidebookLink")}
-                  type="url"
-                  pattern={HTTPS_URL_PATTERN}
-                  placeholder="https://..."
-                  hint={copy("guidebookLinkHint")}
-                  maxLength={2000}
-                  defaultValue={current?.freeGuidebookUrl ?? ""}
-                />
-              </div>
-            </>
+            <Input
+              name="freeGuidebookUrl"
+              label={copy("guidebookLink")}
+              type="url"
+              pattern={HTTPS_URL_PATTERN}
+              placeholder="https://..."
+              hint={copy("guidebookLinkHint")}
+              maxLength={2000}
+              defaultValue={current?.freeGuidebookUrl ?? ""}
+            />
           ) : (
-            <>
-              <div className="erp-grid">
-                <label>
-                  {copy("studio")}
-                  <select
-                    key={studios.data ? "studios-ready" : "studios-loading"}
-                    className="ww-input"
-                    name="studioId"
-                    disabled={!studios.data}
-                    defaultValue={
-                      current?.studioId ??
-                      studios.data?.find((studio) => studio.slug === "other")?.id ??
-                      ""
-                    }
-                  >
-                    {!studios.data?.some((studio) => studio.slug === "other") && (
-                      <option value="">{copy("studioOther")}</option>
-                    )}
-                    {studios.data?.map((studio) => (
-                      <option
-                        key={studio.id}
-                        value={studio.id}
-                        disabled={!studio.isActive && current?.studioId !== studio.id}
-                      >
-                        {studio.slug === "other" ? copy("studioOther") : studio.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="erp-check-slot">
-                  <label>
-                    <input
-                      type="checkbox"
-                      name="isOwnBrand"
-                      defaultChecked={current?.isOwnBrand}
-                    />
-                    <span>{copy("erp183")}</span>
-                  </label>
-                </div>
-              </div>
-              <div className="erp-grid">
-                <Input
-                  name="author"
-                  label={copy("erp178")}
-                  maxLength={255}
-                  defaultValue={current?.author ?? ""}
-                />
-                <Input
-                  name="illustrator"
-                  label={copy("erp179")}
-                  maxLength={255}
-                  defaultValue={current?.illustrator ?? ""}
-                />
-              </div>
+            <div className="erp-grid">
               <Input
                 name="freeGuidebookUrl"
                 label={copy("guidebookLink")}
@@ -372,7 +286,17 @@ export function ProductGeneralTab({
                 maxLength={2000}
                 defaultValue={current?.freeGuidebookUrl ?? ""}
               />
-            </>
+              <div className="erp-check-slot">
+                <label>
+                  <input
+                    type="checkbox"
+                    name="isOwnBrand"
+                    defaultChecked={current?.isOwnBrand}
+                  />
+                  <span>{copy("erp183")}</span>
+                </label>
+              </div>
+            </div>
           )}
         </section>
 

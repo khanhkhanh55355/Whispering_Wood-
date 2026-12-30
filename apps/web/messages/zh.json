@@ -1060,7 +1060,7 @@
     "erpProdMissingPrefix": "还需补充：",
     "erpProdMissingVariant": "至少 1 个启用版本",
     "erpProdMissingMedia": "至少 3 张图片/视频",
-    "erpProdSectionIdentity": "名称与链接",
+    "erpProdSectionIdentity": "名称与分类",
     "erpProdSectionDetails": "分类与作者",
     "erpProdStepBasic": "基本信息",
     "erpProdStepVariants": "版本与库存",

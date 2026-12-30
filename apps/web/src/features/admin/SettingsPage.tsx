@@ -5,14 +5,14 @@ import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
 import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
-import { useAdminResource, useAutoSlug } from "./useAdmin";
+import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpHeading, ErpState, ErpTabs, Pager } from "@/components/admin/ErpUi";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { emitToast } from "@/lib/toast";
-import { HTTPS_URL_PATTERN, SLUG_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, requireTrimmed } from "@/lib/validation";
+import { HTTPS_URL_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, toSlug } from "@/lib/validation";
 import type { PolicyPage, PolicyInput } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
 
@@ -248,7 +248,6 @@ function PolicyForm({
   const { t: copy, label } = useLocale();
   const p = policy === "new" ? undefined : policy;
   const form = useAuthForm();
-  const autoSlug = useAutoSlug(p?.slug ?? "", p?.id ?? "new");
   const [translations, setTranslations] = useState<PolicyInput["translations"]>(
     p?.translations.map(({ locale, title, bodyMarkdown }) => ({
       locale,
@@ -258,27 +257,18 @@ function PolicyForm({
   );
   const [locale, setLocale] = useState<Locale>("vi");
   const current = translations.find((t) => t.locale === locale);
-  const update = (key: "title" | "bodyMarkdown", value: string) => {
+  const update = (key: "title" | "bodyMarkdown", value: string) =>
     setTranslations((rows) =>
       rows.some((r) => r.locale === locale)
         ? rows.map((r) => (r.locale === locale ? { ...r, [key]: value } : r))
         : [...rows, { locale, title: "", bodyMarkdown: "", [key]: value }],
     );
-    if (!p && key === "title") {
-      const viTitle = locale === "vi" ? value : (translations.find((r) => r.locale === "vi")?.title ?? "");
-      const enTitle = locale === "en" ? value : (translations.find((r) => r.locale === "en")?.title ?? "");
-      autoSlug.syncFromSource(viTitle, enTitle);
-    }
-  };
   return (
     <form
       className="erp-panel erp-form"
       onSubmit={(e) => {
         e.preventDefault();
-        const d = new FormData(e.currentTarget);
         void form.run(async () => {
-          const slug = p?.slug ?? requireTrimmed(d.get("slug"), "Vui lòng nhập đường dẫn chính sách.", 200);
-          if (!isValidSlug(slug)) failValidation("Slug chính sách chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
           const filled = translations
             .filter((t) => t.title.trim() || t.bodyMarkdown.trim())
             .map((t) => ({ locale: t.locale, title: t.title.trim(), bodyMarkdown: t.bodyMarkdown.trim() }));
@@ -289,24 +279,16 @@ function PolicyForm({
           if (!p && !filled.some((t) => t.locale === "vi")) {
             failValidation("Trang chính sách mới bắt buộc có bản tiếng Việt.");
           }
+          const viTitle = filled.find((t) => t.locale === "vi")?.title ?? "";
+          const enTitle = filled.find((t) => t.locale === "en")?.title ?? "";
+          const slug = p?.slug ?? (toSlug(viTitle) || toSlug(enTitle));
+          if (!isValidSlug(slug)) failValidation("Tiêu đề chính sách cần có chữ cái hoặc số hợp lệ.");
           await adminApi.savePolicy(slug, { translations: filled });
           emitToast({ message: copy("erpToastSaved"), tone: "celestial" });
           saved();
         });
       }}
     >
-      <Input
-        label={copy("erp311")}
-        name="slug"
-        value={autoSlug.slug}
-        onChange={(e) => autoSlug.onSlugChange(e.target.value)}
-        placeholder="chinh-sach-doi-tra"
-        hint={p ? undefined : copy("urlNameHint")}
-        pattern={SLUG_PATTERN}
-        maxLength={200}
-        readOnly={!!p}
-        required
-      />
       <label>
         {copy("erp190")}<select
           className="ww-input"

@@ -2,7 +2,7 @@
 import { localDateTime } from './productEditor.helpers';
 import { useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
-import { useAutoSku, useAutoSlug } from "../useAdmin";
+import { useAutoSku } from "../useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
@@ -11,11 +11,11 @@ import { ErpState } from "@/components/admin/ErpUi";
 import type * as C from "@/types/catalog.types";
 import {
   MAX_INT,
-  SLUG_PATTERN,
   failValidation,
   isValidSlug,
   optionalTrimmed,
   requireTrimmed,
+  toSlug,
 } from "@/lib/validation";
 export function VariantForm({
   productId,
@@ -40,7 +40,6 @@ export function VariantForm({
   const [remove, setRemove] = useState(false);
   const [allowOrder, setAllowOrder] = useState(v?.allowOrder ?? false);
   const [isPreOrder, setIsPreOrder] = useState(v?.isPreOrder ?? false);
-  const autoSlug = useAutoSlug(v?.slug ?? "", v?.id ?? "new");
   const autoSku = useAutoSku(v?.sku ?? "", v?.id ?? "new", productSlug, existingSkus);
 
   return (
@@ -62,14 +61,15 @@ export function VariantForm({
             const sku = requireTrimmed(d.get("sku"), "Vui lòng nhập mã SKU.", 255);
             if (/[\r\n\t]/.test(sku))
               failValidation("SKU không được chứa ký tự xuống dòng hoặc tab.");
-            const slug = requireTrimmed(d.get("slug"), "Vui lòng nhập slug biến thể.", 200);
-            if (!isValidSlug(slug))
-              failValidation("Slug biến thể chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
             const nameVi = requireTrimmed(
               d.get("nameVi"),
               "Vui lòng nhập tên phiên bản tiếng Việt.",
               255,
             );
+            const nameEn = optionalTrimmed(d.get("nameEn"));
+            const slug = v?.slug ?? (toSlug(nameVi) || toSlug(nameEn ?? "") || toSlug(sku));
+            if (!isValidSlug(slug))
+              failValidation("Tên phiên bản hoặc SKU cần có chữ cái hoặc số hợp lệ.");
             const price = Number(d.get("price"));
             if (!Number.isInteger(price) || price < 1 || price > MAX_INT)
               failValidation(`Giá bán phải là số nguyên từ 1 đến ${MAX_INT}.`);
@@ -110,7 +110,7 @@ export function VariantForm({
               sku,
               slug,
               nameVi,
-              nameEn: optionalTrimmed(d.get("nameEn")),
+              nameEn,
               price,
               salePrice,
               saleStartAt,
@@ -161,7 +161,6 @@ export function VariantForm({
                 const nameEn =
                   (e.currentTarget.form?.elements.namedItem("nameEn") as HTMLInputElement | null)
                     ?.value ?? "";
-                autoSlug.syncFromSource(e.target.value, nameEn);
                 autoSku.syncFromSource(nameEn, e.target.value);
               }}
               maxLength={255}
@@ -176,36 +175,22 @@ export function VariantForm({
                 const nameVi =
                   (e.currentTarget.form?.elements.namedItem("nameVi") as HTMLInputElement | null)
                     ?.value ?? "";
-                autoSlug.syncFromSource(nameVi, e.target.value);
                 autoSku.syncFromSource(e.target.value, nameVi);
               }}
             />
           </div>
-          <div className="erp-grid">
-            <Input
-              name="sku"
-              label={copy("erp54")}
-              value={autoSku.sku}
-              onChange={(e) => autoSku.onSkuChange(e.target.value)}
-              placeholder={
-                productSlug ? `${productSlug.toUpperCase()}-STANDARD` : "MONSOON-TAROT-STANDARD"
-              }
-              hint={copy("skuAutoHint")}
-              maxLength={255}
-              required
-            />
-            <Input
-              name="slug"
-              label={copy("erp207")}
-              value={autoSlug.slug}
-              onChange={(e) => autoSlug.onSlugChange(e.target.value)}
-              placeholder="standard-edition"
-              hint={copy("urlNameHint")}
-              pattern={SLUG_PATTERN}
-              maxLength={200}
-              required
-            />
-          </div>
+          <Input
+            name="sku"
+            label={copy("erp54")}
+            value={autoSku.sku}
+            onChange={(e) => autoSku.onSkuChange(e.target.value)}
+            placeholder={
+              productSlug ? `${productSlug.toUpperCase()}-STANDARD` : "MONSOON-TAROT-STANDARD"
+            }
+            hint={copy("skuAutoHint")}
+            maxLength={255}
+            required
+          />
         </section>
 
         <section className="erp-section-group">

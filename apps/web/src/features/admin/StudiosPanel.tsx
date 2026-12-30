@@ -8,8 +8,7 @@ import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { StoreStates } from "@/components/store/StoreStates";
-import { SLUG_PATTERN } from "@/lib/validation";
-import { useAutoSlug } from "./useAdmin";
+import { failValidation, isValidSlug, requireTrimmed, toSlug } from "@/lib/validation";
 import type { Studio } from "@/types/catalog.types";
 
 export async function allStudios() {
@@ -25,7 +24,6 @@ export function StudiosPanel() {
   const form = useAuthForm();
   const [editing, setEditing] = useState<Studio | null>(null);
   const [revision, setRevision] = useState(0);
-  const autoSlug = useAutoSlug(editing?.slug ?? "", editing?.id ?? `new:${revision}`);
   const list = useResource(allStudios, `studios:${revision}`);
   return (
     <section className="erp-panel erp-form">
@@ -50,9 +48,14 @@ export function StudiosPanel() {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
           void form.run(async () => {
+            const name = requireTrimmed(data.get("name"), "Vui lòng nhập tên Studio.", 120);
+            const slug = editing?.slug ?? toSlug(name);
+            if (!isValidSlug(slug)) {
+              failValidation("Tên Studio cần có chữ cái hoặc số hợp lệ.");
+            }
             const body = {
-              name: String(data.get("name")).trim(),
-              slug: String(data.get("slug")).trim(),
+              name,
+              slug,
               sortOrder: Number(data.get("sortOrder")),
               isActive: data.has("isActive"),
             };
@@ -65,35 +68,24 @@ export function StudiosPanel() {
           });
         }}
       >
-        <Input
-          name="name"
-          label={t("studioName")}
-          required
-          maxLength={120}
-          defaultValue={editing?.name ?? ""}
-          onChange={(event) => autoSlug.syncFromSource(event.target.value)}
-        />
-        <Input
-          name="slug"
-          label={t("urlName")}
-          readOnly={editing?.slug === "other"}
-          value={autoSlug.slug}
-          onChange={(event) => autoSlug.onSlugChange(event.target.value)}
-          placeholder="woh-studio"
-          hint={editing?.slug === "other" ? undefined : t("urlNameHint")}
-          required
-          pattern={SLUG_PATTERN}
-          maxLength={200}
-        />
-        <Input
-          name="sortOrder"
-          label={t("displayOrder")}
-          type="number"
-          min={0}
-          max={2147483647}
-          step={1}
-          defaultValue={editing?.sortOrder ?? 0}
-        />
+        <div className="erp-grid">
+          <Input
+            name="name"
+            label={t("studioName")}
+            required
+            maxLength={120}
+            defaultValue={editing?.name ?? ""}
+          />
+          <Input
+            name="sortOrder"
+            label={t("displayOrder")}
+            type="number"
+            min={0}
+            max={2147483647}
+            step={1}
+            defaultValue={editing?.sortOrder ?? 0}
+          />
+        </div>
         <label className="ww-check">
           <input
             type="checkbox"

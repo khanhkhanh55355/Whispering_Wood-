@@ -1060,7 +1060,7 @@
     "erpProdMissingPrefix": "Missing:",
     "erpProdMissingVariant": "at least 1 active variant",
     "erpProdMissingMedia": "at least 3 images/videos",
-    "erpProdSectionIdentity": "Name & URL",
+    "erpProdSectionIdentity": "Name & Category",
     "erpProdSectionDetails": "Classification & Credits",
     "erpProdStepBasic": "General info",
     "erpProdStepVariants": "Variants & Stock",
