@@ -298,6 +298,8 @@ export function ProductGeneralTab({
           label={copy("guidebookLink")}
           type="url"
           pattern={HTTPS_URL_PATTERN}
+          placeholder="https://..."
+          hint={copy("guidebookLinkHint")}
           maxLength={2000}
           defaultValue={current?.freeGuidebookUrl ?? ""}
         />
@@ -309,6 +311,7 @@ export function ProductGeneralTab({
             <input
               name="isCollectorHighlight"
               type="checkbox"
+              disabled={!current}
               defaultChecked={current?.isCollectorHighlight}
             />
             {copy("collectorEnable")}
@@ -352,6 +355,7 @@ export function ProductGeneralTab({
               <input
                 type="checkbox"
                 name="isPublished"
+                disabled={!current}
                 defaultChecked={current?.isPublished}
               />{" "}
               {copy("erp184")}
