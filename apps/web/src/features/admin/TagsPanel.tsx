@@ -12,7 +12,6 @@ import {
   SLUG_PATTERN,
   failValidation,
   isValidSlug,
-  optionalTrimmed,
   requireTrimmed,
 } from "@/lib/validation";
 import { useAutoSlug } from "./useAdmin";
@@ -70,8 +69,7 @@ export function TagsPanel() {
           <table className="erp-table">
             <thead>
               <tr>
-                <th>{t("erp119")}</th>
-                <th>{t("erp120")}</th>
+                <th>{t("erpTagName")}</th>
                 <th>{t("urlName")}</th>
                 <th>{t("erp75")}</th>
               </tr>
@@ -80,7 +78,6 @@ export function TagsPanel() {
               {list.data.map((tag) => (
                 <tr key={tag.id}>
                   <td>{tag.nameVi}</td>
-                  <td>{tag.nameEn ?? "—"}</td>
                   <td>{tag.slug}</td>
                   <td>
                     <Button
@@ -111,7 +108,7 @@ export function TagsPanel() {
           void form.run(async () => {
             const nameVi = requireTrimmed(
               data.get("nameVi"),
-              "Vui lòng nhập tên tiếng Việt.",
+              "Vui lòng nhập tên chủ đề.",
               255,
             );
             const slug = requireTrimmed(
@@ -122,17 +119,13 @@ export function TagsPanel() {
             if (!isValidSlug(slug)) {
               failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
             }
-            const nameEn = optionalTrimmed(data.get("nameEn"));
-            const nameZh = optionalTrimmed(data.get("nameZh"));
-            const nameKo = optionalTrimmed(data.get("nameKo"));
-            if (
-              (nameEn && nameEn.length > 255) ||
-              (nameZh && nameZh.length > 255) ||
-              (nameKo && nameKo.length > 255)
-            ) {
-              failValidation("Tên chủ đề tối đa 255 ký tự.");
-            }
-            const body: TagInput = { slug, nameVi, nameEn, nameZh, nameKo };
+            const body: TagInput = {
+              slug,
+              nameVi,
+              nameEn: null,
+              nameZh: null,
+              nameKo: null,
+            };
             if (editing) await adminApi.updateTag(editing.id, body);
             else await adminApi.createTag(body);
             emitToast({ message: t("erpTagSavedToast"), tone: "celestial" });
@@ -146,61 +139,24 @@ export function TagsPanel() {
         <div className="erp-grid">
           <Input
             name="nameVi"
-            label={t("erp119")}
+            label={t("erpTagName")}
             required
             maxLength={255}
             defaultValue={editing?.nameVi ?? ""}
-            onChange={(event) => {
-              const nameEn =
-                (
-                  event.currentTarget.form?.elements.namedItem(
-                    "nameEn",
-                  ) as HTMLInputElement | null
-                )?.value ?? "";
-              autoSlug.syncFromSource(event.target.value, nameEn);
-            }}
+            onChange={(event) => autoSlug.syncFromSource(event.target.value)}
           />
           <Input
             name="slug"
             label={t("urlName")}
             value={autoSlug.slug}
             onChange={(event) => autoSlug.onSlugChange(event.target.value)}
-            placeholder="viet-nam"
+            placeholder="tarot-co-dien"
             hint={t("urlNameHint")}
             pattern={SLUG_PATTERN}
             maxLength={200}
             required
           />
         </div>
-        <div className="erp-grid">
-          <Input
-            name="nameEn"
-            label={t("erp120")}
-            maxLength={255}
-            defaultValue={editing?.nameEn ?? ""}
-            onChange={(event) => {
-              const nameVi =
-                (
-                  event.currentTarget.form?.elements.namedItem(
-                    "nameVi",
-                  ) as HTMLInputElement | null
-                )?.value ?? "";
-              autoSlug.syncFromSource(nameVi, event.target.value);
-            }}
-          />
-          <Input
-            name="nameZh"
-            label={t("erpTagNameZh")}
-            maxLength={255}
-            defaultValue={editing?.nameZh ?? ""}
-          />
-        </div>
-        <Input
-          name="nameKo"
-          label={t("erpTagNameKo")}
-          maxLength={255}
-          defaultValue={editing?.nameKo ?? ""}
-        />
         <div className="erp-actions">
           <Button type="submit" state={form.busy ? "loading" : "default"}>
             {t("save")}

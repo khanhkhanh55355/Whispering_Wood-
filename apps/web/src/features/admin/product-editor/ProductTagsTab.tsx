@@ -12,7 +12,6 @@ import {
   SLUG_PATTERN,
   failValidation,
   isValidSlug,
-  optionalTrimmed,
   requireTrimmed,
 } from "@/lib/validation";
 import { useAutoSlug } from "../useAdmin";
@@ -26,7 +25,7 @@ export function ProductTagsTab({
   product: Product;
   saved: () => void | Promise<void>;
 }) {
-  const { locale, t, errorText } = useLocale();
+  const { t, errorText } = useLocale();
   const form = useAuthForm();
   const quickForm = useAuthForm();
   const [ids, setIds] = useState(product.tags.map((tag) => tag.id));
@@ -60,13 +59,7 @@ export function ProductTagsTab({
                 )
               }
             />
-            {(locale === "en"
-              ? tag.nameEn
-              : locale === "zh"
-                ? tag.nameZh
-                : locale === "ko"
-                  ? tag.nameKo
-                  : tag.nameVi) || tag.nameVi}
+            {tag.nameVi}
           </label>
         ))}
       </div>
@@ -102,7 +95,7 @@ export function ProductTagsTab({
           void quickForm.run(async () => {
             const nameVi = requireTrimmed(
               data.get("nameVi"),
-              "Vui lòng nhập tên tiếng Việt.",
+              "Vui lòng nhập tên chủ đề.",
               255,
             );
             const slug = requireTrimmed(
@@ -113,11 +106,15 @@ export function ProductTagsTab({
             if (!isValidSlug(slug)) {
               failValidation("Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.");
             }
-            const nameEn = optionalTrimmed(data.get("nameEn"));
-            if (nameEn && nameEn.length > 255) {
-              failValidation("Tên tiếng Anh tối đa 255 ký tự.");
-            }
-            const created = (await adminApi.createTag({ slug, nameVi, nameEn })).data;
+            const created = (
+              await adminApi.createTag({
+                slug,
+                nameVi,
+                nameEn: null,
+                nameZh: null,
+                nameKo: null,
+              })
+            ).data;
             setIds((prev) =>
               prev.includes(created.id) || prev.length >= 10
                 ? prev
@@ -138,45 +135,23 @@ export function ProductTagsTab({
         <div className="erp-grid">
           <Input
             name="nameVi"
-            label={t("erp119")}
+            label={t("erpTagName")}
             required
             maxLength={255}
-            onChange={(event) => {
-              const nameEn =
-                (
-                  event.currentTarget.form?.elements.namedItem(
-                    "nameEn",
-                  ) as HTMLInputElement | null
-                )?.value ?? "";
-              autoSlug.syncFromSource(event.target.value, nameEn);
-            }}
+            onChange={(event) => autoSlug.syncFromSource(event.target.value)}
           />
           <Input
-            name="nameEn"
-            label={t("erp120")}
-            maxLength={255}
-            onChange={(event) => {
-              const nameVi =
-                (
-                  event.currentTarget.form?.elements.namedItem(
-                    "nameVi",
-                  ) as HTMLInputElement | null
-                )?.value ?? "";
-              autoSlug.syncFromSource(nameVi, event.target.value);
-            }}
+            name="slug"
+            label={t("urlName")}
+            value={autoSlug.slug}
+            onChange={(event) => autoSlug.onSlugChange(event.target.value)}
+            placeholder="tarot-co-dien"
+            hint={t("urlNameHint")}
+            pattern={SLUG_PATTERN}
+            maxLength={200}
+            required
           />
         </div>
-        <Input
-          name="slug"
-          label={t("urlName")}
-          value={autoSlug.slug}
-          onChange={(event) => autoSlug.onSlugChange(event.target.value)}
-          placeholder="viet-nam"
-          hint={t("urlNameHint")}
-          pattern={SLUG_PATTERN}
-          maxLength={200}
-          required
-        />
         <div className="erp-actions">
           <Button
             type="submit"
