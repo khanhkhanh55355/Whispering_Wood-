@@ -6,11 +6,9 @@ import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useResource } from '@/features/catalog/useResource';
 import { PLACEHOLDER_COVER_URL, buildMediaLookup } from '@/features/catalog/luxuryHelpers';
 import { catalogApi } from '@/lib/api/catalog.api';
-import { deckQuantity } from '@/features/cart/deckQuantity';
-import { useStoreConfig } from '@/features/catalog/useStoreConfig';
 import { ordersApi } from '@/lib/api/orders.api';
 import { CartSummary, ShippingNotices } from '@/components/store/CartSummary';
-import { FreeShipProgressBar, QuantityStepper } from '@/components/store/CartDrawer';
+import { QuantityStepper } from '@/components/store/CartDrawer';
 import { StoreStates } from '@/components/store/StoreStates';
 import { Button } from '@/components/ui/Button';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
@@ -71,8 +69,6 @@ export function CartPage() {
     () => buildMediaLookup(mediaCatalog.data?.products ?? [], mediaCatalog.data?.combos ?? []),
     [mediaCatalog.data],
   );
-  const { config } = useStoreConfig();
-  const totalDecks = deckQuantity(quote.data, config?.categories);
 
   return (
     <main className="ww-store-page ww-stack">
@@ -98,7 +94,6 @@ export function CartPage() {
       <BoneSkeleton name="store-cart-page" loading={(!cart.ready && !cart.error) || quote.loading} fixture={<CartFixture />}>
         {quote.data && (
           <>
-            <FreeShipProgressBar totalDecks={totalDecks} />
             <ShippingNotices quote={quote.data} />
             <div className="ww-checkout-layout">
               <section className="ww-stack">
