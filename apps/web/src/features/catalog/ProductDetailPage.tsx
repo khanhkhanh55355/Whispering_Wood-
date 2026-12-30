@@ -14,7 +14,7 @@ import {
   recordRecentlyViewed,
   type RecentlyViewedItem,
 } from "./recentlyViewed";
-import { resolveCoverMedia } from "./luxuryHelpers";
+import { dedupeMetaParts, resolveCoverMedia, resolveProductTitle } from "./luxuryHelpers";
 import { catalogApi } from "@/lib/api/catalog.api";
 import { formatMoney } from "@/lib/format";
 import type { ProductDetail } from "@/types/catalog.types";
@@ -77,9 +77,9 @@ export function ProductPage({
 
   useEffect(() => {
     if (!product) return;
-    recordRecentlyViewed(product);
+    recordRecentlyViewed(product, locale);
     setRecent(readRecentlyViewed(product.id));
-  }, [product]);
+  }, [product, locale]);
 
   useEffect(() => {
     const node = ctaRef.current;
@@ -197,18 +197,25 @@ export function ProductPage({
       </Link>
       <StoreStates error={resource.error} retry={resource.retry} />
       <BoneSkeleton name="store-pdp-detail" loading={resource.loading} fixture={<PdpFixture />}>
-        {product && selected && (
+        {product && selected && (() => {
+          const displayTitle = resolveProductTitle(product, locale);
+          const secondaryTitle = locale === "vi" ? product.titleEn : product.titleVi;
+          const subtitleParts = dedupeMetaParts(
+            [secondaryTitle, product.author, product.illustrator],
+            displayTitle,
+          );
+          return (
           <>
             <div className="ww-pdp-sheet ww-panel">
               <div className="ww-pdp-hero">
-                <MediaGallery media={media} title={product.title} />
+                <MediaGallery media={media} title={displayTitle} />
                 <section className="ww-stack">
                   <p className="ww-eyebrow">
                     {label(product.tarotSystem)}
                     {!product.tags?.length && <> · {label(product.originCountry)}</>}
                   </p>
                   <div className="ww-pdp-title-row">
-                    <h1>{product.title}</h1>
+                    <h1>{displayTitle}</h1>
                     <button
                       type="button"
                       className="ww-wishlist-btn ww-wishlist-btn--lg"
@@ -228,12 +235,9 @@ export function ProductPage({
                       />
                     </button>
                   </div>
-                  <p className="ww-muted">
-                    {product.titleEn} ·{" "}
-                    {[product.author, product.illustrator]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
+                  {subtitleParts.length > 0 && (
+                    <p className="ww-muted">{subtitleParts.join(" · ")}</p>
+                  )}
                   <div className="ww-pdp-status-row">
                     <StockLabel mode={selected.stockMode} eta={selected.etaText} />
                     {product.tags?.map((tag) => (
@@ -308,7 +312,7 @@ export function ProductPage({
                           new CustomEvent("ww:open-chat", {
                             detail: {
                               productId: product.id,
-                              productTitle: product.title,
+                              productTitle: displayTitle,
                               productSlug: product.slug,
                             },
                           }),
@@ -421,7 +425,7 @@ export function ProductPage({
             {visibleRecent.length > 0 && <RecentlyViewedProducts items={visibleRecent} />}
 
             {showStickyBar && (
-              <div className="ww-pdp-sticky-bar" role="region" aria-label={product.title}>
+              <div className="ww-pdp-sticky-bar" role="region" aria-label={displayTitle}>
                 <div className="ww-pdp-sticky-inner">
                   <div className="ww-pdp-sticky-info">
                     <span className="ww-pdp-sticky-thumb" data-theme="dark" aria-hidden="true">
@@ -439,7 +443,7 @@ export function ProductPage({
                         {formatMoney(selected.effectivePrice, locale)}
                       </span>
                       <strong className="ww-pdp-sticky-title">
-                        {product.title}
+                        {displayTitle}
                         <span className="ww-muted">
                           {" · "}
                           {locale === "en" ? selected.nameEn || selected.nameVi : selected.nameVi}
@@ -470,7 +474,8 @@ export function ProductPage({
               </div>
             )}
           </>
-        )}
+          );
+        })()}
       </BoneSkeleton>
     </main>
   );

@@ -238,3 +238,21 @@ test('curated search topics cover 5 clean catalog/combo entry points and third c
     assert.doesNotMatch(dict.ui.chatPromptOrderCare, /24|48/, `${locale} chatPromptOrderCare must not mention 24h/48h`);
   }
 });
+
+test('resolveProductTitle uses canonical general titles and dedupeMetaParts avoids duplicate names/credits', () => {
+  const sameNames = { title: 'Tiếng Việt', titleVi: 'Monsoon Tarot', titleEn: 'Monsoon Tarot' };
+  assert.equal(helpers.resolveProductTitle(sameNames, 'vi'), 'Monsoon Tarot');
+  assert.equal(helpers.resolveProductTitle(sameNames, 'en'), 'Monsoon Tarot');
+  assert.deepEqual(
+    helpers.dedupeMetaParts(['Monsoon Tarot', 'Chun Wei Huan', 'Chun Wei Huan'], 'Monsoon Tarot'),
+    ['Chun Wei Huan'],
+  );
+
+  const bilingual = { title: 'Stale', titleVi: 'Bài Mặt Trăng', titleEn: 'Moon Tarot' };
+  assert.equal(helpers.resolveProductTitle(bilingual, 'vi'), 'Bài Mặt Trăng');
+  assert.equal(helpers.resolveProductTitle(bilingual, 'en'), 'Moon Tarot');
+  assert.deepEqual(
+    helpers.dedupeMetaParts(['Moon Tarot', 'Linnea Thorne', 'Ari Vane'], 'Bài Mặt Trăng'),
+    ['Moon Tarot', 'Linnea Thorne', 'Ari Vane'],
+  );
+});

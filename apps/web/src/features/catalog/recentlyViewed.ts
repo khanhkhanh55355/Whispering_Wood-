@@ -1,4 +1,6 @@
 import type { Product, StockMode } from '@/types/catalog.types';
+import type { Locale } from '@/types/common.types';
+import { resolveProductTitle } from './luxuryHelpers';
 
 const STORAGE_KEY = 'ww-recently-viewed';
 const MAX_ITEMS = 6;
@@ -26,7 +28,7 @@ export function readRecentlyViewed(excludeId?: string): RecentlyViewedItem[] {
   }
 }
 
-export function recordRecentlyViewed(product: Product) {
+export function recordRecentlyViewed(product: Product, locale: Locale = 'vi') {
   if (typeof window === 'undefined') return;
   const variant = product.variants.reduce<Product['variants'][number] | undefined>((best, item) => (!best || item.effectivePrice < best.effectivePrice ? item : best), undefined);
   const cover = product.media.find(m => m.mediaType === 'IMAGE' && m.role === 'COVER') ?? product.media.find(m => m.mediaType === 'IMAGE');
@@ -34,7 +36,7 @@ export function recordRecentlyViewed(product: Product) {
   const entry: RecentlyViewedItem = {
     id: product.id,
     slug: product.slug,
-    title: product.title,
+    title: resolveProductTitle(product, locale),
     coverUrl: cover?.url ?? '/assets/placeholders/deck-placeholder.png',
     effectivePrice: variant.effectivePrice,
     price: variant.price,

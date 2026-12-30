@@ -22,6 +22,7 @@ import {
 import { useAdminResource } from "./useAdmin";
 import { emitToast } from "@/lib/toast";
 import { getPublishReadiness } from "./product-editor/productEditor.helpers";
+import { dedupeMetaParts } from "@/features/catalog/luxuryHelpers";
 import type * as C from "@/types/catalog.types";
 
 const InventoryExcelModal = dynamic(
@@ -204,8 +205,12 @@ export function ProductsPage() {
                                         <span>{p.titleVi}</span>
                                         <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
                                       </span>
-                                      <br />
-                                      {p.titleEn}
+                                      {dedupeMetaParts([p.titleEn], p.titleVi).length > 0 && (
+                                        <>
+                                          <br />
+                                          {p.titleEn}
+                                        </>
+                                      )}
                                     </td>
                                     <td>
                                       <div className="erp-product-status-cell">

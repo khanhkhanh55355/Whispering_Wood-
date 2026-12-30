@@ -138,6 +138,18 @@ export function ProductGeneralTab({
             const result = current
               ? await adminApi.updateProduct(current.id, body)
               : await adminApi.createProduct(body);
+            if (!wasNew && result.data.translations?.length) {
+              for (const tr of result.data.translations) {
+                const expectedTitle = tr.locale === "vi" ? titleVi : (titleEn || titleVi);
+                if (tr.title !== expectedTitle) {
+                  await adminApi.translation(result.data.id, tr.locale, {
+                    title: expectedTitle,
+                    shortSummary: tr.shortSummary,
+                    storyMarkdown: tr.storyMarkdown,
+                  });
+                }
+              }
+            }
             setProduct(result.data);
             setGeneralDirty(false);
             setPendingAction(null);

@@ -1,5 +1,5 @@
 import type { Combo, Product, ProductMedia } from '@/types/catalog.types';
-import type { MemberTier } from '@/types/common.types';
+import type { Locale, MemberTier } from '@/types/common.types';
 import type { Order, OrderItem } from '@/types/orders.types';
 import type { MessageKey } from '@/lib/i18n';
 
@@ -40,6 +40,35 @@ export const CURATED_SEARCH_TOPICS: readonly { key: MessageKey; href: string }[]
   { key: 'searchTopicCombos', href: '/combo' },
   { key: 'presetOnSale', href: '/san-pham?onSale=true' },
 ];
+
+export function resolveProductTitle(
+  product: Pick<Product, 'title' | 'titleVi' | 'titleEn'>,
+  locale: Locale,
+): string {
+  const preferred =
+    locale === 'vi'
+      ? product.titleVi?.trim()
+      : (product.titleEn?.trim() || product.titleVi?.trim());
+  return preferred || product.title;
+}
+
+export function dedupeMetaParts(
+  parts: readonly (string | null | undefined)[],
+  exclude?: string | null,
+): string[] {
+  const seen = new Set<string>();
+  if (exclude?.trim()) seen.add(exclude.trim().toLowerCase());
+  const out: string[] = [];
+  for (const raw of parts) {
+    const value = raw?.trim();
+    if (!value) continue;
+    const key = value.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(value);
+  }
+  return out;
+}
 
 export function resolveCoverMedia(media: readonly Pick<ProductMedia, 'mediaType' | 'role' | 'url'>[] | undefined): string {
   if (!media || media.length === 0) return PLACEHOLDER_COVER_URL;

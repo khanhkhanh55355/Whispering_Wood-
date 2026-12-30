@@ -5,6 +5,7 @@ import { Heart } from 'lucide-react';
 import type { Product, StockMode } from '@/types/catalog.types';
 import { useLocale } from '@/features/account/AppProviders';
 import { useWishlist } from '@/features/catalog/useWishlist';
+import { resolveProductTitle } from '@/features/catalog/luxuryHelpers';
 import { formatMoney } from '@/lib/format';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 
@@ -42,6 +43,7 @@ export function DeckCard({ product }: { product: Product }) {
     if (secondary && !hoverRevealed) setHoverRevealed(true);
   };
 
+  const displayTitle = resolveProductTitle(product, locale);
   return (
     <article
       className="ww-deck"
@@ -53,13 +55,13 @@ export function DeckCard({ product }: { product: Product }) {
         data-has-secondary={secondary && hoverRevealed ? 'true' : undefined}
         className="ww-deck-media"
         href={`/san-pham/${product.slug}`}
-        aria-label={[product.title, variant && t(variant.stockMode), variant?.isOnSale && t('sale')].filter(Boolean).join(' · ')}
+        aria-label={[displayTitle, variant && t(variant.stockMode), variant?.isOnSale && t('sale')].filter(Boolean).join(' · ')}
       >
         <ProgressiveImage
           className="ww-deck-img--primary"
           src={cover?.url ?? '/assets/placeholders/deck-placeholder.png'}
           cloudinaryWidth={640}
-          alt={product.title}
+          alt={displayTitle}
           width={480}
           height={560}
           loading="lazy"
@@ -81,7 +83,7 @@ export function DeckCard({ product }: { product: Product }) {
       </Link>
       <div className="ww-deck-body">
         <div className="ww-deck-head">
-          <h3><Link href={`/san-pham/${product.slug}`}>{product.title}</Link></h3>
+          <h3><Link href={`/san-pham/${product.slug}`}>{displayTitle}</Link></h3>
           <button
             type="button"
             className="ww-wishlist-btn"

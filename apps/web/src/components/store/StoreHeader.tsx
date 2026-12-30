@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { AmbientAudioControl } from "@/components/store/AmbientAudioControl";
 import { StockLabel } from "@/components/store/DeckCard";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
-import { CURATED_SEARCH_TOPICS, resolveCoverMedia } from "@/features/catalog/luxuryHelpers";
+import { CURATED_SEARCH_TOPICS, resolveCoverMedia, resolveProductTitle } from "@/features/catalog/luxuryHelpers";
 import { formatMoney } from "@/lib/format";
 import type { Product } from "@/types/catalog.types";
 import { StoreNavigationBar } from "./StoreNavigationBar";
@@ -363,7 +363,7 @@ export function StoreHeader({
                               />
                             </span>
                             <span className="ww-search-suggest-body">
-                              <strong>{product.title}</strong>
+                              <strong>{resolveProductTitle(product, locale)}</strong>
                               <span className="ww-search-suggest-meta">
                                 {variant && <StockLabel mode={variant.stockMode} />}
                                 <span className="ww-price tabular-nums">
@@ -414,7 +414,7 @@ export function StoreHeader({
                             />
                           </span>
                           <span className="ww-search-suggest-body">
-                            <strong>{product.title}</strong>
+                            <strong>{resolveProductTitle(product, locale)}</strong>
                             <span className="ww-search-suggest-meta">
                               {variant && <StockLabel mode={variant.stockMode} />}
                               <span className="ww-price tabular-nums">

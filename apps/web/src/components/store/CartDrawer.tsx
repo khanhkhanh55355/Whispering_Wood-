@@ -5,7 +5,7 @@ import { Minus, Plus, Trash2, X } from 'lucide-react';
 import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useCart, basketKey } from '@/features/cart/useCart';
 import { useResource } from '@/features/catalog/useResource';
-import { PLACEHOLDER_COVER_URL, buildMediaLookup, resolveCoverMedia } from '@/features/catalog/luxuryHelpers';
+import { PLACEHOLDER_COVER_URL, buildMediaLookup, resolveCoverMedia, resolveProductTitle } from '@/features/catalog/luxuryHelpers';
 import { deckQuantity } from '@/features/cart/deckQuantity';
 import { useStoreConfig } from '@/features/catalog/useStoreConfig';
 import { ordersApi } from '@/lib/api/orders.api';
@@ -283,10 +283,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                       return (
                         <div key={deck.id} className="ww-drawer-suggest-row">
                           <Link href={`/san-pham/${deck.slug}`} onClick={onClose} className="ww-drawer-suggest-thumb" data-theme="dark">
-                            <ProgressiveImage src={img} cloudinaryWidth={120} width={48} height={60} alt={deck.title} loading="lazy" />
+                            <ProgressiveImage src={img} cloudinaryWidth={120} width={48} height={60} alt={resolveProductTitle(deck, locale)} loading="lazy" />
                           </Link>
                           <div className="ww-drawer-suggest-meta">
-                            <Link href={`/san-pham/${deck.slug}`} onClick={onClose}>{deck.title}</Link>
+                            <Link href={`/san-pham/${deck.slug}`} onClick={onClose}>{resolveProductTitle(deck, locale)}</Link>
                             <span className="ww-price tabular-nums">{formatMoney(v.effectivePrice, locale)}</span>
                           </div>
                           <Button
