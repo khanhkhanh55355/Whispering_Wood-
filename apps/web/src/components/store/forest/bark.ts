@@ -478,10 +478,11 @@ function drawBarkPlates(
   rng: () => number
 ): void {
   const isTrunk = branch.depth === 0;
-  const plateCount = isTrunk
+  const isTrunkLike = branch.depth === 0 || (branch.depth === 1 && branch.isLeader);
+  const plateCount = isTrunkLike
     ? species === "birch"
       ? 10
-      : Math.round(12 + clamp(branch.thickness * 0.62, 4, 24))
+      : Math.round(11 + clamp(branch.thickness * 0.62, 4, 24))
     : Math.round(4 + clamp(branch.thickness * 0.35, 2, 9));
 
   for (let i = 0; i < plateCount; i++) {
@@ -539,7 +540,8 @@ function drawFurrowsAndRidges(
   const isBraided = species === "willow" || species === "windswept";
   const isBirch = species === "birch";
 
-  const baseCount = isTrunk
+  const isTrunkLike = isTrunk || (branch.depth === 1 && branch.isLeader);
+  const baseCount = isTrunkLike
     ? isBirch
       ? 6
       : Math.round(7 + clamp(branch.thickness * 0.4, 3, 16))
@@ -550,9 +552,14 @@ function drawFurrowsAndRidges(
   ctx.lineJoin = "round";
 
   for (let i = 0; i < baseCount; i++) {
-    // Birch trees have rugged dark fissured bark near the lower trunk base
-    const t0 = isBirch ? rng() * 0.1 : rng() * 0.36;
-    const span = isBirch ? 0.22 + rng() * 0.24 : 0.42 + rng() * 0.56;
+    // Birch trees have rugged dark fissured bark near the lower trunk base;
+    // continuing leaders start half their fissures right at t=0 so bark texture never goes bald at the crown seam.
+    const t0 = isBirch
+      ? rng() * 0.1
+      : branch.depth === 1 && branch.isLeader && i % 2 === 0
+        ? 0
+        : rng() * 0.32;
+    const span = isBirch ? 0.22 + rng() * 0.24 : 0.44 + rng() * 0.56;
     const t1 = Math.min(0.995, t0 + span);
     const lane = ((i + 0.5) / baseCount) * 1.62 - 0.81 + (rng() - 0.5) * 0.16;
     const braidSlope = isBraided ? (i % 2 === 0 ? 1 : -1) * (0.28 + rng() * 0.22) : (rng() - 0.5) * 0.14;

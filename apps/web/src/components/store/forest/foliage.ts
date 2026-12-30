@@ -706,10 +706,6 @@ export function drawSkyAndGround(
 ): void {
   const { width, height, stars, isDarkTheme } = state;
 
-  const cx = width * 0.8;
-  const cy = height * 0.165;
-  const r = Math.min(width, height) * 0.066;
-
   if (isDarkTheme) {
     ctx.fillStyle = palette.celestial;
     for (const s of stars) {
@@ -719,20 +715,6 @@ export function drawSkyAndGround(
       ctx.fillRect(s.x - s.r, s.y - s.r, d, d);
     }
     ctx.globalAlpha = 1;
-
-    if (assets.glowSprites.moonHalo) {
-      const hr = r * 4.8;
-      ctx.drawImage(assets.glowSprites.moonHalo, cx - hr, cy - hr, hr * 2, hr * 2);
-    }
-    ctx.strokeStyle = rgba(palette.celestial, 0.12);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.95, 0, Math.PI * 2);
-    ctx.stroke();
-    if (assets.moonSprite) {
-      const drawSz = r * 2.5;
-      ctx.drawImage(assets.moonSprite, cx - drawSz * 0.5, cy - drawSz * 0.5, drawSz, drawSz);
-    }
   } else {
     // Toned-down directional woodland shade sky so sunlight becomes a clear focal highlight
     const skyGrad = ctx.createLinearGradient(0, 0, width * 0.92, height * 0.88);
@@ -749,49 +731,79 @@ export function drawSkyAndGround(
     shadeGrad.addColorStop(1, rgba(palette.skyShade, 0));
     ctx.fillStyle = shadeGrad;
     ctx.fillRect(0, 0, width, height);
-
-    const pulse = 0.92 + 0.08 * Math.sin(time * 0.85);
-    // Warm golden ambient halo (keeps golden saturation) + luminous inner corona
-    if (assets.glowSprites.sunHalo) {
-      const hr = r * 7.2;
-      ctx.globalAlpha = 0.54 * pulse;
-      ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
-    }
-    ctx.save();
-    ctx.globalCompositeOperation = "screen";
-    if (assets.glowSprites.sunHalo) {
-      const hr = r * 5.2;
-      ctx.globalAlpha = 0.62 * pulse;
-      ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
-    }
-    if (assets.glowSprites.sunCorona) {
-      const cr = r * 2.5;
-      ctx.globalAlpha = 0.86 * pulse;
-      ctx.drawImage(assets.glowSprites.sunCorona, cx - cr, cy - cr, cr * 2, cr * 2);
-    }
-    ctx.restore();
-
-    ctx.strokeStyle = rgba(palette.sunBeam, 0.44);
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.65, 0, Math.PI * 2);
-    ctx.stroke();
-
-    const discR = r * 0.92;
-    const sunGrad = ctx.createRadialGradient(cx - discR * 0.14, cy - discR * 0.14, discR * 0.08, cx, cy, discR);
-    sunGrad.addColorStop(0, palette.sunCore);
-    sunGrad.addColorStop(0.68, mixHex(palette.sunCore, palette.sunBeam, 0.55));
-    sunGrad.addColorStop(1, palette.sunGlow);
-    ctx.fillStyle = sunGrad;
-    ctx.globalAlpha = 0.96;
-    ctx.beginPath();
-    ctx.arc(cx, cy, discR, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 1;
   }
 
   if (assets.cachedHorizonGrad) {
     ctx.fillStyle = assets.cachedHorizonGrad;
     ctx.fillRect(0, height - 110, width, 110);
   }
+}
+
+/** Draws the moon (dark) or sun (light) in front of far silhouette trees and behind mid/near canopies. */
+export function drawCelestialBody(
+  ctx: CanvasRenderingContext2D,
+  state: ForestState,
+  assets: ForestAssets,
+  palette: ForestPalette,
+  time: number
+): void {
+  const { width, height, isDarkTheme } = state;
+  const cx = width * 0.8;
+  const cy = height * 0.165;
+  const r = Math.min(width, height) * 0.066;
+
+  if (isDarkTheme) {
+    if (assets.glowSprites.moonHalo) {
+      const hr = r * 4.8;
+      ctx.drawImage(assets.glowSprites.moonHalo, cx - hr, cy - hr, hr * 2, hr * 2);
+    }
+    ctx.strokeStyle = rgba(palette.celestial, 0.12);
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 1.95, 0, Math.PI * 2);
+    ctx.stroke();
+    if (assets.moonSprite) {
+      const drawSz = r * 2.5;
+      ctx.drawImage(assets.moonSprite, cx - drawSz * 0.5, cy - drawSz * 0.5, drawSz, drawSz);
+    }
+    return;
+  }
+
+  const pulse = 0.92 + 0.08 * Math.sin(time * 0.85);
+  if (assets.glowSprites.sunHalo) {
+    const hr = r * 7.2;
+    ctx.globalAlpha = 0.54 * pulse;
+    ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  if (assets.glowSprites.sunHalo) {
+    const hr = r * 5.2;
+    ctx.globalAlpha = 0.62 * pulse;
+    ctx.drawImage(assets.glowSprites.sunHalo, cx - hr, cy - hr, hr * 2, hr * 2);
+  }
+  if (assets.glowSprites.sunCorona) {
+    const cr = r * 2.5;
+    ctx.globalAlpha = 0.86 * pulse;
+    ctx.drawImage(assets.glowSprites.sunCorona, cx - cr, cy - cr, cr * 2, cr * 2);
+  }
+  ctx.restore();
+
+  ctx.strokeStyle = rgba(palette.sunBeam, 0.44);
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.65, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const discR = r * 0.92;
+  const sunGrad = ctx.createRadialGradient(cx - discR * 0.14, cy - discR * 0.14, discR * 0.08, cx, cy, discR);
+  sunGrad.addColorStop(0, palette.sunCore);
+  sunGrad.addColorStop(0.68, mixHex(palette.sunCore, palette.sunBeam, 0.55));
+  sunGrad.addColorStop(1, palette.sunGlow);
+  ctx.fillStyle = sunGrad;
+  ctx.globalAlpha = 0.96;
+  ctx.beginPath();
+  ctx.arc(cx, cy, discR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
 }

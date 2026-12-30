@@ -1,5 +1,6 @@
 import {
   drawBeams,
+  drawCelestialBody,
   drawFarTrees,
   drawFernsLayer,
   drawFlowersLayer,
@@ -153,6 +154,7 @@ export function mountForestBackground(
     ctx.clearRect(0, 0, state.width, state.height);
     drawSkyAndGround(ctx, state, assets, palette, time);
     drawFarTrees(ctx, state, time, dt);
+    drawCelestialBody(ctx, state, assets, palette, time);
     drawBeams(ctx, state, assets, time, 1);
     drawGroundLayer(ctx, state, assets, palette, "far");
     drawGrassLayer(ctx, state, palette, 0, time, dt);
