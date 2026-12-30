@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { CatalogPage } from '@/features/catalog/CatalogPages';
-import { CATALOG_LIMITS, CATALOG_SORTS } from '@/features/catalog/CatalogListPage';
+import { CATALOG_LIMITS, CATALOG_SORTS } from '@/features/catalog/catalogQuery';
 import { catalogApi } from '@/lib/api/catalog.api';
 import { buildCatalogMetadata } from '@/lib/seo';
 import type { CatalogFilters } from '@/types/catalog.types';

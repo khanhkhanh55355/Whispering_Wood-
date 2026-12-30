@@ -19,10 +19,9 @@ import { DeckGridFixture } from "@/components/ui/SkeletonFixtures";
 import { resolveCategoryMessageKey } from "./categoryNav";
 
 import { useStoreConfig } from './useStoreConfig';
+import { CATALOG_LIMITS, CATALOG_SORTS } from './catalogQuery';
 
-export const CATALOG_LIMITS = [12, 24, 48] as const;
-
-export const CATALOG_SORTS = ["newest", "bestselling", "price_asc", "price_desc"] as const;
+export { CATALOG_LIMITS, CATALOG_SORTS };
 
 export interface CatalogPageProps {
   initialData?: ApiSuccess<Product[]>;

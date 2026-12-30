@@ -313,4 +313,10 @@ test('Public storefront routes export dynamic generateMetadata or canonical meta
     const src = fs.readFileSync(path.resolve(rel), 'utf8');
     assert.match(src, /buildNoIndexMetadata/, `${rel} must mark page as noindex`);
   }
+
+  // Server page for /san-pham must import shared query constants from a non-client module (not CatalogListPage).
+  const catalogPageSrc = fs.readFileSync(path.resolve('src/app/(store)/san-pham/page.tsx'), 'utf8');
+  assert.doesNotMatch(catalogPageSrc, /from ['"]@\/features\/catalog\/CatalogListPage['"]/);
+  const catalogQuerySrc = fs.readFileSync(path.resolve('src/features/catalog/catalogQuery.ts'), 'utf8');
+  assert.doesNotMatch(catalogQuerySrc, /^['"]use client['"]/m);
 });
