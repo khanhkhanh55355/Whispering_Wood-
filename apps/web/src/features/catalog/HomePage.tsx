@@ -87,7 +87,11 @@ export function HomePage({
     { initialData: locale === 'vi' ? initialCollector : undefined },
   );
   const certificates = useResource(
-    () => catalogApi.certificates().then(r => r.data),
+    () =>
+      catalogApi
+        .certificates(undefined, { quiet: true })
+        .then(r => r.data)
+        .catch(() => [] as StudioCertificate[]),
     'home-certificates',
     true,
     { initialData: initialCertificates },
