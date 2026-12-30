@@ -59,7 +59,6 @@ export function ProductStory({ product }: { product: ProductDetail }) {
             <dd>{label(product.originCountry)}</dd>
           </div>}
         </dl>
-        <div className="ww-actions">{product.tags?.map(tag => <span className="ww-active-chip" key={tag.id}>{tag.name}</span>)}</div>
         {product.freeGuidebookUrl && (
           <a
             className="ww-text-link"

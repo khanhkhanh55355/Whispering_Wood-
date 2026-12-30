@@ -57,7 +57,6 @@ export function useProductEditor({ id, close, saved }: ProductEditorProps) {
           const d = translationDrafts[loc];
           const s = savedDrafts[loc];
           return (
-            d.title !== s.title ||
             d.shortSummary !== s.shortSummary ||
             d.storyMarkdown !== s.storyMarkdown
           );

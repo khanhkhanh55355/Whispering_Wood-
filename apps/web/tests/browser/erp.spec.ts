@@ -1119,7 +1119,7 @@ test('ERP tabs lazy-load with URL persistence and ProductEditor 4-tab flow with 
   const newDialog = page.getByRole('dialog');
   await expect(newDialog.getByRole('button', { name: /Biến thể & Tồn kho/ })).toBeDisabled();
   await expect(newDialog.getByRole('button', { name: /Hình ảnh & Video/ })).toBeDisabled();
-  await expect(newDialog.getByRole('tab', { name: /Bản dịch/ })).toHaveCount(0);
+  await expect(newDialog.getByRole('tab', { name: /Mô tả chi tiết/ })).toHaveCount(0);
   await newDialog.getByRole('button', { name: 'Đóng', exact: true }).click();
 
   // Existing product: unsaved guard + translations + visual media actions
@@ -1137,15 +1137,15 @@ test('ERP tabs lazy-load with URL persistence and ProductEditor 4-tab flow with 
   await dialog.getByRole('button', { name: 'Tiếp tục chuyển', exact: true }).click();
   await expect(dialog.getByText('MOON-STD', { exact: true })).toBeVisible();
 
-  // Tab 3: Translations 4-locale bar preserves unsaved text when switching locales
-  await dialog.getByRole('tab', { name: /Bản dịch/ }).click();
-  await expect(dialog.getByText('Đã có bản dịch', { exact: true })).toBeVisible();
+  // Tab 3: Detailed description 4-locale bar preserves unsaved text when switching locales
+  await dialog.getByRole('tab', { name: /Mô tả chi tiết/ }).click();
+  await expect(dialog.getByText('Đã có mô tả', { exact: true })).toBeVisible();
   await dialog.getByRole('tab', { name: 'English', exact: true }).click();
-  await expect(dialog.getByText('Chưa dịch', { exact: true })).toBeVisible();
-  await dialog.getByLabel('Tên bản dịch', { exact: true }).fill('Moon Tarot EN');
+  await expect(dialog.getByText('Chưa có mô tả', { exact: true })).toBeVisible();
+  await dialog.getByLabel('Tóm tắt', { exact: true }).fill('Moon Tarot EN summary');
   await dialog.getByRole('tab', { name: 'Tiếng Việt', exact: true }).click();
   await dialog.getByRole('tab', { name: 'English', exact: true }).click();
-  await expect(dialog.getByLabel('Tên bản dịch', { exact: true })).toHaveValue('Moon Tarot EN');
+  await expect(dialog.getByLabel('Tóm tắt', { exact: true })).toHaveValue('Moon Tarot EN summary');
 
   // Switch to Tab 4 discarding unsaved translation draft
   await dialog.getByRole('tab', { name: /Hình ảnh & Video/ }).click();

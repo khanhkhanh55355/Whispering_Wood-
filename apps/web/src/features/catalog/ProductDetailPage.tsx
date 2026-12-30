@@ -234,7 +234,18 @@ export function ProductPage({
                       .filter(Boolean)
                       .join(" · ")}
                   </p>
-                  <StockLabel mode={selected.stockMode} eta={selected.etaText} />
+                  <div className="ww-pdp-status-row">
+                    <StockLabel mode={selected.stockMode} eta={selected.etaText} />
+                    {product.tags?.map((tag) => (
+                      <Link
+                        className="ww-active-chip ww-pdp-tag-chip"
+                        key={tag.id}
+                        href={`/san-pham?tags=${encodeURIComponent(tag.slug)}`}
+                      >
+                        {tag.name}
+                      </Link>
+                    ))}
+                  </div>
                   {selected.isLimited && <p className="ww-price">{t("erp222")}</p>}
                   <div className="ww-price-row">
                     <span

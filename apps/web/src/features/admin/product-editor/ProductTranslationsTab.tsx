@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { ErpTabs, StatusBadge, type StatusTone } from "@/components/admin/ErpUi";
 import type * as C from "@/types/catalog.types";
-import { failValidation, optionalTrimmed, requireTrimmed } from "@/lib/validation";
+import { failValidation, optionalTrimmed } from "@/lib/validation";
 import type { ProductEditorContext } from "./useProductEditor";
 import { LOCALES } from "./productEditor.helpers";
 export function ProductTranslationsTab({ copy, label, form, current, locale, setLocale, translationDrafts, setTranslationDrafts, dirtyLocales, run, savedTranslationMap }: Pick<
@@ -57,13 +57,15 @@ export function ProductTranslationsTab({ copy, label, form, current, locale, set
           e.preventDefault();
           const draft = translationDrafts[locale];
           run(async () => {
-            const title = requireTrimmed(draft.title, "Vui lòng nhập tiêu đề bản dịch.", 255);
+            const title = (locale === "vi" ? current.titleVi : (current.titleEn || current.titleVi)).trim();
             const shortSummary = optionalTrimmed(draft.shortSummary);
             if (shortSummary && shortSummary.length > 2000)
               failValidation("Tóm tắt ngắn tối đa 2000 ký tự.");
             const storyMarkdown = optionalTrimmed(draft.storyMarkdown);
             if (storyMarkdown && storyMarkdown.length > 100000)
               failValidation("Nội dung câu chuyện tối đa 100.000 ký tự.");
+            if (!shortSummary && !storyMarkdown)
+              failValidation("Vui lòng nhập tóm tắt hoặc nội dung mô tả.");
             await adminApi.translation(current.id, locale, {
               title,
               shortSummary,
@@ -72,33 +74,18 @@ export function ProductTranslationsTab({ copy, label, form, current, locale, set
           });
         }}
       >
-        <div className="erp-grid">
-          <Input
-            label={copy("erp191")}
-            name="title"
-            maxLength={255}
-            value={translationDrafts[locale].title}
-            onChange={(e) =>
-              setTranslationDrafts((prev) => ({
-                ...prev,
-                [locale]: { ...prev[locale], title: e.target.value },
-              }))
-            }
-            required
-          />
-          <Input
-            label={copy("erp192")}
-            name="summary"
-            maxLength={2000}
-            value={translationDrafts[locale].shortSummary}
-            onChange={(e) =>
-              setTranslationDrafts((prev) => ({
-                ...prev,
-                [locale]: { ...prev[locale], shortSummary: e.target.value },
-              }))
-            }
-          />
-        </div>
+        <Input
+          label={copy("erp192")}
+          name="summary"
+          maxLength={2000}
+          value={translationDrafts[locale].shortSummary}
+          onChange={(e) =>
+            setTranslationDrafts((prev) => ({
+              ...prev,
+              [locale]: { ...prev[locale], shortSummary: e.target.value },
+            }))
+          }
+        />
         <label>
           {copy("erp193")}
           <textarea
