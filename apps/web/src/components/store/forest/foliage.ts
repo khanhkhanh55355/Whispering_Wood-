@@ -1,4 +1,4 @@
-import { computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
+import { computeChildAttachment, computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
 import { clamp, mixHex, rgba, stepSpring } from "./palette";
 import { drawLeafStamp } from "./stamps";
 import { drawPerchedOwl, maybeSpawnLeaf } from "./wildlife";
@@ -131,11 +131,37 @@ export function updateAndDrawTree(
       return;
     }
 
+    const midX = (startX + endX) * 0.5;
+    const midY = (startY + endY) * 0.5;
+    const perpX = -Math.sin(angle);
+    const perpY = Math.cos(angle);
+    const ctrlX = midX + perpX * branch.length * branch.curve;
+    const ctrlY = midY + perpY * branch.length * branch.curve;
+
     if (branch.depth === 0 && tree.trunkSprite) {
       const sp = tree.trunkSprite;
       const sway = branch.spring.x;
       const cos = Math.cos(sway);
       const sin = Math.sin(sway);
+
+      // Draw lateral boughs FIRST so the textured trunk bark cleanly masks their base joints
+      for (const child of branch.children) {
+        if (child.isLeader) continue;
+        const att = computeChildAttachment(
+          startX,
+          startY,
+          ctrlX,
+          ctrlY,
+          endX,
+          endY,
+          branch.thickness,
+          child.attachT,
+          child.relAngle,
+          false
+        );
+        walk(child, att.x, att.y, att.parentAngle, windAmbient);
+      }
+
       ctx.setTransform(cos * dpr, sin * dpr, -sin * dpr, cos * dpr, startX * dpr, startY * dpr);
       ctx.globalAlpha = depthAlpha;
       ctx.drawImage(sp.canvas, -sp.ox, -sp.oy, sp.w, sp.h);
@@ -150,18 +176,26 @@ export function updateAndDrawTree(
         drawHangingOrnament(spur, hx, hy);
       }
 
+      // Draw continuing leader seamlessly off the trunk tip
       for (const child of branch.children) {
-        walk(child, endX, endY, angle, windAmbient);
+        if (!child.isLeader) continue;
+        const att = computeChildAttachment(
+          startX,
+          startY,
+          ctrlX,
+          ctrlY,
+          endX,
+          endY,
+          branch.thickness,
+          child.attachT,
+          child.relAngle,
+          true
+        );
+        walk(child, att.x, att.y, att.parentAngle, windAmbient);
       }
       return;
     }
 
-    const midX = (startX + endX) * 0.5;
-    const midY = (startY + endY) * 0.5;
-    const perpX = -Math.sin(angle);
-    const perpY = Math.cos(angle);
-    const ctrlX = midX + perpX * branch.length * branch.curve;
-    const ctrlY = midY + perpY * branch.length * branch.curve;
     const t0 = branch.thickness * 0.5;
 
     ctx.save();
@@ -218,7 +252,19 @@ export function updateAndDrawTree(
     }
 
     for (const child of branch.children) {
-      walk(child, endX, endY, angle, windAmbient);
+      const att = computeChildAttachment(
+        startX,
+        startY,
+        ctrlX,
+        ctrlY,
+        endX,
+        endY,
+        branch.thickness,
+        child.attachT,
+        child.relAngle,
+        child.isLeader
+      );
+      walk(child, att.x, att.y, att.parentAngle, windAmbient);
     }
 
     if (branch === owlState.branch) {

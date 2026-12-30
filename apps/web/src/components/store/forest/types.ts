@@ -171,6 +171,8 @@ export interface BranchLeaf {
 
 export interface BranchNode {
   relAngle: number;
+  attachT: number;
+  isLeader: boolean;
   length: number;
   thickness: number;
   depth: number;
@@ -223,6 +225,7 @@ export interface FarBranchBlob {
 
 export interface FarBranchNode {
   relAngle: number;
+  attachT: number;
   length: number;
   thickness: number;
   depth: number;

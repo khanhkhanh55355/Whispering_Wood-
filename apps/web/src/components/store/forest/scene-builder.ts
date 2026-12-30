@@ -1,3 +1,4 @@
+import { parentThicknessAt } from "./bark";
 import { clamp, createRng, mixHex, rgba } from "./palette";
 import { bakeAllSceneSprites } from "./stamps";
 import type {
@@ -44,16 +45,25 @@ function buildTree(params: {
   const windBias = (rng() < 0.5 ? -1 : 1) * (isWindswept ? 0.34 : 0.08);
   const dominantSide = rng() < 0.5 ? -1 : 1;
 
-  function createBranch(len: number, thick: number, relAngle: number, depth: number): BranchNode {
+  function createBranch(
+    len: number,
+    thick: number,
+    relAngle: number,
+    depth: number,
+    attachT = 1,
+    isLeader = false
+  ): BranchNode {
     const isTrunk = depth === 0;
     const isTwig = depth >= maxDepth - 1;
-    const gnarl = isOak ? 0.38 : isWindswept ? 0.3 : isWillow ? 0.26 : 0.2;
+    const gnarl = isOak ? 0.36 : isWindswept ? 0.28 : isWillow ? 0.24 : 0.18;
     const branch: BranchNode = {
       relAngle,
+      attachT,
+      isLeader,
       length: len,
       thickness: thick,
       depth,
-      curve: (rng() - 0.5) * (isTrunk ? 0.2 : gnarl) + (isWindswept ? windBias * 0.25 : 0),
+      curve: (rng() - 0.5) * (isTrunk ? 0.22 : gnarl) + (isWindswept ? windBias * 0.24 : 0),
       barkSeed: Math.floor(rng() * 0x7fffffff) || 1,
       phase: rng() * Math.PI * 2,
       stiffness: isTrunk ? 185 : isTwig ? 54 : 95,
@@ -89,11 +99,11 @@ function buildTree(params: {
     }
 
     if (isTrunk && !isTwin && thick >= 10) {
-      const spurCount = Math.floor(1 + rng() * 2.2);
+      const spurCount = Math.floor(1 + rng() * 1.9);
       for (let sp = 0; sp < spurCount; sp++) {
         const side = sp % 2 === 0 ? -1 : 1;
         branch.bareSpurs.push({
-          t: 0.48 + sp * 0.17 + rng() * 0.08,
+          t: 0.36 + sp * 0.14 + rng() * 0.08,
           angle: side * (0.76 + rng() * 0.36),
           len: len * (0.28 + rng() * 0.16),
           forkT: 0.44 + rng() * 0.24,
@@ -173,55 +183,115 @@ function buildTree(params: {
     }
 
     if (depth < maxDepth) {
-      let childCount = 2;
+      // Natural botanical branching: staggered alternating lateral limbs along the shaft
+      // plus 1 continuous dominant leader at the tip (zero mechanical 3-prong pitchforks).
+      const startSide = (depth % 2 === 0 ? dominantSide : -dominantSide) * (rng() < 0.72 ? 1 : -1);
+
       if (depth === 0) {
-        childCount = isTwin ? 2 : isBirch ? 3 : rng() < 0.45 ? 2 : 3;
-      } else if (depth === 1) {
-        childCount = rng() < 0.4 ? 2 : 3;
+        if (isTwin) {
+          // Organic asymmetric twin trunk: secondary trunk splits lower, primary leader continues upward
+          const splitT = 0.74 + rng() * 0.14;
+          const secSide = -dominantSide;
+          const secThick = Math.max(2.2, parentThicknessAt(thick, splitT) * (0.64 + rng() * 0.12));
+          branch.children.push(
+            createBranch(
+              len * (0.66 + rng() * 0.18),
+              secThick,
+              secSide * (0.36 + rng() * 0.16) + (isWindswept ? windBias * 0.25 : 0),
+              depth + 1,
+              splitT,
+              false
+            )
+          );
+          if (rng() < 0.65) {
+            const lowT = 0.5 + rng() * 0.16;
+            const lowThick = Math.max(1.8, parentThicknessAt(thick, lowT) * (0.44 + rng() * 0.1));
+            branch.children.push(
+              createBranch(
+                len * (0.52 + rng() * 0.18),
+                lowThick,
+                dominantSide * (0.54 + rng() * 0.22),
+                depth + 1,
+                lowT,
+                false
+              )
+            );
+          }
+          const leadThick = Math.max(2.4, parentThicknessAt(thick, 1) * (0.94 + rng() * 0.05));
+          branch.children.push(
+            createBranch(
+              len * (0.76 + rng() * 0.18),
+              leadThick,
+              dominantSide * (0.12 + rng() * 0.16),
+              depth + 1,
+              1,
+              true
+            )
+          );
+        } else {
+          // 2 staggered lateral boughs (3 on tall birches) alternating sides along upper half of trunk
+          const lateralSpecs = isBirch
+            ? [
+                { t: 0.48 + rng() * 0.1, side: startSide, lenScale: 0.46 + rng() * 0.16, thickRatio: 0.42 + rng() * 0.09 },
+                { t: 0.67 + rng() * 0.1, side: -startSide, lenScale: 0.52 + rng() * 0.16, thickRatio: 0.46 + rng() * 0.1 },
+                { t: 0.84 + rng() * 0.09, side: startSide, lenScale: 0.48 + rng() * 0.14, thickRatio: 0.48 + rng() * 0.1 }
+              ]
+            : [
+                { t: 0.55 + rng() * 0.14, side: startSide, lenScale: 0.58 + rng() * 0.2, thickRatio: 0.48 + rng() * 0.12 },
+                { t: 0.77 + rng() * 0.13, side: -startSide, lenScale: 0.62 + rng() * 0.18, thickRatio: 0.54 + rng() * 0.12 }
+              ];
+
+          for (const lat of lateralSpecs) {
+            const baseAngle = isOak ? 0.58 : isBirch ? 0.46 : isWillow ? 0.54 : 0.52;
+            let latAngle = lat.side * (baseAngle + rng() * 0.26);
+            if (isWindswept) latAngle += windBias * 0.42;
+            let latLen = len * lat.lenScale;
+            if (Math.sign(latAngle) === dominantSide && rng() < 0.65) latLen *= 1.14;
+            if (isWindswept && Math.sign(latAngle) === Math.sign(windBias)) latLen *= 1.2;
+            const latThick = Math.max(1.6, parentThicknessAt(thick, lat.t) * lat.thickRatio);
+            branch.children.push(createBranch(latLen, latThick, latAngle, depth + 1, lat.t, false));
+          }
+
+          // Continuous main leader curving smoothly off the trunk tip (matching exact tip thickness!)
+          const leaderBend =
+            (isOak ? 0.18 : isBirch ? 0.09 : 0.15) * (rng() < 0.5 ? -1 : 1) * (0.45 + rng() * 0.75) +
+            (isWindswept ? windBias * 0.35 : 0);
+          const leaderLen = len * (isBirch ? 0.8 + rng() * 0.16 : 0.7 + rng() * 0.18);
+          const leaderThick = Math.max(1.8, parentThicknessAt(thick, 1) * (0.96 + rng() * 0.04));
+          branch.children.push(createBranch(leaderLen, leaderThick, leaderBend, depth + 1, 1, true));
+        }
       } else {
-        childCount = rng() < 0.25 ? 3 : 2;
-      }
+        // Primary boughs & sub-branches: 1–2 staggered side shoots + 1 natural leader continuation
+        const lateralCount = depth === 1 ? (rng() < 0.72 ? 2 : 1) : rng() < 0.45 ? 2 : 1;
+        for (let c = 0; c < lateralCount; c++) {
+          const latT =
+            lateralCount === 1
+              ? 0.52 + rng() * 0.3
+              : c === 0
+                ? 0.38 + rng() * 0.2
+                : 0.68 + rng() * 0.2;
+          const side = c % 2 === 0 ? startSide : -startSide;
+          let latRel = side * ((isOak ? 0.54 : 0.46) + rng() * 0.32);
+          if (isWindswept) latRel += windBias * 0.36;
+          if (isWillow && depth >= 2) latRel += latRel >= 0 ? 0.16 : -0.16;
+          const latLen = len * (0.52 + rng() * 0.24) * (1.08 - latT * 0.18);
+          const latThick = Math.max(1.1, parentThicknessAt(thick, latT) * (0.46 + rng() * 0.14));
+          branch.children.push(createBranch(latLen, latThick, latRel, depth + 1, latT, false));
+        }
 
-      const baseSpread =
-        depth === 0
-          ? isTwin
-            ? 0.64
-            : isOak
-              ? 1.02
-              : isBirch
-                ? 0.68
-                : 0.86
-          : depth === 1
-            ? isOak
-              ? 0.96
-              : 0.84
-            : 0.78;
-
-      for (let c = 0; c < childCount; c++) {
-        const frac = childCount === 1 ? 0.5 : c / (childCount - 1);
-        let childRel = (frac - 0.5) * baseSpread + (rng() - 0.5) * 0.34;
-        if (isWindswept) childRel += windBias * 0.48;
-        if (isWillow && depth >= 2) childRel += childRel >= 0 ? 0.18 : -0.18;
-
-        const childIsLeader = isBirch && depth === 0 && c === 1;
-        if (childIsLeader) childRel *= 0.25;
-
-        let lenScale = 0.62 + rng() * 0.24;
-        if (childIsLeader) lenScale = 0.86;
-        if (isTwin && depth === 0 && c === 0) lenScale *= 0.82;
-        if (Math.sign(childRel) === dominantSide && rng() < 0.65) lenScale *= 1.16;
-        if (isWindswept && Math.sign(childRel) === Math.sign(windBias)) lenScale *= 1.24;
-
-        if (depth >= 2 && childCount === 3 && rng() < 0.22) continue;
-
-        const thickScale = depth === 0 ? 0.52 + rng() * 0.12 : 0.56 + rng() * 0.1;
-        branch.children.push(createBranch(len * lenScale, Math.max(1.1, thick * thickScale), childRel, depth + 1));
+        // Continuing leader shoot with gentle organic deflection
+        let leadRel = (rng() - 0.5) * (isOak ? 0.38 : 0.28);
+        if (isWindswept) leadRel += windBias * 0.32;
+        if (isWillow && depth >= 2) leadRel += leadRel >= 0 ? 0.14 : -0.14;
+        const leadLen = len * (0.64 + rng() * 0.22);
+        const leadThick = Math.max(1.1, parentThicknessAt(thick, 1) * (0.86 + rng() * 0.1));
+        branch.children.push(createBranch(leadLen, leadThick, leadRel, depth + 1, 1, true));
       }
     }
     return branch;
   }
 
-  const trunkLen = isTwin ? length * 0.62 : isBirch ? length * 1.18 : length;
+  const trunkLen = isTwin ? length * 0.72 : isBirch ? length * 1.18 : length * 1.06;
   const roots = [
     { dx: -thickness * (1.1 + rng() * 0.35), dy: 4, spread: thickness * 0.42 },
     { dx: thickness * (1.05 + rng() * 0.35), dy: 4, spread: thickness * 0.4 },
@@ -255,9 +325,10 @@ function buildFarBranchTree(params: {
   const isTall = archetype === "birch";
   const windBias = (rng() < 0.5 ? -1 : 1) * (isWindswept ? 0.3 : 0.06);
 
-  function branchNode(len: number, thick: number, relAngle: number, depth: number): FarBranchNode {
+  function branchNode(len: number, thick: number, relAngle: number, depth: number, attachT = 1): FarBranchNode {
     const node: FarBranchNode = {
       relAngle,
+      attachT,
       length: len,
       thickness: thick,
       depth,
@@ -281,19 +352,28 @@ function buildFarBranchTree(params: {
       }
     }
     if (depth < 2) {
-      const childCount: number = depth === 0 ? (isTwin ? 2 : rng() < 0.45 ? 2 : 3) : rng() < 0.35 ? 3 : 2;
-      const spread = depth === 0 ? (isTall ? 0.68 : 0.9) : 0.84;
-      for (let c = 0; c < childCount; c++) {
-        const frac = childCount === 1 ? 0.5 : c / (childCount - 1);
-        let rel = (frac - 0.5) * spread + (rng() - 0.5) * 0.3;
-        if (isWindswept) rel += windBias * 0.45;
-        let lScale = 0.64 + rng() * 0.22;
-        if (isTall && depth === 0 && c === 1) {
-          rel *= 0.25;
-          lScale = 0.86;
-        }
-        node.children.push(branchNode(len * lScale, Math.max(1.2, thick * 0.55), rel, depth + 1));
+      const startSide = rng() < 0.5 ? -1 : 1;
+      const latCount = depth === 0 ? (isTwin ? 1 : 2) : rng() < 0.55 ? 2 : 1;
+      for (let c = 0; c < latCount; c++) {
+        const latT =
+          isTwin && depth === 0
+            ? 0.72 + rng() * 0.16
+            : latCount === 1
+              ? 0.54 + rng() * 0.28
+              : c === 0
+                ? 0.5 + rng() * 0.16
+                : 0.74 + rng() * 0.16;
+        const side = c % 2 === 0 ? startSide : -startSide;
+        let rel = side * ((isTall ? 0.44 : 0.52) + rng() * 0.26);
+        if (isWindswept) rel += windBias * 0.38;
+        const lScale = 0.54 + rng() * 0.22;
+        const latThick = Math.max(1.2, parentThicknessAt(thick, latT) * (isTwin && depth === 0 ? 0.68 : 0.5));
+        node.children.push(branchNode(len * lScale, latThick, rel, depth + 1, latT));
       }
+      // Natural continuing leader at tip
+      const leadRel = (rng() - 0.5) * (isTall ? 0.18 : 0.3) + (isWindswept ? windBias * 0.3 : 0);
+      const leadThick = Math.max(1.2, parentThicknessAt(thick, 1) * 0.88);
+      node.children.push(branchNode(len * (0.68 + rng() * 0.2), leadThick, leadRel, depth + 1, 1));
     }
     return node;
   }
@@ -305,7 +385,7 @@ function buildFarBranchTree(params: {
     phase: rng() * Math.PI * 2,
     alpha: 0.34 + rng() * 0.16,
     spring: { x: 0, v: 0 },
-    root: branchNode(isTwin ? length * 0.65 : isTall ? length * 1.15 : length, thickness, 0, 0)
+    root: branchNode(isTwin ? length * 0.74 : isTall ? length * 1.16 : length * 1.05, thickness, 0, 0, 1)
   };
 }
 
@@ -605,8 +685,9 @@ export function buildScene(state: ForestState, assets: ForestAssets, palette: Fo
   const nearTrees = state.mainTrees.filter((t) => t.layer === "near" && t.root.children.length > 0 && t.root.thickness >= 14);
   const perchTree = nearTrees[0] || state.mainTrees[0];
   if (perchTree && perchTree.root.children.length > 0) {
-    const idx = Math.min(perchTree.root.children.length - 1, perchTree.x < width * 0.5 ? perchTree.root.children.length - 1 : 0);
-    state.owlState.branch = perchTree.root.children[idx];
+    const lateralPerches = perchTree.root.children.filter((c) => !c.isLeader && Math.abs(c.relAngle) >= 0.25);
+    const chosen = lateralPerches[lateralPerches.length - 1] || perchTree.root.children[0];
+    state.owlState.branch = chosen;
     state.owlState.lookDir = perchTree.x < width * 0.5 ? 1 : -1;
   }
 

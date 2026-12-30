@@ -1,4 +1,4 @@
-import { computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
+import { computeChildAttachment, computeSpurGeometry, drawWoodSpur, renderWoodSegment } from "./bark";
 import { createRng, mixHex, rgba } from "./palette";
 import type {
   BranchNode,
@@ -682,7 +682,10 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
       expand(sx, sy, node.thickness);
       expand(cxN, cyN, node.thickness);
       expand(ex, ey, node.thickness);
-      for (const ch of node.children) measureFar(ch, ex, ey, ang);
+      for (const ch of node.children) {
+        const att = computeChildAttachment(sx, sy, cxN, cyN, ex, ey, node.thickness, ch.attachT, ch.relAngle, ch.attachT >= 0.97);
+        measureFar(ch, att.x, att.y, att.parentAngle);
+      }
       for (const bl of node.blobs) {
         const u = 1 - bl.t;
         const bx = u * u * sx + 2 * u * bl.t * cxN + bl.t * bl.t * ex + bl.dx;
@@ -754,7 +757,10 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
         mctx.restore();
       }
 
-      for (const ch of node.children) renderFar(ch, ex, ey, ang);
+      for (const ch of node.children) {
+        const att = computeChildAttachment(sx, sy, cxN, cyN, ex, ey, node.thickness, ch.attachT, ch.relAngle, ch.attachT >= 0.97);
+        renderFar(ch, att.x, att.y, att.parentAngle);
+      }
       for (let bi = 0; bi < node.blobs.length; bi++) {
         const bl = node.blobs[bi];
         const u = 1 - bl.t;
@@ -844,7 +850,10 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
       bctx.stroke();
     }
 
-    for (const ch of branch.children) renderBranchStatic(bctx, tree, ch, ex, ey, ang, false, depthAlphaOverride);
+    for (const ch of branch.children) {
+      const att = computeChildAttachment(sx, sy, cxB, cyB, ex, ey, branch.thickness, ch.attachT, ch.relAngle, ch.isLeader);
+      renderBranchStatic(bctx, tree, ch, att.x, att.y, att.parentAngle, false, depthAlphaOverride);
+    }
 
     for (const pb of branch.padBlobs) {
       const u = 1 - pb.t;
@@ -990,7 +999,10 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
         expand(sx, sy, br.thickness);
         expand(cx, cy, br.thickness);
         expand(ex, ey, br.thickness);
-        for (const ch of br.children) measureSub(ch, ex, ey, ang, false);
+        for (const ch of br.children) {
+          const att = computeChildAttachment(sx, sy, cx, cy, ex, ey, br.thickness, ch.attachT, ch.relAngle, ch.isLeader);
+          measureSub(ch, att.x, att.y, att.parentAngle, false);
+        }
         for (const pb of br.padBlobs) {
           const u = 1 - pb.t;
           const bx = u * u * sx + 2 * u * pb.t * cx + pb.t * pb.t * ex + pb.dx;

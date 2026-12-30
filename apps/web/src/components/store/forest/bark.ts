@@ -156,6 +156,49 @@ function evalCenterline(
   return { x, y, tx, ty, nx: -ty, ny: tx };
 }
 
+export interface ChildAttachment {
+  x: number;
+  y: number;
+  parentAngle: number;
+}
+
+/** Computes exact parent curve point, tangent angle, and slight flank inset for a child branch at attachT. */
+export function computeChildAttachment(
+  sx: number,
+  sy: number,
+  cx: number,
+  cy: number,
+  ex: number,
+  ey: number,
+  parentThickness: number,
+  attachT: number,
+  childRelAngle: number,
+  isLeader: boolean
+): ChildAttachment {
+  const t = clamp(attachT, 0.05, 1.0);
+  const pt = evalCenterline(sx, sy, cx, cy, ex, ey, t);
+  const parentAngle = Math.atan2(pt.ty, pt.tx);
+
+  // Leaders continue seamlessly from the tip center; lateral limbs emerge naturally from the bark flank
+  if (isLeader || t >= 0.97) {
+    return { x: pt.x, y: pt.y, parentAngle };
+  }
+
+  const localHalfR = parentThickness * (0.5 - 0.22 * Math.pow(t, 0.84));
+  const side = childRelAngle >= 0 ? 1 : -1;
+  const inset = localHalfR * 0.28 * side;
+  return {
+    x: pt.x + pt.nx * inset,
+    y: pt.y + pt.ny * inset,
+    parentAngle
+  };
+}
+
+/** Returns parent diameter at normalized position t along its tapered shaft. */
+export function parentThicknessAt(parentThickness: number, t: number): number {
+  return parentThickness * (1 - 0.44 * Math.pow(clamp(t, 0, 1), 0.84));
+}
+
 function sampleWoodProfile(
   branch: BranchNode,
   species: TreeSpecies,
@@ -209,7 +252,7 @@ function sampleWoodProfile(
       rRight += t0 * flare * rightRootBoost * 0.94;
     }
 
-    // Smoothly taper bark edge roughness to zero at both joint ends for seamless rigging
+    // Smoothly taper bark edge roughness near ends; leaders keep clean alignment
     const jointFade = Math.sin(clamp(t, 0, 1) * Math.PI);
     const amp = baseR * roughBase * jointFade;
     const waveL =
@@ -290,13 +333,13 @@ function traceWoodSilhouette(
     ctx.lineTo(s.x - s.nx * s.rLeft, s.y - s.ny * s.rLeft);
   }
 
-  // Smooth rounded tip dome so child branches seat seamlessly without flat-cut edges
+  // Compact rounded tip dome so child leaders seat seamlessly without double-alpha overlap
   const tipR = (last.rLeft + last.rRight) * 0.5;
   ctx.bezierCurveTo(
-    last.x - last.nx * last.rLeft * 0.72 + last.tx * tipR * 0.92,
-    last.y - last.ny * last.rLeft * 0.72 + last.ty * tipR * 0.92,
-    last.x + last.nx * last.rRight * 0.72 + last.tx * tipR * 0.92,
-    last.y + last.ny * last.rRight * 0.72 + last.ty * tipR * 0.92,
+    last.x - last.nx * last.rLeft * 0.65 + last.tx * tipR * 0.36,
+    last.y - last.ny * last.rLeft * 0.65 + last.ty * tipR * 0.36,
+    last.x + last.nx * last.rRight * 0.65 + last.tx * tipR * 0.36,
+    last.y + last.ny * last.rRight * 0.65 + last.ty * tipR * 0.36,
     last.x + last.nx * last.rRight,
     last.y + last.ny * last.rRight
   );
@@ -316,10 +359,10 @@ function traceWoodSilhouette(
   } else {
     const baseR = (first.rLeft + first.rRight) * 0.5;
     ctx.bezierCurveTo(
-      first.x + first.nx * first.rRight * 0.75 - first.tx * baseR * 0.85,
-      first.y + first.ny * first.rRight * 0.75 - first.ty * baseR * 0.85,
-      first.x - first.nx * first.rLeft * 0.75 - first.tx * baseR * 0.85,
-      first.y - first.ny * first.rLeft * 0.75 - first.ty * baseR * 0.85,
+      first.x + first.nx * first.rRight * 0.68 - first.tx * baseR * 0.38,
+      first.y + first.ny * first.rRight * 0.68 - first.ty * baseR * 0.38,
+      first.x - first.nx * first.rLeft * 0.68 - first.tx * baseR * 0.38,
+      first.y - first.ny * first.rLeft * 0.68 - first.ty * baseR * 0.38,
       first.x - first.nx * first.rLeft,
       first.y - first.ny * first.rLeft
     );
@@ -442,9 +485,9 @@ function drawBarkPlates(
     : Math.round(4 + clamp(branch.thickness * 0.35, 2, 9));
 
   for (let i = 0; i < plateCount; i++) {
-    const t0 = 0.03 + rng() * 0.78;
+    const t0 = rng() * 0.82;
     const span = (isTrunk ? 0.13 : 0.2) + rng() * (species === "oak" || species === "twin" ? 0.19 : 0.26);
-    const t1 = Math.min(0.95, t0 + span);
+    const t1 = Math.min(0.995, t0 + span);
     const uCenter = (rng() - 0.5) * 1.52;
     const uHalf = (isTrunk ? 0.12 : 0.17) + rng() * (species === "oak" ? 0.16 : 0.13);
     const drift = (rng() - 0.5) * 0.12;
@@ -508,9 +551,9 @@ function drawFurrowsAndRidges(
 
   for (let i = 0; i < baseCount; i++) {
     // Birch trees have rugged dark fissured bark near the lower trunk base
-    const t0 = isBirch ? rng() * 0.1 : 0.02 + rng() * 0.38;
-    const span = isBirch ? 0.22 + rng() * 0.24 : 0.34 + rng() * 0.54;
-    const t1 = Math.min(0.95, t0 + span);
+    const t0 = isBirch ? rng() * 0.1 : rng() * 0.36;
+    const span = isBirch ? 0.22 + rng() * 0.24 : 0.42 + rng() * 0.56;
+    const t1 = Math.min(0.995, t0 + span);
     const lane = ((i + 0.5) / baseCount) * 1.62 - 0.81 + (rng() - 0.5) * 0.16;
     const braidSlope = isBraided ? (i % 2 === 0 ? 1 : -1) * (0.28 + rng() * 0.22) : (rng() - 0.5) * 0.14;
     const wobbleAmp = isOakLike ? 0.11 : isBraided ? 0.08 : 0.06;
@@ -782,8 +825,8 @@ function drawWoodGrainAndSculpting(
   const fiberCount = isTrunk ? Math.round(16 + branch.thickness * 0.75) : Math.round(5 + branch.thickness * 0.35);
   ctx.lineCap = "round";
   for (let i = 0; i < fiberCount; i++) {
-    const t0 = 0.04 + rng() * 0.72;
-    const t1 = Math.min(0.95, t0 + 0.12 + rng() * 0.24);
+    const t0 = rng() * 0.76;
+    const t1 = Math.min(0.995, t0 + 0.14 + rng() * 0.26);
     const u = (rng() - 0.5) * 1.76;
     const p0 = woodPoint(sampleAt(samples, t0), u);
     const pm = woodPoint(sampleAt(samples, (t0 + t1) * 0.5), clamp(u + (rng() - 0.5) * 0.08, -0.96, 0.96));
@@ -916,8 +959,8 @@ function drawOrganicRimLight(
   const isTrunk = branch.depth === 0;
   ctx.lineCap = "round";
 
-  const tStart = isTrunk ? 0.04 : 0.14;
-  const tEnd = 0.88;
+  const tStart = isTrunk ? 0.03 : 0.08;
+  const tEnd = 0.94;
   const segments = isTrunk ? 5 : 3;
   for (let seg = 0; seg < segments; seg++) {
     const f0 = tStart + (seg / segments) * (tEnd - tStart) + rng() * 0.03;
@@ -1004,7 +1047,7 @@ export function renderWoodSegment(input: WoodSegmentInput): void {
   // Layer 1: Organic wood silhouette + matte 3D cylindrical bark gradient
   traceWoodSilhouette(ctx, samples, isTrunk, sx, sy);
   const mid = samples[Math.floor(samples.length * 0.45)];
-  const gradHalfW = Math.max(mid.rLeft, mid.rRight) * (isTrunk ? 1.24 : 1.08);
+  const gradHalfW = Math.max(mid.rLeft, mid.rRight) * 1.18;
   const gx0 = mid.x - mid.nx * gradHalfW * sideSign;
   const gy0 = mid.y - mid.ny * gradHalfW * sideSign;
   const gx1 = mid.x + mid.nx * gradHalfW * sideSign;
@@ -1024,13 +1067,12 @@ export function renderWoodSegment(input: WoodSegmentInput): void {
   ctx.save();
   ctx.clip();
 
-  // Vertical soil moisture darkening at trunk base & subtle crown shade at top
+  // Vertical soil moisture darkening at trunk base (keep crown bright so leader merges invisibly)
   if (isTrunk) {
     const aoGrad = ctx.createLinearGradient(sx, sy + 9, ex, ey);
-    aoGrad.addColorStop(0.0, rgba(tones.crevice, 0.44));
-    aoGrad.addColorStop(0.18, rgba(tones.crevice, 0.0));
-    aoGrad.addColorStop(0.88, rgba(tones.crevice, 0.0));
-    aoGrad.addColorStop(1.0, rgba(tones.crevice, 0.16));
+    aoGrad.addColorStop(0.0, rgba(tones.crevice, 0.42));
+    aoGrad.addColorStop(0.2, rgba(tones.crevice, 0.0));
+    aoGrad.addColorStop(1.0, rgba(tones.crevice, 0.0));
     ctx.fillStyle = aoGrad;
     ctx.globalAlpha = alpha;
     ctx.fill();
