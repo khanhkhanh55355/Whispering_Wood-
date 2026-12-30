@@ -31,6 +31,9 @@ function CartRecovery({ cart }: { cart: ReturnType<typeof useCart> }) {
             onChange={quantity => {
               void cart.edit(item, quantity).catch(setError);
             }}
+            onRemove={() => {
+              void cart.edit(item).catch(setError);
+            }}
           />
           <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setError); }}>
             {t('remove')}
@@ -51,6 +54,7 @@ export function CartPage() {
     () => ordersApi.validate({ items: cart.items, locale }).then(r => r.data),
     `cart:${JSON.stringify(cart.items)}:${locale}:${user?.id}`,
     cart.ready && cart.items.length > 0,
+    { keepPreviousData: true },
   );
   const mediaCatalog = useResource(
     async () => {
@@ -135,6 +139,10 @@ export function CartPage() {
                         onChange={quantity => {
                           setFailure(null);
                           void cart.edit(item, quantity).catch(setFailure);
+                        }}
+                        onRemove={() => {
+                          setFailure(null);
+                          void cart.edit(item).catch(setFailure);
                         }}
                       />
                       <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setFailure); }}>

@@ -99,6 +99,18 @@ test('failed validation still allows removing unavailable items', async ({ page 
   await page.getByRole('button', { name: 'Xóa', exact: true }).click(); await expect(page.getByRole('button', { name: 'Xóa', exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ww-cart')!).items)).toEqual([]);
 });
+test('decrementing cart quantity keeps the page mounted without skeleton flash and minus at 1 removes the item', async ({ page }) => {
+  await apiMock(page); await guestCart(page, 2); await page.goto('/gio-hang');
+  const line = page.locator('.ww-cart-line').first();
+  await expect(line).toBeVisible();
+  await line.evaluate(el => { (el as HTMLElement).dataset.persisted = 'yes'; });
+  await page.getByRole('button', { name: 'Giảm số lượng', exact: true }).click();
+  await expect(page.getByRole('spinbutton')).toHaveValue('1');
+  expect(await line.evaluate(el => (el as HTMLElement).dataset.persisted)).toBe('yes');
+  await page.getByRole('button', { name: 'Giảm số lượng', exact: true }).click();
+  await expect(page.locator('.ww-cart-line')).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ww-cart')!).items)).toEqual([]);
+});
 test('checkout renders exact backend benefits and creates one order, then polls with scoped token', async ({ page }) => {
   const mock = await apiMock(page); await guestCart(page); await page.goto('/thanh-toan');
   await page.getByLabel('Mã giảm giá', { exact: true }).fill('MOON'); await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();

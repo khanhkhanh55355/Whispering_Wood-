@@ -38,11 +38,13 @@ export function QuantityStepper({
   disabled,
   ariaLabel,
   onChange,
+  onRemove,
 }: {
   value: number;
   disabled?: boolean;
   ariaLabel?: string;
   onChange: (next: number) => void;
+  onRemove?: () => void;
 }) {
   const { t } = useLocale();
   return (
@@ -51,8 +53,14 @@ export function QuantityStepper({
         type="button"
         className="ww-qty-btn"
         aria-label={t('decreaseQty')}
-        disabled={disabled || value <= 1}
-        onClick={() => onChange(Math.max(1, value - 1))}
+        disabled={disabled || (!onRemove && value <= 1)}
+        onClick={() => {
+          if (value <= 1 && onRemove) {
+            onRemove();
+            return;
+          }
+          onChange(Math.max(1, value - 1));
+        }}
       >
         <Minus size={14} aria-hidden="true" />
       </button>
@@ -61,7 +69,7 @@ export function QuantityStepper({
         name="quantity"
         className="ww-qty-input tabular-nums"
         type="number"
-        min={1}
+        min={onRemove ? 0 : 1}
         max={1000}
         step={1}
         aria-label={ariaLabel ?? t('quantity')}
@@ -69,7 +77,9 @@ export function QuantityStepper({
         disabled={disabled}
         onBlur={event => {
           const parsed = Number(event.target.value);
-          if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 1000 && parsed !== value) {
+          if (onRemove && Number.isInteger(parsed) && parsed === 0) {
+            onRemove();
+          } else if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 1000 && parsed !== value) {
             onChange(parsed);
           } else {
             event.target.value = String(value);
@@ -114,6 +124,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     () => ordersApi.validate({ items: cart.items, locale }).then(r => r.data),
     `drawer-cart:${JSON.stringify(cart.items)}:${locale}:${user?.id}`,
     open && cart.ready && cart.items.length > 0,
+    { keepPreviousData: true },
   );
 
   const { config } = useStoreConfig();
@@ -235,6 +246,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                         onChange={next => {
                           setFailure(null);
                           void cart.edit(item, next).catch(setFailure);
+                        }}
+                        onRemove={() => {
+                          setFailure(null);
+                          void cart.edit(item).catch(setFailure);
                         }}
                       />
                       <button
