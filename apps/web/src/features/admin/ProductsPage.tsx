@@ -37,10 +37,11 @@ const ProductEditor = dynamic(
   { ssr: false, loading: () => <ErpState loading /> },
 );
 
-type ProductsPageTab = "products" | "combos" | "studios";
-const PAGE_TABS: ProductsPageTab[] = ["products", "combos", "studios"];
+type ProductsPageTab = "products" | "combos" | "studios" | "tags";
+const PAGE_TABS: ProductsPageTab[] = ["products", "combos", "studios", "tags"];
 
 import { StudiosPanel } from "./StudiosPanel";
+import { TagsPanel } from "./TagsPanel";
 export function ProductsPage() {
   const { t: copy, locale, label } = useLocale();
   const { user } = useAccount();
@@ -118,6 +119,7 @@ export function ProductsPage() {
               { key: "products", label: copy("erpProductsTabCatalog") },
               { key: "combos", label: copy("erpProductsTabCombos") },
               { key: "studios", label: copy("studio") },
+              { key: "tags", label: copy("erpProdTabTags") },
             ]}
           />
           {activeTab === "products" ? (
@@ -265,8 +267,12 @@ export function ProductsPage() {
                 </div>
               </div>
             </section>
+          ) : activeTab === "studios" ? (
+            <StudiosPanel />
+          ) : activeTab === "tags" ? (
+            <TagsPanel />
           ) : (
-            activeTab === "studios" ? <StudiosPanel /> : <ComboEditor />
+            <ComboEditor />
           )}
         </>
       ) : (
