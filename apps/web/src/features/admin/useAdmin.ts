@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { useAccount } from "@/features/account/AppProviders";
 import { useResource, type ResourceOptions } from "@/features/catalog/useResource";
-import { toSlug } from "@/lib/validation";
+import { toSku, toSlug } from "@/lib/validation";
 export function useAdminResource<T>(
   load: () => Promise<T>,
   key: string,
@@ -38,4 +38,31 @@ export function useAutoSlug(initialSlug = "", resetKey = "new") {
   };
 
   return { slug, onSlugChange, syncFromSource };
+}
+
+export function useAutoSku(
+  initialSku = "",
+  resetKey = "new",
+  productBase = "",
+  existingSkus: string[] = [],
+) {
+  const [sku, setSku] = useState(initialSku);
+  const [manual, setManual] = useState(Boolean(initialSku));
+
+  useEffect(() => {
+    setSku(initialSku);
+    setManual(Boolean(initialSku));
+  }, [initialSku, resetKey]);
+
+  const onSkuChange = (value: string) => {
+    setSku(value);
+    setManual(value.trim().length > 0);
+  };
+
+  const syncFromSource = (primary: string, fallback = "") => {
+    if (manual) return;
+    setSku(toSku(productBase, primary, fallback, existingSkus));
+  };
+
+  return { sku, onSkuChange, syncFromSource };
 }

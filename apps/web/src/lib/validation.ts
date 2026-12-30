@@ -68,6 +68,27 @@ export function toSlug(value: string): string {
     .replace(/-+$/, '');
 }
 
+export function toSku(
+  productBase: string,
+  primaryVariant: string,
+  fallbackVariant = '',
+  existingSkus: string[] = [],
+): string {
+  const variantPart = (toSlug(primaryVariant) || toSlug(fallbackVariant)).toUpperCase();
+  if (!variantPart) return '';
+  const productPart = toSlug(productBase).toUpperCase();
+  const base = (productPart ? `${productPart}-${variantPart}` : variantPart)
+    .slice(0, 255)
+    .replace(/-+$/, '');
+  const taken = new Set(existingSkus.map((item) => item.trim().toUpperCase()));
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix++) {
+    const tail = `-${suffix}`;
+    const candidate = `${base.slice(0, 255 - tail.length).replace(/-+$/, '')}${tail}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 export function isValidVoucherCode(value: string): boolean {
   return VOUCHER_CODE_REGEX.test(value.trim());
 }

@@ -81,3 +81,25 @@ test('toSlug generates valid lowercase ASCII slugs for Vietnamese and English ti
     assert.equal(validation.isValidSlug(validation.toSlug(sample)), true);
   }
 });
+
+test('toSku builds uppercase product+variant SKUs and avoids collisions', () => {
+  assert.equal(validation.toSku('monsoon-tarot', 'Standard', 'Tiêu chuẩn'), 'MONSOON-TAROT-STANDARD');
+  assert.equal(validation.toSku('monsoon-tarot', '', 'Tiêu chuẩn'), 'MONSOON-TAROT-TIEU-CHUAN');
+  assert.equal(validation.toSku('monsoon-tarot', '', 'Bản Đặc Biệt 2026'), 'MONSOON-TAROT-BAN-DAC-BIET-2026');
+  assert.equal(validation.toSku('monsoon-tarot', '', ''), '');
+  assert.equal(
+    validation.toSku('monsoon-tarot', 'Standard', 'Tiêu chuẩn', ['monsoon-tarot-standard']),
+    'MONSOON-TAROT-STANDARD-2',
+  );
+  assert.equal(
+    validation.toSku('monsoon-tarot', 'Standard', 'Tiêu chuẩn', [
+      'MONSOON-TAROT-STANDARD',
+      'MONSOON-TAROT-STANDARD-2',
+    ]),
+    'MONSOON-TAROT-STANDARD-3',
+  );
+
+  const longSku = validation.toSku('a'.repeat(200), 'b'.repeat(200), '', ['A'.repeat(200) + '-' + 'B'.repeat(54)]);
+  assert.ok(longSku.length <= 255);
+  assert.ok(longSku.endsWith('-2'));
+});

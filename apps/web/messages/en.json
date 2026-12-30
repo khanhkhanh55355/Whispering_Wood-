@@ -744,6 +744,7 @@
     "pointChange": "Point adjustment",
     "urlName": "URL name",
     "urlNameHint": "Auto-filled from the name (a-z, 0-9, and hyphens). Used in the page link; editable.",
+    "skuAutoHint": "Auto-filled from the product and edition name for stock and spreadsheet tracking. Editable.",
     "guidebookLink": "Guidebook link (optional)",
     "guidebookLinkHint": "Leave blank if there is no online guidebook (must start with https://).",
     "messengerLink": "Messenger link",

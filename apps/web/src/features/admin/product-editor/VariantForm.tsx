@@ -2,7 +2,7 @@
 import { localDateTime } from './productEditor.helpers';
 import { useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
-import { useAutoSlug } from "../useAdmin";
+import { useAutoSku, useAutoSlug } from "../useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
@@ -19,12 +19,16 @@ import {
 } from "@/lib/validation";
 export function VariantForm({
   productId,
+  productSlug = "",
+  existingSkus = [],
   variant,
   onDirtyChange,
   onCancel,
   saved,
 }: {
   productId: string;
+  productSlug?: string;
+  existingSkus?: string[];
   variant: C.ProductVariant | "new";
   onDirtyChange: (dirty: boolean) => void;
   onCancel: () => void;
@@ -37,6 +41,7 @@ export function VariantForm({
   const [allowOrder, setAllowOrder] = useState(v?.allowOrder ?? false);
   const [isPreOrder, setIsPreOrder] = useState(v?.isPreOrder ?? false);
   const autoSlug = useAutoSlug(v?.slug ?? "", v?.id ?? "new");
+  const autoSku = useAutoSku(v?.sku ?? "", v?.id ?? "new", productSlug, existingSkus);
 
   return (
     <div className="erp-panel erp-form">
@@ -157,6 +162,7 @@ export function VariantForm({
                   (e.currentTarget.form?.elements.namedItem("nameEn") as HTMLInputElement | null)
                     ?.value ?? "";
                 autoSlug.syncFromSource(e.target.value, nameEn);
+                autoSku.syncFromSource(nameEn, e.target.value);
               }}
               maxLength={255}
               required
@@ -171,6 +177,7 @@ export function VariantForm({
                   (e.currentTarget.form?.elements.namedItem("nameVi") as HTMLInputElement | null)
                     ?.value ?? "";
                 autoSlug.syncFromSource(nameVi, e.target.value);
+                autoSku.syncFromSource(e.target.value, nameVi);
               }}
             />
           </div>
@@ -178,7 +185,12 @@ export function VariantForm({
             <Input
               name="sku"
               label={copy("erp54")}
-              defaultValue={v?.sku ?? ""}
+              value={autoSku.sku}
+              onChange={(e) => autoSku.onSkuChange(e.target.value)}
+              placeholder={
+                productSlug ? `${productSlug.toUpperCase()}-STANDARD` : "MONSOON-TAROT-STANDARD"
+              }
+              hint={copy("skuAutoHint")}
               maxLength={255}
               required
             />

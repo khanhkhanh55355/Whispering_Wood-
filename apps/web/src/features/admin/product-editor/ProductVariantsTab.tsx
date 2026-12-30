@@ -112,6 +112,8 @@ export function ProductVariantsTab({ copy, label, uiLocale, current, setVariantD
         <VariantForm
           key={typeof variant === "string" ? "new" : variant.id}
           productId={current.id}
+          productSlug={current.slug}
+          existingSkus={current.variants.map((item) => item.sku)}
           variant={variant}
           onDirtyChange={setVariantDirty}
           onCancel={() => {

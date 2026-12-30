@@ -744,6 +744,7 @@
     "pointChange": "积分变动",
     "urlName": "网址名称",
     "urlNameHint": "根据名称自动生成（仅限小写字母 a-z、数字 0-9 和连字符 -），用作网页链接后缀，可修改。",
+    "skuAutoHint": "根据商品与版本名称自动生成，用于库存管理和表格导入，可手动修改。",
     "guidebookLink": "指南链接（选填）",
     "guidebookLinkHint": "如无在线指南可留空（需以 https:// 开头）。",
     "messengerLink": "Messenger链接",

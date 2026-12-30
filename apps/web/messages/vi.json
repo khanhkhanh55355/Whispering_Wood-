@@ -744,6 +744,7 @@
     "pointChange": "Thay đổi điểm",
     "urlName": "Tên đường dẫn",
     "urlNameHint": "Tự tạo từ tên (chữ thường a-z, số 0-9, dấu -). Dùng làm đuôi link web, có thể sửa lại.",
+    "skuAutoHint": "Tự tạo từ tên sản phẩm và phiên bản, dùng để quản lý kho & nhập Excel. Có thể sửa lại.",
     "guidebookLink": "Đường dẫn sách hướng dẫn (không bắt buộc)",
     "guidebookLinkHint": "Để trống nếu bộ bài không có sách hướng dẫn trực tuyến (chỉ nhập link https://...).",
     "messengerLink": "Đường dẫn Messenger",
