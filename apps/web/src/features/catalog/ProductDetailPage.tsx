@@ -10,7 +10,6 @@ import { useCart } from "@/features/cart/useCart";
 import { useResource } from "./useResource";
 import { useWishlist } from "./useWishlist";
 import {
-  clearRecentlyViewed,
   readRecentlyViewed,
   reconcileRecentlyViewed,
   recordRecentlyViewed,
@@ -476,16 +475,7 @@ export function ProductPage({
               </section>
             )}
 
-            {visibleRecent.length > 0 && (
-              <RecentlyViewedProducts
-                items={visibleRecent}
-                onClear={() => {
-                  clearRecentlyViewed();
-                  recordRecentlyViewed(product, locale);
-                  setRecent([]);
-                }}
-              />
-            )}
+            {visibleRecent.length > 0 && <RecentlyViewedProducts items={visibleRecent} />}
 
             {showStickyBar && (
               <div className="ww-pdp-sticky-bar" role="region" aria-label={displayTitle}>

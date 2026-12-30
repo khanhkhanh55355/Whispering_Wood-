@@ -51,15 +51,6 @@ export function writeRecentlyViewed(items: RecentlyViewedItem[]) {
   }
 }
 
-export function clearRecentlyViewed() {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Storage may be disabled in private mode.
-  }
-}
-
 export function removeRecentlyViewedBySlug(slug: string) {
   const next = readRecentlyViewed().filter((item) => item.slug !== slug);
   writeRecentlyViewed(next);
