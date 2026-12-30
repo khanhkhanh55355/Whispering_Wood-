@@ -23,19 +23,21 @@ function CartRecovery({ cart }: { cart: ReturnType<typeof useCart> }) {
       {cart.items.map((item, index) => (
         <div className="ww-panel ww-cart-line" key={basketKey(item)}>
           <p>{t('product')} {index + 1}</p>
-          <QuantityStepper
-            value={item.quantity}
-            disabled={cart.busy}
-            onChange={quantity => {
-              void cart.edit(item, quantity).catch(setError);
-            }}
-            onRemove={() => {
-              void cart.edit(item).catch(setError);
-            }}
-          />
-          <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setError); }}>
-            {t('remove')}
-          </Button>
+          <div className="ww-cart-line-controls">
+            <QuantityStepper
+              value={item.quantity}
+              disabled={cart.busy}
+              onChange={quantity => {
+                void cart.edit(item, quantity).catch(setError);
+              }}
+              onRemove={() => {
+                void cart.edit(item).catch(setError);
+              }}
+            />
+            <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setError); }}>
+              {t('remove')}
+            </Button>
+          </div>
         </div>
       ))}
       {error && <p className="ww-error" role="alert">{errorText(error)}</p>}
@@ -128,21 +130,23 @@ export function CartPage() {
                           ))}
                         </div>
                       </div>
-                      <QuantityStepper
-                        value={item.quantity}
-                        disabled={cart.busy}
-                        onChange={quantity => {
-                          setFailure(null);
-                          void cart.edit(item, quantity).catch(setFailure);
-                        }}
-                        onRemove={() => {
-                          setFailure(null);
-                          void cart.edit(item).catch(setFailure);
-                        }}
-                      />
-                      <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setFailure); }}>
-                        {t('remove')}
-                      </Button>
+                      <div className="ww-cart-line-controls">
+                        <QuantityStepper
+                          value={item.quantity}
+                          disabled={cart.busy}
+                          onChange={quantity => {
+                            setFailure(null);
+                            void cart.edit(item, quantity).catch(setFailure);
+                          }}
+                          onRemove={() => {
+                            setFailure(null);
+                            void cart.edit(item).catch(setFailure);
+                          }}
+                        />
+                        <Button variant="secondary" disabled={cart.busy} onClick={() => { void cart.edit(item).catch(setFailure); }}>
+                          {t('remove')}
+                        </Button>
+                      </div>
                     </article>
                   );
                 })}

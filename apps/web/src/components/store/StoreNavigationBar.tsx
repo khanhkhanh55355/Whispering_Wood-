@@ -81,7 +81,10 @@ export function StoreNavigationBar({
           className="ww-nav-link"
           data-active={isHome ? "true" : undefined}
           aria-current={isHome ? "page" : undefined}
-          onClick={() => setOpenMenu(null)}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
         >
           {t("home")}
         </Link>
@@ -112,7 +115,10 @@ export function StoreNavigationBar({
                 className="ww-nav-dropdown-item"
                 data-active={isCatalog && !activeCategorySlug ? "true" : undefined}
                 aria-current={isCatalog && !activeCategorySlug ? "page" : undefined}
-                onClick={() => setOpenMenu(null)}
+                onClick={() => {
+                  setOpenMenu(null);
+                  onNavigate?.();
+                }}
               >
                 {t("allProducts")}
               </Link>
@@ -125,7 +131,10 @@ export function StoreNavigationBar({
                     className="ww-nav-dropdown-item"
                     data-active={active ? "true" : undefined}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setOpenMenu(null)}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onNavigate?.();
+                    }}
                   >
                     {nav[item.navKey]}
                   </Link>
@@ -136,7 +145,10 @@ export function StoreNavigationBar({
                 className="ww-nav-dropdown-item"
                 data-active={isCombo ? "true" : undefined}
                 aria-current={isCombo ? "page" : undefined}
-                onClick={() => setOpenMenu(null)}
+                onClick={() => {
+                  setOpenMenu(null);
+                  onNavigate?.();
+                }}
               >
                 {t("erp111")}
               </Link>
@@ -149,7 +161,10 @@ export function StoreNavigationBar({
                     className="ww-nav-dropdown-item"
                     data-active={active ? "true" : undefined}
                     aria-current={active ? "page" : undefined}
-                    onClick={() => setOpenMenu(null)}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      onNavigate?.();
+                    }}
                   >
                     {nav[item.navKey]}
                   </Link>
@@ -192,7 +207,10 @@ export function StoreNavigationBar({
                 href={config?.messengerPageUrl || SHOP_FANPAGE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => setOpenMenu(null)}
+                onClick={() => {
+                  setOpenMenu(null);
+                  onNavigate?.();
+                }}
               >
                 {t("contactFanpage")} ↗
               </a>

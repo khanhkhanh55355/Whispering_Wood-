@@ -9,7 +9,7 @@ const webSiteJsonLd = buildWebSiteJsonLd();
 
 export default function StoreLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="relative min-h-screen">
+    <div className="relative min-h-dvh">
       <JsonLd data={orgJsonLd} />
       <JsonLd data={webSiteJsonLd} />
       <ForestBackground fixed />

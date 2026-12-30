@@ -70,12 +70,20 @@ export function StoreHeader({
   }, [mobileMenuOpen]);
 
   return (
-    <header
-      className="ww-header"
-      data-scrolled={scrolled ? "true" : undefined}
-      data-mobile-menu={mobileMenuOpen ? "open" : "closed"}
-    >
-      <div className="ww-header-inner">
+    <>
+      {mobileMenuOpen && (
+        <div
+          className="ww-mobile-menu-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+      <header
+        className="ww-header"
+        data-scrolled={scrolled ? "true" : undefined}
+        data-mobile-menu={mobileMenuOpen ? "open" : "closed"}
+      >
+        <div className="ww-header-inner">
         <button
           type="button"
           className="ww-header-icon ww-mobile-menu-btn"
@@ -429,6 +437,7 @@ export function StoreHeader({
           )}
         </div>
       )}
-    </header>
+      </header>
+    </>
   );
 }

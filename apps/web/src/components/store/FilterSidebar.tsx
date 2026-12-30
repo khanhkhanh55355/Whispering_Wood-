@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import { Button } from '@/components/ui/Button';
 import { useStoreConfig } from '@/features/catalog/useStoreConfig';
@@ -175,8 +176,19 @@ export function FilterSidebar({
   const count = [...params.entries()].filter(([key, value]) => value && !['sort', 'limit', 'page'].includes(key)).length;
   return (
     <aside className="ww-filter" aria-label={t('filters')} data-expanded={expanded}>
-      <button className="ww-filter-toggle ww-button" type="button" aria-expanded={expanded} aria-controls="catalog-filter-fields" onClick={() => setExpanded(value => !value)}>
-        {t('filters')}{count > 0 ? ` (${count})` : ''}
+      <button
+        className="ww-filter-toggle ww-button"
+        data-variant="secondary"
+        type="button"
+        aria-expanded={expanded}
+        aria-controls="catalog-filter-fields"
+        onClick={() => setExpanded(value => !value)}
+      >
+        <span className="ww-filter-toggle-label">
+          <SlidersHorizontal size={16} aria-hidden="true" />
+          <span>{t('filters')}{count > 0 ? ` (${count})` : ''}</span>
+        </span>
+        <ChevronDown className="ww-filter-toggle-chevron" size={16} aria-hidden="true" />
       </button>
       <h2>{t('filters')}</h2>
       <div id="catalog-filter-fields" className="ww-filter-fields">

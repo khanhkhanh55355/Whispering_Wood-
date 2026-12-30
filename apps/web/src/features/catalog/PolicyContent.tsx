@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocale } from '@/features/account/AppProviders';
 import type { PublicPolicy } from '@/types/catalog.types';
 import { catalogApi } from '@/lib/api/catalog.api';
@@ -250,6 +250,15 @@ export function PolicyContent({
   const [policy, setPolicy] = useState<PublicPolicy | null>(() => initialPolicy ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+    const activeTab = nav.querySelector<HTMLElement>('[data-active="true"]');
+    if (!activeTab || nav.scrollWidth <= nav.clientWidth) return;
+    nav.scrollLeft = Math.max(0, activeTab.offsetLeft - (nav.clientWidth - activeTab.clientWidth) / 2);
+  }, [slug]);
 
   useEffect(() => {
     let active = true;
@@ -272,7 +281,7 @@ export function PolicyContent({
     <main className="ww-store-page ww-policy-page">
       <div className="ww-policy-layout">
         <aside className="ww-panel ww-policy-sidebar">
-          <nav className="ww-policy-nav" aria-label={t('policies')}>
+          <nav ref={navRef} className="ww-policy-nav" aria-label={t('policies')}>
             {MANDATORY_POLICY_LINKS.map((tab, index) => {
               const active = slug === tab.slug;
               return (

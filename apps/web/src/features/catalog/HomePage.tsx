@@ -64,10 +64,10 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
   const products = useResource(
     async () => {
       const [preOrderRes, newestRes] = await Promise.all([
-        catalogApi.products({ locale, stockMode: 'PRE_ORDER', sort: 'newest', limit: 3 }).catch(() => ({ data: [] as Product[] })),
-        catalogApi.products({ locale, sort: 'newest', limit: 6 }),
+        catalogApi.products({ locale, stockMode: 'PRE_ORDER', sort: 'newest', limit: 4 }).catch(() => ({ data: [] as Product[] })),
+        catalogApi.products({ locale, sort: 'newest', limit: 8 }),
       ]);
-      return selectForestPicks(preOrderRes.data, newestRes.data, 3);
+      return selectForestPicks(preOrderRes.data, newestRes.data, 4);
     },
     `home:${locale}`,
     true,
@@ -372,8 +372,8 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
           </div>
         </ScrollReveal>
         <StoreStates error={products.error} retry={products.retry} empty={products.data?.length === 0} />
-        <BoneSkeleton name="store-home-featured" loading={products.loading} fixture={<DeckGridFixture count={3} />}>
-          <div className="ww-product-grid">
+        <BoneSkeleton name="store-home-featured" loading={products.loading} fixture={<DeckGridFixture count={4} />}>
+          <div className="ww-product-grid ww-featured-grid">
             {forestProducts?.map((product, index) => (
               <ScrollReveal key={product.id} delayMs={index * 65}>
                 <DeckCard product={product} />
@@ -398,9 +398,11 @@ export function HomePage({ initialConfig, initialProducts, initialCollector }: H
       )}
 
       <div ref={reviewsAnchorRef} className="ww-reviews-anchor">
-        <ScrollReveal>
-          <Reviews reviews={reviews.data ?? []} />
-        </ScrollReveal>
+        {!!reviews.data?.length && (
+          <ScrollReveal>
+            <Reviews reviews={reviews.data} />
+          </ScrollReveal>
+        )}
       </div>
     </main>
   );

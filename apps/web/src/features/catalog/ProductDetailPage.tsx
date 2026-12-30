@@ -4,7 +4,7 @@ import { RecentlyViewedProducts } from "./pdp/RecentlyViewedProducts";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Heart } from "lucide-react";
+import { Heart, ShoppingBag } from "lucide-react";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { useCart } from "@/features/cart/useCart";
 import { useResource } from "./useResource";
@@ -52,6 +52,7 @@ export function ProductPage({
   const [stockRevision, setStockRevision] = useState(0);
   const [recent, setRecent] = useState<RecentlyViewedItem[]>([]);
   const [stickyVisible, setStickyVisible] = useState(false);
+  const [footerVisible, setFooterVisible] = useState(false);
   const ctaRef = useRef<HTMLDivElement>(null);
 
   const resource = useResource(
@@ -82,21 +83,55 @@ export function ProductPage({
 
   useEffect(() => {
     const node = ctaRef.current;
-    if (!node || typeof IntersectionObserver === "undefined") {
+    if (!node) {
       setStickyVisible(false);
+      return;
+    }
+    const sync = () => {
+      const rect = node.getBoundingClientRect();
+      setStickyVisible(rect.bottom < 0);
+    };
+    sync();
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(sync, { threshold: [0, 1] })
+        : null;
+    observer?.observe(node);
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("scroll", sync);
+    };
+  }, [product?.id, selected?.id]);
+
+  useEffect(() => {
+    const footer = document.querySelector(".ww-footer");
+    if (!footer || typeof IntersectionObserver === "undefined") {
+      setFooterVisible(false);
       return;
     }
     const observer = new IntersectionObserver(
       (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        setStickyVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        setFooterVisible(entries.some((entry) => entry.isIntersecting));
       },
-      { threshold: 0 },
+      { threshold: 0.02 },
     );
-    observer.observe(node);
+    observer.observe(footer);
     return () => observer.disconnect();
-  }, [product?.id, selected?.id]);
+  }, []);
+
+  const showStickyBar = stickyVisible && !footerVisible;
+
+  useEffect(() => {
+    if (showStickyBar) {
+      document.documentElement.dataset.pdpSticky = "true";
+    } else {
+      delete document.documentElement.dataset.pdpSticky;
+    }
+    return () => {
+      delete document.documentElement.dataset.pdpSticky;
+    };
+  }, [showStickyBar]);
   const { productJsonLd, breadcrumbJsonLd } = buildProductStructuredData(
     product,
     selected,
@@ -240,7 +275,7 @@ export function ProductPage({
                     ))}
                   </div>
                   <p>{product.shortSummary}</p>
-                  <div ref={ctaRef} className="ww-actions">
+                  <div ref={ctaRef} className="ww-actions ww-pdp-cta-actions">
                     <Button
                       disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
                       state={form.busy ? "loading" : "default"}
@@ -374,7 +409,7 @@ export function ProductPage({
 
             {visibleRecent.length > 0 && <RecentlyViewedProducts items={visibleRecent} />}
 
-            {stickyVisible && (
+            {showStickyBar && (
               <div className="ww-pdp-sticky-bar" role="region" aria-label={product.title}>
                 <div className="ww-pdp-sticky-inner">
                   <div className="ww-pdp-sticky-info">
@@ -389,22 +424,28 @@ export function ProductPage({
                       />
                     </span>
                     <div className="ww-pdp-sticky-meta">
-                      <strong>{product.title}</strong>
-                      <span className="ww-muted">
-                        {locale === "en" ? selected.nameEn || selected.nameVi : selected.nameVi} ·{" "}
-                        <span className="ww-price tabular-nums">
-                          {formatMoney(selected.effectivePrice, locale)}
-                        </span>
+                      <span className="ww-price ww-pdp-sticky-price tabular-nums">
+                        {formatMoney(selected.effectivePrice, locale)}
                       </span>
+                      <strong className="ww-pdp-sticky-title">
+                        {product.title}
+                        <span className="ww-muted">
+                          {" · "}
+                          {locale === "en" ? selected.nameEn || selected.nameVi : selected.nameVi}
+                        </span>
+                      </strong>
                     </div>
                   </div>
                   <div className="ww-pdp-sticky-actions">
                     <Button
                       variant="secondary"
+                      className="ww-pdp-sticky-cart-btn"
+                      aria-label={t("addToCart")}
                       disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}
                       onClick={handleAddToCart}
                     >
-                      {t("addToCart")}
+                      <ShoppingBag size={16} aria-hidden="true" />
+                      <span className="ww-pdp-sticky-add-label">{t("addToCart")}</span>
                     </Button>
                     <Button
                       disabled={!cart.ready || cart.busy || selected.stockMode === "OUT_OF_STOCK"}

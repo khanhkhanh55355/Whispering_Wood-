@@ -57,8 +57,8 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
             <span className="tabular-nums">{t("footerLegalTax")}</span>
           </p>
           <p>{t("footerLegalAddress")}</p>
-          <p>
-            <span>
+          <p className="ww-footer-contact-line">
+            <span className="ww-footer-contact-piece">
               {t("footerHotline")}:{" "}
               <a href={SHOP_PHONE_HREF} className="tabular-nums">
                 {SHOP_PHONE_DISPLAY}
@@ -68,7 +68,7 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
             <span className="ww-footer-sep" aria-hidden="true">
               {" · "}
             </span>
-            <span>
+            <span className="ww-footer-contact-piece">
               Email: <a href={`mailto:${SHOP_EMAIL}`}>{SHOP_EMAIL}</a>
             </span>
           </p>
