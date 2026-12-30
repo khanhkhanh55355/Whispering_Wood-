@@ -1027,8 +1027,8 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   to { transform: scaleX(1); }
 }
 @keyframes ww-gallery-fade {
-  from { opacity: 0.15; transform: scale(0.99); }
-  to { opacity: 1; transform: scale(1); }
+  from { opacity: 0.15; }
+  to { opacity: 1; }
 }
 @keyframes ww-price-flash {
   0% { opacity: 0.45; transform: translateY(3px); }
@@ -1410,6 +1410,58 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   font-size: 12px;
   line-height: 1.35;
   text-decoration: none;
+}
+:root[data-theme="light"] .ww-pdp-tag-chip {
+  border-color: var(--border-subtle);
+}
+:root[data-theme="light"] .ww-pdp-tag-chip:hover {
+  border-color: var(--accent-gold);
+}
+:root[data-theme="light"] .ww-deck-media,
+:root[data-theme="light"] .ww-gallery-main,
+:root[data-theme="light"] .ww-thumbnail,
+:root[data-theme="light"] .ww-search-suggest-thumb,
+:root[data-theme="light"] .ww-drawer-suggest-thumb,
+:root[data-theme="light"] .ww-pdp-sticky-thumb {
+  background: linear-gradient(145deg, var(--product-media-light-bg), var(--product-media-light-bg-end));
+  border-color: var(--product-media-light-border);
+}
+:root[data-theme="light"] .ww-deck-media .ww-stock,
+:root[data-theme="light"] .ww-deck-media .ww-sale,
+:root[data-theme="light"] .ww-gallery-zoom-hint {
+  background: var(--product-media-light-pill-bg);
+  border-color: var(--product-media-light-border);
+  color: var(--product-media-light-muted);
+}
+:root[data-theme="light"] .ww-deck-media .ww-stock[data-mode="IN_STOCK"] {
+  color: var(--product-media-light-stock);
+}
+:root[data-theme="light"] .ww-deck-media .ww-stock[data-mode="ORDER"],
+:root[data-theme="light"] .ww-deck-media .ww-stock[data-mode="PRE_ORDER"],
+:root[data-theme="light"] .ww-deck-media .ww-sale {
+  color: var(--product-media-light-gold);
+}
+:root[data-theme="light"] .ww-deck-media .ww-stock[data-mode="OUT_OF_STOCK"] {
+  color: var(--product-media-light-error);
+}
+:root[data-theme="light"] .ww-lightbox-trigger {
+  background: var(--product-media-light-pill-bg);
+  border-color: var(--product-media-light-border);
+  color: var(--product-media-light-text);
+}
+:root[data-theme="light"] .ww-lightbox-trigger:hover {
+  border-color: var(--product-media-light-gold);
+  color: var(--product-media-light-gold);
+}
+:root[data-theme="light"] .ww-thumbnail {
+  color: var(--product-media-light-text);
+}
+:root[data-theme="light"] .ww-thumbnail[aria-pressed="true"] {
+  background: var(--product-media-light-pill-bg);
+  box-shadow: inset 0 -3px var(--product-media-light-gold);
+}
+:root[data-theme="light"] .ww-thumbnail:hover {
+  border-color: var(--product-media-light-gold);
 }
 
 .ww-clear-chips {

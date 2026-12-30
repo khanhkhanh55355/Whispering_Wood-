@@ -48,17 +48,19 @@ export function MediaGallery({ media, title }: { media: ProductMedia[]; title: s
         data-zoomable={isImage ? "true" : undefined}
         data-zoomed={isImage && zoomed ? "true" : undefined}
         className="ww-gallery-main ww-media-frame"
-        onMouseEnter={(event) => {
-          if (!isImage) return;
-          if (typeof window !== "undefined" && window.matchMedia?.("(pointer: fine)").matches) {
-            updateOrigin(event);
-            setZoomed(true);
-          }
+        onPointerEnter={(event) => {
+          if (!isImage || event.pointerType !== "mouse") return;
+          updateOrigin(event);
+          setZoomed(true);
         }}
-        onMouseMove={(event) => {
-          if (isImage && zoomed) updateOrigin(event);
+        onPointerMove={(event) => {
+          if (!isImage || event.pointerType !== "mouse") return;
+          updateOrigin(event);
+          if (!zoomed) setZoomed(true);
         }}
-        onMouseLeave={() => setZoomed(false)}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") setZoomed(false);
+        }}
         onClick={(event) => {
           if (!isImage) return;
           updateOrigin(event);

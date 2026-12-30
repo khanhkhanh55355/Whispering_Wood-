@@ -22,9 +22,20 @@
   --bg-hover: #26303A;           /* Subtle Hover */
   --bg-active: #26303A;
 
-  /* Khung hiển thị ảnh bộ bài Tarot & 4 Cổng vòm Danh mục (giữ tối ở cả 2 mode) */
+  /* Khung hiển thị ảnh bộ bài Tarot & 4 Cổng vòm Danh mục */
   --card-media-bg: #11181F;
   --card-media-bg-end: #1B2630;
+
+  /* Khung ảnh sản phẩm ở Light Mode — Warm Museum Linen hòa hợp với Warm Oat Sand */
+  --product-media-light-bg: #C8BFB0;
+  --product-media-light-bg-end: #BDB3A2;
+  --product-media-light-border: #ABA18E;
+  --product-media-light-pill-bg: rgba(219, 212, 198, 0.92);
+  --product-media-light-text: #14191F;
+  --product-media-light-muted: #3B3F44;
+  --product-media-light-stock: #2B5E7B;
+  --product-media-light-gold: #8A6A28;
+  --product-media-light-error: #A64454;
 
   /* 25% Hairline Borders & Typography */
   --border-subtle: #2C3640;      /* Hairline 1px nhẹ */

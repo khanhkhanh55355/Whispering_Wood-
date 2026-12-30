@@ -110,6 +110,9 @@ test('motion CSS sheets preserve Noctra Woods token discipline and reduced-motio
   assert.match(storefront, /@keyframes\s+ww-drawer-in/);
   assert.match(storefront, /@keyframes\s+ww-lightbox-in/);
   assert.match(storefront, /@keyframes\s+ww-heart-pop/);
+  const galleryFadeBlock = storefront.match(/@keyframes\s+ww-gallery-fade\s*\{[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.ok(galleryFadeBlock, 'ww-gallery-fade keyframes should exist');
+  assert.doesNotMatch(galleryFadeBlock, /transform\s*:/, 'ww-gallery-fade must not override hover/tap zoom transform');
   for (const [name, css] of [['noctra-woods.css', tokens.replace(/\/\*[\s\S]*?\*\//g, '')], ['globals.css', globals], ['storefront.css', storefront], ['erp.css', erp]]) {
     assert.doesNotMatch(css, /#(?:000000|ffffff|000\b|fff\b)/i, `${name} must not use pure black/white`);
     assert.doesNotMatch(css, /\b(?:lavender|teal)\b/i, `${name} must not introduce lavender/teal`);
