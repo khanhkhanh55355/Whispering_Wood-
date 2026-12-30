@@ -8,7 +8,9 @@ import { ErpState, Pager, StatusBadge } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
-import { CLOUDINARY_URL_PATTERN, MAX_INT, failValidation, isValidCloudinaryUrl, isValidSlug, optionalTrimmed, requireTrimmed, toSlug } from "@/lib/validation";
+import { emitToast } from "@/lib/toast";
+import { MAX_INT, failValidation, isValidCloudinaryUrl, isValidSlug, optionalTrimmed, requireTrimmed, toSlug } from "@/lib/validation";
+import { uploadScopedImage } from "./media/uploadScopedImage";
 import type { Combo } from "@/types/catalog.types";
 export function ComboEditor() {
   const { t: copy, locale } = useLocale();
@@ -112,6 +114,8 @@ function ComboForm({
   const [comboPrice, setComboPrice] = useState(
     c?.comboPrice !== undefined ? String(c.comboPrice) : "",
   );
+  const [coverUrl, setCoverUrl] = useState(c?.coverUrl ?? "");
+  const [uploadingCover, setUploadingCover] = useState(false);
   const [variantCache, setVariantCache] = useState<Record<string, CachedVariant>>(
     () => {
       const initial: Record<string, CachedVariant> = {};
@@ -190,8 +194,8 @@ function ComboForm({
             if (!isValidSlug(slug)) failValidation("Tên combo cần có chữ cái hoặc số để tạo đường dẫn hợp lệ.");
             const description = optionalTrimmed(d.get("description"));
             if (description && description.length > 10000) failValidation("Mô tả tối đa 10.000 ký tự.");
-            const coverUrl = optionalTrimmed(d.get("cover"));
-            if (coverUrl && !isValidCloudinaryUrl(coverUrl)) failValidation("Ảnh bìa phải là URL HTTPS từ res.cloudinary.com.");
+            const cleanCoverUrl = optionalTrimmed(coverUrl);
+            if (cleanCoverUrl && !isValidCloudinaryUrl(cleanCoverUrl)) failValidation("Ảnh bìa phải là URL HTTPS từ res.cloudinary.com.");
             const price = Number(comboPrice);
             if (!Number.isInteger(price) || price < 1 || price > MAX_INT) failValidation(`Giá combo phải là số nguyên từ 1 đến ${MAX_INT}.`);
             if (!items.length || items.some((it) => !it.variantId || !Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > MAX_INT)) {
@@ -206,7 +210,7 @@ function ComboForm({
               titleEn,
               description,
               comboPrice: price,
-              coverUrl,
+              coverUrl: cleanCoverUrl,
               isPublished: d.has("published"),
               items,
             };
@@ -232,14 +236,57 @@ function ComboForm({
             maxLength={255}
           />
         </div>
-        <Input
-          label={copy("erp123")}
-          name="cover"
-          type="url"
-          pattern={CLOUDINARY_URL_PATTERN}
-          maxLength={2000}
-          defaultValue={c?.coverUrl ?? ""}
-        />
+        <div className="erp-section-group">
+          <div className="erp-alert-head">
+            <div>
+              <h4 className="erp-section-title">{copy("erp123")}</h4>
+              <small className="ww-muted">{copy("erpComboCoverHint")}</small>
+            </div>
+            <label className="erp-media-upload">
+              <input
+                type="file"
+                className="ww-input"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={form.busy || uploadingCover}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (!file) return;
+                  setUploadingCover(true);
+                  void form
+                    .run(async () => {
+                      const uploaded = await uploadScopedImage(
+                        file,
+                        "product",
+                        copy("imageFileOnly"),
+                      );
+                      setCoverUrl(uploaded);
+                      emitToast({ message: copy("erpToastSaved"), tone: "celestial" });
+                    })
+                    .finally(() => setUploadingCover(false));
+                }}
+              />
+            </label>
+          </div>
+          {coverUrl && (
+            <div className="erp-media-card erp-panel">
+              <div data-theme="dark" className="ww-media-frame erp-media-thumb">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={coverUrl} alt={c?.titleVi ?? copy("erp118")} />
+              </div>
+              <div className="erp-actions">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={form.busy || uploadingCover}
+                  onClick={() => setCoverUrl("")}
+                >
+                  {copy("erp200")}
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
         <Input
           label={copy("erp121")}
           name="description"
