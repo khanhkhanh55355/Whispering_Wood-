@@ -460,19 +460,216 @@ async function loadCertificates(studio?: string) {
   });
   return rows.map(publicCertificateView);
 }
+export function computeCampaignState(
+  startsAt: Date | null,
+  endsAt: Date | null,
+  now = new Date(),
+): 'UPCOMING' | 'ACTIVE' | 'ENDED' | null {
+  if (!startsAt && !endsAt) return null;
+  if (startsAt && now < startsAt) return 'UPCOMING';
+  if (endsAt && now >= endsAt) return 'ENDED';
+  return 'ACTIVE';
+}
+
+function publicPostVoucher(
+  voucher: {
+    id: string;
+    code: string;
+    discountType: 'PERCENT' | 'FIXED';
+    discountValue: number;
+    maxDiscount: number | null;
+    minOrderValue: number;
+    usageLimit: number | null;
+    usedCount: number;
+    startAt: Date;
+    endAt: Date;
+    isActive: boolean;
+  } | null,
+  now: Date,
+) {
+  if (!voucher) return null;
+  if (!voucher.isActive || voucher.endAt <= now) return null;
+  if (voucher.usageLimit !== null && voucher.usedCount >= voucher.usageLimit) return null;
+  return {
+    id: voucher.id,
+    code: voucher.code,
+    discountType: voucher.discountType,
+    discountValue: voucher.discountValue,
+    maxDiscount: voucher.maxDiscount,
+    minOrderValue: voucher.minOrderValue,
+    startAt: voucher.startAt,
+    endAt: voucher.endAt,
+  };
+}
+
+export function listPosts(query: {
+  locale: Locale;
+  type?: 'SALE' | 'PRE_ORDER' | 'RESTOCK' | 'NOTICE' | 'NEWS';
+  page: number;
+  limit: number;
+}) {
+  return cachedCatalog(`posts:${JSON.stringify(query)}`, () => loadListPosts(query));
+}
+
+async function loadListPosts(query: {
+  locale: Locale;
+  type?: 'SALE' | 'PRE_ORDER' | 'RESTOCK' | 'NOTICE' | 'NEWS';
+  page: number;
+  limit: number;
+}) {
+  const now = new Date();
+  const where: Prisma.ShopPostWhereInput = {
+    status: 'PUBLISHED',
+    OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+    ...(query.type ? { type: query.type } : {}),
+  };
+  const [rows, total] = await prisma.$transaction([
+    prisma.shopPost.findMany({
+      where,
+      select: {
+        id: true,
+        slug: true,
+        type: true,
+        coverImageUrl: true,
+        publishedAt: true,
+        startsAt: true,
+        endsAt: true,
+        createdAt: true,
+        updatedAt: true,
+        voucher: {
+          select: {
+            id: true,
+            code: true,
+            discountType: true,
+            discountValue: true,
+            maxDiscount: true,
+            minOrderValue: true,
+            usageLimit: true,
+            usedCount: true,
+            startAt: true,
+            endAt: true,
+            isActive: true,
+          },
+        },
+        translations: {
+          select: { locale: true, title: true, excerpt: true },
+        },
+      },
+      orderBy: [
+        { publishedAt: { sort: 'desc', nulls: 'last' } },
+        { createdAt: 'desc' },
+        { id: 'asc' },
+      ],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.shopPost.count({ where }),
+  ]);
+  const data = rows.map((row) => {
+    const tr =
+      row.translations.find((t) => t.locale === query.locale) ??
+      row.translations.find((t) => t.locale === 'vi') ??
+      row.translations[0];
+    return {
+      id: row.id,
+      slug: row.slug,
+      type: row.type,
+      coverImageUrl: row.coverImageUrl,
+      title: tr?.title ?? row.slug,
+      excerpt: tr?.excerpt ?? null,
+      contentLocale: tr?.locale ?? ('vi' as Locale),
+      publishedAt: row.publishedAt ?? row.createdAt,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      campaignState: computeCampaignState(row.startsAt, row.endsAt, now),
+      hasActiveVoucher: publicPostVoucher(row.voucher, now) !== null,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  });
+  return { data, meta: { page: query.page, limit: query.limit, total } };
+}
+
+export function getPost(slug: string, locale: Locale) {
+  return cachedCatalog(`post:${JSON.stringify([slug, locale])}`, () => loadGetPost(slug, locale));
+}
+
+async function loadGetPost(slug: string, locale: Locale) {
+  const now = new Date();
+  const post = await prisma.shopPost.findFirst({
+    where: {
+      slug,
+      status: 'PUBLISHED',
+      OR: [{ publishedAt: null }, { publishedAt: { lte: now } }],
+    },
+    include: {
+      translations: true,
+      voucher: {
+        select: {
+          id: true,
+          code: true,
+          discountType: true,
+          discountValue: true,
+          maxDiscount: true,
+          minOrderValue: true,
+          usageLimit: true,
+          usedCount: true,
+          startAt: true,
+          endAt: true,
+          isActive: true,
+        },
+      },
+    },
+  });
+  if (!post) throw new AppError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết.');
+  const tr =
+    post.translations.find((t) => t.locale === locale) ??
+    post.translations.find((t) => t.locale === 'vi');
+  if (!tr) throw new AppError(404, 'POST_NOT_FOUND', 'Bài viết chưa có nội dung tiếng Việt.');
+  return {
+    id: post.id,
+    slug: post.slug,
+    type: post.type,
+    coverImageUrl: post.coverImageUrl,
+    title: tr.title,
+    excerpt: tr.excerpt,
+    bodyMarkdown: tr.bodyMarkdown,
+    contentLocale: tr.locale,
+    ctaLabel: post.ctaLabel,
+    ctaUrl: post.ctaUrl,
+    publishedAt: post.publishedAt ?? post.createdAt,
+    startsAt: post.startsAt,
+    endsAt: post.endsAt,
+    campaignState: computeCampaignState(post.startsAt, post.endsAt, now),
+    voucher: publicPostVoucher(post.voucher, now),
+    createdAt: post.createdAt,
+    updatedAt: post.updatedAt,
+  };
+}
+
 export function storeConfig() {
   return cachedCatalog('config', loadStoreConfig);
 }
 async function loadStoreConfig() {
   await ensureDefaultStudio();
-  const [settings, categories, banners, studios] = await Promise.all([
+  const now = new Date();
+  const [settings, categories, rawBanners, studios] = await Promise.all([
     prisma.storeSetting.findUnique({ where: { id: 'default' } }),
     prisma.category.findMany({
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
       include: { _count: { select: { products: { where: { isPublished: true } } } } },
     }),
     prisma.banner.findMany({
-      where: { isActive: true },
+      where: {
+        isActive: true,
+        AND: [
+          { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+          { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+        ],
+      },
+      include: {
+        post: { select: { id: true, slug: true, status: true, publishedAt: true } },
+      },
       orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
     }),
     prisma.studio.findMany({
@@ -481,6 +678,17 @@ async function loadStoreConfig() {
       include: { _count: { select: { products: { where: { isPublished: true } } } } },
     }),
   ]);
+  const banners = rawBanners
+    .filter((b) => {
+      if (!b.postId) return true;
+      if (!b.post || b.post.status !== 'PUBLISHED') return false;
+      return !b.post.publishedAt || b.post.publishedAt <= now;
+    })
+    .map(({ post, ...banner }) => ({
+      ...banner,
+      linkUrl: post ? `/tin-tuc/${post.slug}` : banner.linkUrl,
+      postSlug: post?.slug ?? null,
+    }));
   return {
     isMaintenanceMode: settings?.isMaintenanceMode ?? false,
     maintenanceMessage: settings?.maintenanceMessage ?? null,

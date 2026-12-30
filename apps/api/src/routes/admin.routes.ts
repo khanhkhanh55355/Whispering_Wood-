@@ -267,6 +267,20 @@ adminRouter.delete(
   validate(idParams, 'params'),
   asyncHandler(controller.deletePolicy),
 );
+adminRouter.get(
+  '/posts',
+  validate(schema.adminPostsQuery, 'query'),
+  asyncHandler(controller.posts),
+);
+adminRouter.get('/posts/:id', validate(idParams, 'params'), asyncHandler(controller.post));
+adminRouter.post('/posts', validate(schema.postCreateSchema), asyncHandler(controller.createPost));
+adminRouter.patch(
+  '/posts/:id',
+  validate(idParams, 'params'),
+  validate(schema.postPatchSchema),
+  asyncHandler(controller.changePost),
+);
+adminRouter.delete('/posts/:id', validate(idParams, 'params'), asyncHandler(controller.deletePost));
 adminRouter.patch(
   '/reviews/:id',
   validate(idParams, 'params'),

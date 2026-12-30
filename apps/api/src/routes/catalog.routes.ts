@@ -10,7 +10,7 @@ import { lookupRateLimit, reviewRateLimit } from '../middlewares/rateLimit.middl
 import { asyncHandler, validate } from '../middlewares/validate.middleware';
 export const catalogRouter = Router();
 catalogRouter.use(
-  ['/store/config', '/certificates', '/policies', '/products', '/combos'],
+  ['/store/config', '/certificates', '/policies', '/posts', '/products', '/combos'],
   (req, res, next) => {
     const json = res.json.bind(res);
     res.json = (body) => {
@@ -32,6 +32,13 @@ catalogRouter.get(
   validate(schema.slugParams, 'params'),
   validate(schema.localeQuery, 'query'),
   asyncHandler(controller.policy),
+);
+catalogRouter.get('/posts', validate(schema.postsQuery, 'query'), asyncHandler(controller.posts));
+catalogRouter.get(
+  '/posts/:slug',
+  validate(schema.slugParams, 'params'),
+  validate(schema.localeQuery, 'query'),
+  asyncHandler(controller.post),
 );
 catalogRouter.get(
   '/products',

@@ -6,6 +6,7 @@ import {
   catalogPagination,
   certificatesQuery,
   localeQuery,
+  postsQuery,
   productDetailQuery,
 } from '../validators/catalog.schema';
 export async function products(req: Request, res: Response) {
@@ -39,6 +40,16 @@ export async function policy(req: Request, res: Response) {
   res.json({
     success: true,
     data: await service.getPolicy(String(req.params.slug), localeQuery.parse(req.query).locale),
+  });
+}
+export async function posts(req: Request, res: Response) {
+  const q = postsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listPosts(q)) });
+}
+export async function post(req: Request, res: Response) {
+  res.json({
+    success: true,
+    data: await service.getPost(String(req.params.slug), localeQuery.parse(req.query).locale),
   });
 }
 export async function review(req: Request, res: Response) {

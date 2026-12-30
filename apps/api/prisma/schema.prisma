@@ -137,6 +137,20 @@ enum UnmatchedStatus {
   IGNORED
 }
 
+enum ShopPostType {
+  SALE
+  PRE_ORDER
+  RESTOCK
+  NOTICE
+  NEWS
+}
+
+enum ShopPostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 // ============================================================================
 // 1. USERS, AUTH, ADDRESSES & AUDIT
 // ============================================================================
@@ -186,6 +200,7 @@ model User {
   auditLogs         AuditLog[]
   wishlistItems     WishlistItem[]
   backInStockSubs   BackInStockSubscription[]
+  shopPosts         ShopPost[]
 
   @@index([canonicalEmail])
   @@index([isDeleted, deletionScheduledAt])
@@ -654,7 +669,8 @@ model Voucher {
   isActive         Boolean      @default(true)
   createdAt        DateTime     @default(now()) @db.Timestamptz(6)
 
-  orders Order[]
+  orders    Order[]
+  shopPosts ShopPost[]
 
   @@index([isActive, startAt, endAt])
 }
@@ -736,16 +752,63 @@ model PolicyTranslation {
   @@unique([policyPageId, locale])
 }
 
+model ShopPost {
+  id            String         @id @default(uuid()) @db.Uuid
+  slug          String         @unique
+  type          ShopPostType   @default(NEWS)
+  status        ShopPostStatus @default(DRAFT)
+  coverImageUrl String?
+  ctaLabel      String?
+  ctaUrl        String?
+  voucherId     String?        @db.Uuid
+  publishedAt   DateTime?      @db.Timestamptz(6)
+  startsAt      DateTime?      @db.Timestamptz(6)
+  endsAt        DateTime?      @db.Timestamptz(6)
+  authorId      String?        @db.Uuid
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime       @updatedAt @db.Timestamptz(6)
+
+  voucher      Voucher?              @relation(fields: [voucherId], references: [id], onDelete: SetNull)
+  author       User?                 @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  translations ShopPostTranslation[]
+  banners      Banner[]
+
+  @@index([status, publishedAt(sort: Desc), createdAt(sort: Desc)])
+  @@index([type, status, publishedAt(sort: Desc)])
+  @@index([voucherId])
+}
+
+model ShopPostTranslation {
+  id           String @id @default(uuid()) @db.Uuid
+  postId       String @db.Uuid
+  locale       Locale
+  title        String
+  excerpt      String?
+  bodyMarkdown String
+
+  post ShopPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, locale])
+}
+
 model Banner {
-  id           String  @id @default(uuid()) @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
   title        String
   description  String?
   translations Json?
   imageUrl     String
   mobileUrl    String?
   linkUrl      String?
-  sortOrder    Int     @default(0)
-  isActive     Boolean @default(true)
+  postId       String?   @db.Uuid
+  startsAt     DateTime? @db.Timestamptz(6)
+  endsAt       DateTime? @db.Timestamptz(6)
+  sortOrder    Int       @default(0)
+  isActive     Boolean   @default(true)
+
+  post ShopPost? @relation(fields: [postId], references: [id], onDelete: SetNull)
+
+  @@index([isActive, sortOrder])
+  @@index([postId])
 }
 
 model StudioCertificate {

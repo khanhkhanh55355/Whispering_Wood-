@@ -121,6 +121,203 @@ export async function deletePolicy(actor: User, id: string) {
   });
 }
 
+const adminPostInclude = {
+  translations: { orderBy: { locale: 'asc' } },
+  voucher: {
+    select: {
+      id: true,
+      code: true,
+      discountType: true,
+      discountValue: true,
+      maxDiscount: true,
+      minOrderValue: true,
+      startAt: true,
+      endAt: true,
+      isActive: true,
+      usageLimit: true,
+      usedCount: true,
+    },
+  },
+  _count: { select: { banners: { where: { isActive: true } } } },
+} satisfies Prisma.ShopPostInclude;
+
+type AdminPostRow = Prisma.ShopPostGetPayload<{ include: typeof adminPostInclude }>;
+
+function adminPostView({ _count, ...post }: AdminPostRow) {
+  return {
+    ...post,
+    activeBannerCount: _count.banners,
+  };
+}
+
+export async function listAdminPosts(query: z.infer<typeof schema.adminPostsQuery>) {
+  const where: Prisma.ShopPostWhereInput = {
+    ...(query.status ? { status: query.status } : {}),
+    ...(query.type ? { type: query.type } : {}),
+    ...(query.q
+      ? {
+          OR: [
+            { slug: { contains: query.q, mode: 'insensitive' } },
+            {
+              translations: {
+                some: { title: { contains: query.q, mode: 'insensitive' } },
+              },
+            },
+          ],
+        }
+      : {}),
+  };
+  const [rows, total] = await prisma.$transaction([
+    prisma.shopPost.findMany({
+      where,
+      include: adminPostInclude,
+      orderBy: [{ updatedAt: 'desc' }, { createdAt: 'desc' }, { id: 'asc' }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.shopPost.count({ where }),
+  ]);
+  return { data: rows.map(adminPostView), meta: { page: query.page, limit: query.limit, total } };
+}
+
+export async function getAdminPost(id: string) {
+  const post = await prisma.shopPost.findUnique({ where: { id }, include: adminPostInclude });
+  if (!post) throw new AppError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết.');
+  return adminPostView(post);
+}
+
+export async function createPost(actor: User, input: z.infer<typeof schema.postCreateSchema>) {
+  return catalogWrite(async (tx) => {
+    if (input.voucherId) {
+      const voucher = await tx.voucher.findUnique({ where: { id: input.voucherId } });
+      if (!voucher) throw new AppError(404, 'VOUCHER_NOT_FOUND', 'Không tìm thấy mã ưu đãi.');
+    }
+    const { translations, ...scalar } = input;
+    const publishedAt =
+      scalar.status === 'PUBLISHED' && !scalar.publishedAt
+        ? new Date()
+        : (scalar.publishedAt ?? null);
+    const created = await tx.shopPost.create({
+      data: {
+        ...scalar,
+        publishedAt,
+        authorId: actor.id,
+        translations: {
+          create: translations.map((t) => ({
+            locale: t.locale,
+            title: t.title,
+            excerpt: t.excerpt ?? null,
+            bodyMarkdown: t.bodyMarkdown,
+          })),
+        },
+      },
+      include: adminPostInclude,
+    });
+    const view = adminPostView(created);
+    await catalogAudit(tx, actor, 'POST_CREATE', 'ShopPost', created.id, undefined, view);
+    return view;
+  });
+}
+
+export async function updatePost(
+  actor: User,
+  id: string,
+  input: z.infer<typeof schema.postPatchSchema>,
+) {
+  return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "ShopPost" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.shopPost.findUnique({ where: { id }, include: adminPostInclude });
+    if (!before) throw new AppError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết.');
+    if (before.status !== 'DRAFT' && input.slug !== undefined && input.slug !== before.slug) {
+      throw new AppError(
+        409,
+        'POST_SLUG_LOCKED',
+        'Không thể đổi đường dẫn (slug) sau khi bài viết đã xuất bản.',
+      );
+    }
+    const nextStartsAt = input.startsAt === undefined ? before.startsAt : input.startsAt;
+    const nextEndsAt = input.endsAt === undefined ? before.endsAt : input.endsAt;
+    if (nextStartsAt && nextEndsAt && nextEndsAt <= nextStartsAt) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu.');
+    }
+    if (input.voucherId) {
+      const voucher = await tx.voucher.findUnique({ where: { id: input.voucherId } });
+      if (!voucher) throw new AppError(404, 'VOUCHER_NOT_FOUND', 'Không tìm thấy mã ưu đãi.');
+    }
+    const { translations, ...scalar } = input;
+    const nextStatus = scalar.status ?? before.status;
+    const nextPublishedAt =
+      scalar.publishedAt !== undefined
+        ? scalar.publishedAt
+        : nextStatus === 'PUBLISHED' && !before.publishedAt
+          ? new Date()
+          : before.publishedAt;
+    await tx.shopPost.update({
+      where: { id },
+      data: {
+        ...scalar,
+        publishedAt: nextPublishedAt,
+      },
+    });
+    if (translations !== undefined) {
+      const keepLocales = translations.map((t) => t.locale);
+      await tx.shopPostTranslation.deleteMany({
+        where: { postId: id, locale: { notIn: keepLocales } },
+      });
+      for (const t of translations) {
+        await tx.shopPostTranslation.upsert({
+          where: { postId_locale: { postId: id, locale: t.locale } },
+          create: {
+            postId: id,
+            locale: t.locale,
+            title: t.title,
+            excerpt: t.excerpt ?? null,
+            bodyMarkdown: t.bodyMarkdown,
+          },
+          update: {
+            title: t.title,
+            excerpt: t.excerpt ?? null,
+            bodyMarkdown: t.bodyMarkdown,
+          },
+        });
+      }
+    }
+    const after = await tx.shopPost.findUniqueOrThrow({ where: { id }, include: adminPostInclude });
+    const afterView = adminPostView(after);
+    await catalogAudit(tx, actor, 'POST_UPDATE', 'ShopPost', id, adminPostView(before), afterView);
+    return afterView;
+  });
+}
+
+export async function deletePost(actor: User, id: string) {
+  return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM "ShopPost" WHERE id = ${id}::uuid FOR UPDATE`;
+    const before = await tx.shopPost.findUnique({ where: { id }, include: adminPostInclude });
+    if (!before) throw new AppError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết.');
+    const linkedBanners = await tx.banner.findMany({
+      where: { postId: id },
+      select: { id: true, linkUrl: true },
+    });
+    if (linkedBanners.length) {
+      await tx.banner.updateMany({
+        where: { postId: id },
+        data: { isActive: false, postId: null, linkUrl: null },
+      });
+    }
+    await tx.shopPost.delete({ where: { id } });
+    await catalogAudit(
+      tx,
+      actor,
+      'POST_DELETE',
+      'ShopPost',
+      id,
+      adminPostView(before),
+      linkedBanners.length ? { deactivatedBannerIds: linkedBanners.map((b) => b.id) } : undefined,
+    );
+    return null;
+  });
+}
+
 export const getSettings = () =>
   prisma.storeSetting.upsert({ where: { id: 'default' }, create: { id: 'default' }, update: {} });
 

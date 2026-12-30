@@ -4,12 +4,34 @@ import type { Locale } from '@/types/common.types';
 export const BANNER_TRANSLATION_LOCALES = ['en', 'zh', 'ko'] as const;
 export type BannerTranslationLocale = (typeof BANNER_TRANSLATION_LOCALES)[number];
 
-export function activeHeroBanners(banners?: readonly Banner[] | null): Banner[] {
+export function bannerScheduleState(
+  banner: Pick<Banner, 'isActive' | 'startsAt' | 'endsAt'>,
+  nowMs = Date.now(),
+): 'INACTIVE' | 'SCHEDULED' | 'EXPIRED' | 'ACTIVE' {
+  if (!banner.isActive) return 'INACTIVE';
+  if (banner.startsAt) {
+    const startMs = Date.parse(banner.startsAt);
+    if (!Number.isNaN(startMs) && startMs > nowMs) return 'SCHEDULED';
+  }
+  if (banner.endsAt) {
+    const endMs = Date.parse(banner.endsAt);
+    if (!Number.isNaN(endMs) && endMs <= nowMs) return 'EXPIRED';
+  }
+  return 'ACTIVE';
+}
+
+export function activeHeroBanners(banners?: readonly Banner[] | null, nowMs = Date.now()): Banner[] {
   if (!banners?.length) return [];
   return banners
-    .filter((banner) => banner.isActive)
+    .filter((banner) => bannerScheduleState(banner, nowMs) === 'ACTIVE')
     .slice()
     .sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
+}
+
+export function isNewsHeroBanner(banner?: Pick<Banner, 'postSlug' | 'linkUrl'> | null): boolean {
+  if (!banner) return false;
+  if (banner.postSlug) return true;
+  return Boolean(banner.linkUrl && /^\/tin-tuc(?:\/|$)/.test(banner.linkUrl.trim()));
 }
 
 export function resolveBannerText(

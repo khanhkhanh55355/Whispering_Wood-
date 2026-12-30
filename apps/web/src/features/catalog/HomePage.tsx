@@ -15,7 +15,7 @@ import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { DeckGridFixture } from '@/components/ui/SkeletonFixtures';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { StudioCertificatesSection } from '@/components/store/StudioCertificatesSection';
-import { activeHeroBanners, resolveBannerText, safeHeroHref } from './heroBanner';
+import { activeHeroBanners, isNewsHeroBanner, resolveBannerText, safeHeroHref } from './heroBanner';
 import { selectForestPicks } from './luxuryHelpers';
 import type { Product, StoreConfig, StudioCertificate } from '@/types/catalog.types';
 
@@ -211,8 +211,25 @@ export function HomePage({
                   {slideCopy ? (slideCopy.description ?? '') : t('heroIntro')}
                 </p>
                 <div className="ww-actions">
-                  <Link className="ww-button" href="/san-pham">{t('exploreDecks')} ↗</Link>
-                  <Link className="ww-button" data-variant="secondary" href="/tra-cuu-don">{t('lookup')}</Link>
+                  {activeSlide && slideLink ? (
+                    <>
+                      {slideLink.external ? (
+                        <a className="ww-button" href={slideLink.href} target="_blank" rel="noopener noreferrer">
+                          {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
+                        </a>
+                      ) : (
+                        <Link className="ww-button" href={slideLink.href}>
+                          {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
+                        </Link>
+                      )}
+                      <Link className="ww-button" data-variant="secondary" href="/san-pham">{t('exploreDecks')}</Link>
+                    </>
+                  ) : (
+                    <>
+                      <Link className="ww-button" href="/san-pham">{t('exploreDecks')} ↗</Link>
+                      <Link className="ww-button" data-variant="secondary" href="/tra-cuu-don">{t('lookup')}</Link>
+                    </>
+                  )}
                 </div>
               </div>
             </div>

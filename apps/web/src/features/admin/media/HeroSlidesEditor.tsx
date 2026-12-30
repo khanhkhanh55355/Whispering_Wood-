@@ -1,22 +1,48 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
 import { adminApi } from "@/lib/api/admin.api";
+import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
 import { useAdminResource } from "../useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
-import { ErpState, StatusBadge } from "@/components/admin/ErpUi";
+import { ErpState, StatusBadge, type StatusTone } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { emitToast } from "@/lib/toast";
+import { bannerScheduleState } from "@/features/catalog/heroBanner";
+import { formatNewsDateTime } from "@/features/news/newsHelpers";
 import type { Banner } from "@/types/catalog.types";
 import { HeroSlideForm } from "./HeroSlideForm";
 
-export function HeroSlidesEditor() {
-  const { t: copy } = useLocale();
+export function HeroSlidesEditor({
+  initialPostId,
+  onClearInitialPost,
+}: {
+  initialPostId?: string | null;
+  onClearInitialPost?: () => void;
+} = {}) {
+  const { t: copy, locale } = useLocale();
   const banners = useAdminResource(() => adminApi.list("banners", { limit: 100 }), "banners");
-  const [selected, setSelected] = useState<Banner | "new" | null>(null);
+  const [selected, setSelected] = useState<Banner | "new" | null>(() =>
+    initialPostId ? "new" : null,
+  );
   const quickForm = useAuthForm();
 
+  useEffect(() => {
+    if (initialPostId) setSelected("new");
+  }, [initialPostId]);
+
   const list = banners.data?.data ?? [];
+
+  const renderScheduleBadge = (banner: Banner) => {
+    const state = bannerScheduleState(banner);
+    const map: Record<typeof state, { label: string; tone: StatusTone }> = {
+      ACTIVE: { label: copy("erpHeroScheduleActive"), tone: "celestial" },
+      SCHEDULED: { label: copy("erpHeroScheduleScheduled"), tone: "gold" },
+      EXPIRED: { label: copy("erpHeroScheduleExpired"), tone: "rose" },
+      INACTIVE: { label: copy("erp239"), tone: "rose" },
+    };
+    return <StatusBadge tone={map[state].tone}>{map[state].label}</StatusBadge>;
+  };
 
   return (
     <div className="erp-panel erp-form">
@@ -54,13 +80,23 @@ export function HeroSlidesEditor() {
                       <div>
                         <strong>{banner.title}</strong>
                         {banner.description && <p className="ww-muted">{banner.description}</p>}
+                        {banner.postSlug && (
+                          <small className="ww-muted">
+                            {copy("erpHeroLinkedPostBadge")}: {banner.postTitle || `/tin-tuc/${banner.postSlug}`}
+                          </small>
+                        )}
                       </div>
                     </div>
                   </td>
                   <td>
-                    <StatusBadge tone={banner.isActive ? "celestial" : "rose"}>
-                      {banner.isActive ? copy("erp238") : copy("erp239")}
-                    </StatusBadge>
+                    <div className="erp-status-stack">
+                      {renderScheduleBadge(banner)}
+                      {banner.endsAt && (
+                        <small className="ww-muted tabular-nums">
+                          → {formatNewsDateTime(banner.endsAt, locale)}
+                        </small>
+                      )}
+                    </div>
                   </td>
                   <td>
                     <div className="erp-actions">
@@ -75,6 +111,7 @@ export function HeroSlidesEditor() {
                             await adminApi.updateBanner(banner.id, {
                               isActive: !banner.isActive,
                             });
+                            invalidateStoreConfig();
                             banners.retry();
                             quickForm.setSuccess(copy("heroSlideSaved"));
                             emitToast({ message: copy("heroSlideSaved"), tone: "celestial" });
@@ -94,8 +131,9 @@ export function HeroSlidesEditor() {
       )}
       {selected && (
         <HeroSlideForm
-          key={selected === "new" ? "new" : selected.id}
+          key={selected === "new" ? `new:${initialPostId ?? ""}` : selected.id}
           banner={selected}
+          initialPostId={selected === "new" ? initialPostId : null}
           defaultSortOrder={
             selected === "new"
               ? list.length
@@ -103,9 +141,13 @@ export function HeroSlidesEditor() {
                 : 0
               : selected.sortOrder
           }
-          close={() => setSelected(null)}
+          close={() => {
+            setSelected(null);
+            onClearInitialPost?.();
+          }}
           saved={(message) => {
             setSelected(null);
+            onClearInitialPost?.();
             banners.retry();
             quickForm.setSuccess(message);
             emitToast({ message, tone: "celestial" });

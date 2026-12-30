@@ -19,6 +19,8 @@ const models = new Set([
   'Combo',
   'ComboItem',
   'Banner',
+  'ShopPost',
+  'ShopPostTranslation',
   'StudioCertificate',
   'PolicyPage',
   'PolicyTranslation',

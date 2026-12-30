@@ -294,13 +294,13 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
   await expect(heroLinks.nth(1)).toHaveText('Tra cứu đơn');
   await expect(heroLinks.nth(1)).toHaveAttribute('href', '/tra-cuu-don');
 
-  // 3. Header structure: Home, Products, Contact, Order Lookup, Search on left; brand + gold subtitle center; compact locale + icon cart right
+  // 3. Header structure: Home, Products, News, Order Lookup, Search on left; brand + gold subtitle center; compact locale + icon cart right
   await expect(page.locator('.ww-nav > a, .ww-nav > .ww-nav-item > button')).toHaveCount(4);
   await expect(page.locator('.ww-navigation > button[aria-controls="store-search"]')).toHaveCount(1);
-  const contactBox = (await page.locator('button[aria-controls="nav-contact-menu"]').boundingBox())!;
+  const newsBox = (await page.locator('.ww-nav a[href="/tin-tuc"]').boundingBox())!;
   const lookupNavBox = (await page.locator('.ww-nav a[href="/tra-cuu-don"]').boundingBox())!;
   const searchBtnBox = (await page.locator('button[aria-controls="store-search"]').boundingBox())!;
-  expect(lookupNavBox.x).toBeGreaterThan(contactBox.x);
+  expect(lookupNavBox.x).toBeGreaterThan(newsBox.x);
   expect(lookupNavBox.x + lookupNavBox.width).toBeLessThanOrEqual(searchBtnBox.x + 1);
   await expect(page.locator('.ww-brand-title')).toHaveText('WHISPERING WOODS');
   await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng Thì Thầm');
@@ -324,20 +324,12 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
   await expect(homeLink).toHaveCSS('color', goldColor);
   await expect(page.locator('.ww-brand-subtitle')).toHaveCSS('color', goldColor);
 
-  // Contact dropdown contents (plain text phone & email + clickable Fanpage CTA) + Esc keyboard close
-  const contactBtn = page.locator('button[aria-controls="nav-contact-menu"]');
-  await contactBtn.click();
-  const contactMenu = page.locator('#nav-contact-menu');
-  await expect(contactMenu).toBeVisible();
-  await expect(contactMenu).toContainText('091 704 05 48');
-  await expect(contactMenu).toContainText('whisperingwoods291225@gmail.com');
-  await expect(contactMenu.locator('a[href^="tel:"], a[href^="mailto:"]')).toHaveCount(0);
-  const fbLink = contactMenu.locator('a[href="https://m.me/test-shop"]');
-  await expect(fbLink).toHaveAttribute('target', '_blank');
-  await expect(fbLink).toHaveAttribute('rel', 'noopener noreferrer');
-  await page.keyboard.press('Escape');
-  await expect(contactMenu).toHaveCount(0);
-  await expect(contactBtn).toBeFocused();
+  // News nav is a direct link (no dropdown) and Footer retains Hotline, Email & Fanpage CTA
+  await expect(page.locator('button[aria-controls="nav-contact-menu"]')).toHaveCount(0);
+  await expect(page.locator('.ww-nav a[href="/tin-tuc"]')).toHaveText('Tin tức');
+  const footerFbLink = page.locator('footer a[href="https://m.me/test-shop"]');
+  await expect(footerFbLink).toHaveAttribute('target', '_blank');
+  await expect(footerFbLink).toHaveAttribute('rel', 'noopener noreferrer');
 
   // Products dropdown: 7 items, navigate to Oracle and verify active gold + dynamic H1 + no numbered eyebrow
   const productsBtn = page.locator('button[aria-controls="nav-products-menu"]');

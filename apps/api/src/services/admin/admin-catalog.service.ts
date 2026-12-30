@@ -14,6 +14,7 @@ import {
   disableUnavailableHighlights,
 } from '.././catalog.service';
 import { catalogAudit, catalogWrite, lockProduct, validatePublication } from './admin-shared';
+import { adminBannerInclude, adminBannerView } from './admin-marketing.service';
 
 export async function adminProduct(id: string) {
   const product = await prisma.product.findUnique({ where: { id }, include: productInclude });
@@ -390,10 +391,14 @@ export async function listCatalogResource(resource: CatalogResource, page: numbe
     }
     case 'banners': {
       const [rows, total] = await prisma.$transaction([
-        prisma.banner.findMany({ ...paging, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] }),
+        prisma.banner.findMany({
+          ...paging,
+          include: adminBannerInclude,
+          orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        }),
         prisma.banner.count(),
       ]);
-      return { data: rows, meta: { page, limit, total } };
+      return { data: rows.map(adminBannerView), meta: { page, limit, total } };
     }
     case 'certificates': {
       const [rows, total] = await prisma.$transaction([
@@ -451,7 +456,9 @@ export async function getCatalogResource(resource: CatalogResource, id: string) 
     resource === 'vouchers'
       ? await prisma.voucher.findUnique({ where: { id } })
       : resource === 'banners'
-        ? await prisma.banner.findUnique({ where: { id } })
+        ? await prisma.banner
+            .findUnique({ where: { id }, include: adminBannerInclude })
+            .then((row) => (row ? adminBannerView(row) : null))
         : resource === 'certificates'
           ? await prisma.studioCertificate.findUnique({
               where: { id },
@@ -476,7 +483,7 @@ export async function deleteCategory(): Promise<never> {
 }
 
 export async function signAdminMedia(input: {
-  scope?: 'product' | 'banner' | 'category' | 'certificate';
+  scope?: 'product' | 'banner' | 'category' | 'certificate' | 'post';
   productId?: string;
   mimeType: string;
   sizeBytes: number;
@@ -486,6 +493,7 @@ export async function signAdminMedia(input: {
   if (scope === 'banner') folder = 'whispering/banners';
   else if (scope === 'category') folder = 'whispering/categories';
   else if (scope === 'certificate') folder = 'whispering/certificates';
+  else if (scope === 'post') folder = 'whispering/posts';
   else {
     if (input.productId && !(await prisma.product.findUnique({ where: { id: input.productId } })))
       throw new AppError(404, 'PRODUCT_NOT_FOUND', 'Không tìm thấy sản phẩm.');

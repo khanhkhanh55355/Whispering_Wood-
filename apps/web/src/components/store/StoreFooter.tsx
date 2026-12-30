@@ -2,12 +2,15 @@
 import { Fragment } from "react";
 import Link from "next/link";
 import { MANDATORY_POLICY_LINKS } from "@/features/catalog/policyLinks";
-import { SHOP_EMAIL, SHOP_PHONE_DISPLAY } from "./StoreNavigationBar";
+import { SHOP_EMAIL, SHOP_FANPAGE_URL, SHOP_PHONE_DISPLAY } from "./StoreNavigationBar";
 import type { StoreShellContext } from "./useStoreShell";
 
 const SHOP_PHONE_HREF = `tel:${SHOP_PHONE_DISPLAY.replace(/\s+/g, "")}`;
 
-export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
+export function StoreFooter({
+  t,
+  messengerUrl,
+}: Pick<StoreShellContext, "t"> & { messengerUrl?: string | null }) {
   return (
     <footer className="ww-footer">
       <div className="ww-footer-minimal">
@@ -74,6 +77,18 @@ export function StoreFooter({ t }: Pick<StoreShellContext, "t">) {
             </span>
             <span className="ww-footer-contact-piece">
               Email: <a href={`mailto:${SHOP_EMAIL}`}>{SHOP_EMAIL}</a>
+            </span>
+            <span className="ww-footer-sep" aria-hidden="true">
+              {" · "}
+            </span>
+            <span className="ww-footer-contact-piece">
+              <a
+                href={messengerUrl || SHOP_FANPAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t("contactFanpage")} ↗
+              </a>
             </span>
           </p>
         </address>

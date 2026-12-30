@@ -2,10 +2,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, Mail, Phone } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { CATEGORY_NAV_ITEMS, resolveCategoryItem } from "@/features/catalog/categoryNav";
-import { useStoreConfig } from "@/features/catalog/useStoreConfig";
 import { getDictionary, type MessageKey } from "@/lib/i18n";
 
 export const UTILITY_TICKER_KEYS: readonly MessageKey[] = [
@@ -21,7 +20,7 @@ export const SHOP_EMAIL = "whisperingwoods291225@gmail.com";
 
 export const SHOP_FANPAGE_URL = "https://www.facebook.com/profile.php?id=61585799369758";
 
-export type OpenMenu = "products" | "contact" | null;
+export type OpenMenu = "products" | null;
 
 export function StoreNavigationBar({
   pathname,
@@ -33,11 +32,9 @@ export function StoreNavigationBar({
   onNavigate?: () => void;
 }) {
   const { t, locale } = useLocale();
-  const { config } = useStoreConfig();
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   const navRef = useRef<HTMLDivElement>(null);
   const productsBtnRef = useRef<HTMLButtonElement>(null);
-  const contactBtnRef = useRef<HTMLButtonElement>(null);
   const nav = getDictionary(locale).nav;
 
   const isHome = pathname === "/";
@@ -46,6 +43,7 @@ export function StoreNavigationBar({
   const isCombo = pathname === "/combo" || pathname.startsWith("/combo/");
   const isProductsSection = isCatalog || isProductDetail || isCombo;
   const isCertificates = pathname === "/chung-nhan";
+  const isNews = pathname === "/tin-tuc" || pathname.startsWith("/tin-tuc/");
   const isLookup = pathname === "/tra-cuu-don";
 
   useEffect(() => {
@@ -61,9 +59,8 @@ export function StoreNavigationBar({
     };
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        const trigger = openMenu === "products" ? productsBtnRef.current : contactBtnRef.current;
         setOpenMenu(null);
-        trigger?.focus();
+        productsBtnRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", onPointerDown);
@@ -201,49 +198,18 @@ export function StoreNavigationBar({
           {t("lookup")}
         </Link>
 
-        <div className="ww-nav-item">
-          <button
-            ref={contactBtnRef}
-            type="button"
-            className="ww-nav-trigger"
-            aria-expanded={openMenu === "contact"}
-            aria-haspopup="true"
-            aria-controls="nav-contact-menu"
-            onClick={() => setOpenMenu((current) => (current === "contact" ? null : "contact"))}
-          >
-            <span>{t("contactNav")}</span>
-            <ChevronDown className="ww-nav-chevron" size={14} aria-hidden="true" />
-          </button>
-          {openMenu === "contact" && (
-            <div
-              id="nav-contact-menu"
-              className="ww-nav-dropdown ww-nav-dropdown--contact"
-              role="region"
-              aria-label={t("contactNav")}
-            >
-              <div className="ww-nav-contact-row tabular-nums">
-                <Phone size={15} aria-hidden="true" />
-                <span>{SHOP_PHONE_DISPLAY}</span>
-              </div>
-              <div className="ww-nav-contact-row">
-                <Mail size={15} aria-hidden="true" />
-                <span>{SHOP_EMAIL}</span>
-              </div>
-              <a
-                className="ww-button ww-nav-contact-cta"
-                href={config?.messengerPageUrl || SHOP_FANPAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => {
-                  setOpenMenu(null);
-                  onNavigate?.();
-                }}
-              >
-                {t("contactFanpage")} ↗
-              </a>
-            </div>
-          )}
-        </div>
+        <Link
+          href="/tin-tuc"
+          className="ww-nav-link"
+          data-active={isNews ? "true" : undefined}
+          aria-current={isNews ? "page" : undefined}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
+        >
+          {t("newsNav")}
+        </Link>
       </nav>
     </div>
   );

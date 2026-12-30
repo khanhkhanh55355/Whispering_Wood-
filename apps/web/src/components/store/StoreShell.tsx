@@ -115,7 +115,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
         {children}
       </div>
 
-      <StoreFooter t={t} />
+      <StoreFooter t={t} messengerUrl={config?.messengerPageUrl} />
 
       {cartDrawerOpen && <CartDrawer open onClose={() => setCartDrawerOpen(false)} />}
       <FloatingLiveChatWidget messengerUrl={config?.messengerPageUrl} />

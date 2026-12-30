@@ -64,7 +64,8 @@ import {
   localeSchema,
   paginationSchema,
 } from './auth.schema';
-import { cloudinaryUrl } from './catalog.schema';
+import { catalogPagination, cloudinaryUrl, shopPostTypeSchema } from './catalog.schema';
+import { sanitizeSearchQuery } from '../lib/canonical';
 export const adminOrderQuery = paginationSchema
   .extend({
     q: z.string().trim().max(255).optional(),
@@ -294,7 +295,7 @@ const bannerTranslationsSchema = z
     for (const loc of ['en', 'zh', 'ko'] as const) if (v[loc]) out[loc] = v[loc];
     return Object.keys(out).length ? out : null;
   });
-export const bannerSchema = z
+const bannerFields = z
   .object({
     title: text,
     description: z
@@ -308,11 +309,31 @@ export const bannerSchema = z
     imageUrl: cloudinaryUrl,
     mobileUrl: cloudinaryUrl.nullable().optional(),
     linkUrl: linkUrl.nullable().optional(),
+    postId: z.string().uuid().nullable().optional(),
+    startsAt: dateTime.nullable().optional(),
+    endsAt: dateTime.nullable().optional(),
     sortOrder: int.optional(),
     isActive: z.boolean().optional(),
   })
   .strict();
-export const bannerPatchSchema = bannerSchema.partial();
+export const bannerSchema = bannerFields.superRefine((v, ctx) => {
+  if (v.startsAt && v.endsAt && v.endsAt <= v.startsAt) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endsAt'],
+      message: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    });
+  }
+});
+export const bannerPatchSchema = bannerFields.partial().superRefine((v, ctx) => {
+  if (v.startsAt && v.endsAt && v.endsAt <= v.startsAt) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endsAt'],
+      message: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    });
+  }
+});
 const certificateDateSchema = z.union([
   z.date(),
   z
@@ -344,7 +365,7 @@ export const adminMediaSignSchema = z
   .object({
     mimeType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm']),
     sizeBytes: z.number().int().positive().max(2147483647),
-    scope: z.enum(['product', 'banner', 'category', 'certificate']).default('product'),
+    scope: z.enum(['product', 'banner', 'category', 'certificate', 'post']).default('product'),
     productId: z.string().uuid().optional(),
   })
   .strict()
@@ -359,7 +380,7 @@ export const adminMediaSignSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['mimeType'],
-        message: 'Banner, danh mục và chứng nhận chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
+        message: 'Banner, danh mục, chứng nhận và tin tức chỉ hỗ trợ ảnh JPG, PNG hoặc WebP.',
       });
     const maxBytes = (v.mimeType.startsWith('video/') ? 50 : 10) * 1024 * 1024;
     if (v.sizeBytes > maxBytes)
@@ -518,3 +539,75 @@ export const studioSchema = z
 export const studioPatchSchema = studioSchema
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Cần thông tin cập nhật');
+
+export const shopPostStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+export const adminPostsQuery = catalogPagination.extend({
+  status: shopPostStatusSchema.optional(),
+  type: shopPostTypeSchema.optional(),
+  q: z.string().transform(sanitizeSearchQuery).optional(),
+});
+export const postTranslationSchema = z
+  .object({
+    locale: localeSchema,
+    title: text,
+    excerpt: z
+      .string()
+      .trim()
+      .max(600)
+      .nullable()
+      .optional()
+      .transform((v) => (v === '' ? null : v)),
+    bodyMarkdown: z.string().trim().min(1).max(200000),
+  })
+  .strict();
+const postTranslationsArray = z
+  .array(postTranslationSchema)
+  .min(1)
+  .max(4)
+  .refine(
+    (rows) => new Set(rows.map((r) => r.locale)).size === rows.length,
+    'Ngôn ngữ bài viết bị trùng.',
+  )
+  .refine((rows) => rows.some((r) => r.locale === 'vi'), 'Bài viết bắt buộc có bản tiếng Việt.');
+const postFields = z
+  .object({
+    slug,
+    type: shopPostTypeSchema.optional(),
+    status: shopPostStatusSchema.optional(),
+    coverImageUrl: cloudinaryUrl.nullable().optional(),
+    ctaLabel: z
+      .string()
+      .trim()
+      .max(120)
+      .nullable()
+      .optional()
+      .transform((v) => (v === '' ? null : v)),
+    ctaUrl: linkUrl.nullable().optional(),
+    voucherId: z.string().uuid().nullable().optional(),
+    publishedAt: dateTime.nullable().optional(),
+    startsAt: dateTime.nullable().optional(),
+    endsAt: dateTime.nullable().optional(),
+    translations: postTranslationsArray,
+  })
+  .strict();
+export const postCreateSchema = postFields.superRefine((v, ctx) => {
+  if (v.startsAt && v.endsAt && v.endsAt <= v.startsAt) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['endsAt'],
+      message: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+    });
+  }
+});
+export const postPatchSchema = postFields
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Cần thông tin cập nhật.')
+  .superRefine((v, ctx) => {
+    if (v.startsAt && v.endsAt && v.endsAt <= v.startsAt) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['endsAt'],
+        message: 'Thời gian kết thúc phải sau thời gian bắt đầu.',
+      });
+    }
+  });

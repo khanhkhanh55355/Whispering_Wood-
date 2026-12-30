@@ -33,6 +33,7 @@ export function errorText(locale: Locale, error: Error | null | undefined) {
     TOTP_REQUIRED: 'erpTotpRequired', AUTH_INVALID_TOTP: 'erpTotpInvalid', TOTP_SELF_RESET_FORBIDDEN: 'erpTotpSelfResetError',
     TOTP_SETUP_REQUIRED: 'erpTotpMandatoryNotice', STEP_UP_TOTP_REQUIRED: 'erpStepUpHint',
     TICKET_WINDOW_EXPIRED_24H: 'ticketExpired',
+    POST_SLUG_LOCKED: 'newsSlugLocked',
   };
   if (specific[code]) return translate(locale, specific[code]);
   if (code === 'NETWORK_ERROR') key = 'networkError';

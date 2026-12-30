@@ -4,6 +4,7 @@ import { analytics as readAnalytics } from '../services/analytics.service';
 import {
   analyticsQuerySchema,
   adminOrderQuery,
+  adminPostsQuery,
   exportQuerySchema,
 } from '../validators/admin.schema';
 export async function analytics(req: Request, res: Response) {
@@ -290,6 +291,27 @@ export async function deletePolicy(req: Request, res: Response) {
   res
     .status(200)
     .json({ success: true, data: await service.deletePolicy(req.user!, String(req.params.id)) });
+}
+export async function posts(req: Request, res: Response) {
+  const q = adminPostsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAdminPosts(q)) });
+}
+export async function post(req: Request, res: Response) {
+  res.json({ success: true, data: await service.getAdminPost(String(req.params.id)) });
+}
+export async function createPost(req: Request, res: Response) {
+  res.status(201).json({ success: true, data: await service.createPost(req.user!, req.body) });
+}
+export async function changePost(req: Request, res: Response) {
+  res.status(200).json({
+    success: true,
+    data: await service.updatePost(req.user!, String(req.params.id), req.body),
+  });
+}
+export async function deletePost(req: Request, res: Response) {
+  res
+    .status(200)
+    .json({ success: true, data: await service.deletePost(req.user!, String(req.params.id)) });
 }
 export async function saveSettings(req: Request, res: Response) {
   res.status(200).json({ success: true, data: await service.saveSettings(req.user!, req.body) });

@@ -35,6 +35,12 @@ const studioFilterSchema = z
 export const certificatesQuery = z.object({
   studio: studioFilterSchema.optional(),
 });
+export const shopPostTypeSchema = z.enum(['SALE', 'PRE_ORDER', 'RESTOCK', 'NOTICE', 'NEWS']);
+export const postsQuery = catalogPagination.extend({
+  locale: localeSchema.default('vi'),
+  type: shopPostTypeSchema.optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
 export const catalogQuery = catalogPagination
   .extend({
     locale: localeSchema.default('vi'),

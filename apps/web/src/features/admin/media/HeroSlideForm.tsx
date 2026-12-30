@@ -1,7 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
 import { adminApi } from "@/lib/api/admin.api";
+import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
+import { useAdminResource } from "../useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
@@ -20,17 +22,20 @@ import {
   resolveBannerText,
   type BannerTranslationLocale,
 } from "@/features/catalog/heroBanner";
-import type { Banner, BannerInput } from "@/types/catalog.types";
+import { isoToLocalDateTimeInput, localDateTimeInputToIso } from "@/features/news/newsHelpers";
+import type { AdminShopPost, Banner, BannerInput } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
 import { uploadScopedImage } from "./uploadScopedImage";
 
 export function HeroSlideForm({
   banner,
+  initialPostId,
   defaultSortOrder,
   close,
   saved,
 }: {
   banner: Banner | "new";
+  initialPostId?: string | null;
   defaultSortOrder: number;
   close: () => void;
   saved: (message: string) => void;
@@ -38,12 +43,19 @@ export function HeroSlideForm({
   const { t: copy, label } = useLocale();
   const current = banner === "new" ? undefined : banner;
   const form = useAuthForm();
+  const publishedPosts = useAdminResource(
+    () => adminApi.posts({ status: "PUBLISHED", limit: 100 }),
+    "hero-published-posts",
+  );
 
   const [title, setTitle] = useState(current?.title ?? "");
   const [description, setDescription] = useState(current?.description ?? "");
   const [imageUrl, setImageUrl] = useState(current?.imageUrl ?? "");
   const [mobileUrl, setMobileUrl] = useState(current?.mobileUrl ?? "");
-  const [linkUrl, setLinkUrl] = useState(current?.linkUrl ?? "");
+  const [postId, setPostId] = useState(current?.postId ?? initialPostId ?? "");
+  const [linkUrl, setLinkUrl] = useState(current?.postId ? "" : (current?.linkUrl ?? ""));
+  const [startsAt, setStartsAt] = useState(isoToLocalDateTimeInput(current?.startsAt));
+  const [endsAt, setEndsAt] = useState(isoToLocalDateTimeInput(current?.endsAt));
   const [sortOrder, setSortOrder] = useState(String(defaultSortOrder));
   const [isActive, setIsActive] = useState(current?.isActive ?? true);
   const [translationLocale, setTranslationLocale] = useState<BannerTranslationLocale>("en");
@@ -66,6 +78,41 @@ export function HeroSlideForm({
   });
   const [uploading, setUploading] = useState<"desktop" | "mobile" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const autoFilledRef = useRef(false);
+
+  const postsList = publishedPosts.data?.data ?? [];
+  const selectedPost = postId ? postsList.find((item) => item.id === postId) : undefined;
+
+  const fillFromPost = (post: AdminShopPost) => {
+    const byLocale = new Map(post.translations.map((tr) => [tr.locale, tr]));
+    const vi = byLocale.get("vi");
+    if (vi?.title) setTitle(vi.title);
+    if (vi?.excerpt) setDescription(vi.excerpt);
+    if (post.coverImageUrl) setImageUrl(post.coverImageUrl);
+    if (post.startsAt) setStartsAt(isoToLocalDateTimeInput(post.startsAt));
+    if (post.endsAt) setEndsAt(isoToLocalDateTimeInput(post.endsAt));
+    setTranslations({
+      en: {
+        title: byLocale.get("en")?.title ?? "",
+        description: byLocale.get("en")?.excerpt ?? "",
+      },
+      zh: {
+        title: byLocale.get("zh")?.title ?? "",
+        description: byLocale.get("zh")?.excerpt ?? "",
+      },
+      ko: {
+        title: byLocale.get("ko")?.title ?? "",
+        description: byLocale.get("ko")?.excerpt ?? "",
+      },
+    });
+  };
+
+  useEffect(() => {
+    if (!current && initialPostId && selectedPost && !autoFilledRef.current) {
+      autoFilledRef.current = true;
+      fillFromPost(selectedPost);
+    }
+  }, [current, initialPostId, selectedPost]);
 
   const previewCopy = resolveBannerText(
     {
@@ -109,9 +156,15 @@ export function HeroSlideForm({
           const cleanMobile = mobileUrl.trim() || null;
           if (cleanMobile && !isValidCloudinaryUrl(cleanMobile))
             failValidation("Ảnh mobile phải là URL HTTPS từ res.cloudinary.com.");
-          const cleanLink = linkUrl.trim() || null;
+          const cleanPostId = postId.trim() || null;
+          const cleanLink = cleanPostId ? null : linkUrl.trim() || null;
           if (cleanLink && !isValidLinkUrl(cleanLink))
             failValidation("Đường dẫn nút phải bắt đầu bằng / hoặc https://.");
+          const isoStartsAt = localDateTimeInputToIso(startsAt);
+          const isoEndsAt = localDateTimeInputToIso(endsAt);
+          if (isoStartsAt && isoEndsAt && Date.parse(isoEndsAt) <= Date.parse(isoStartsAt)) {
+            failValidation("Thời gian tự gỡ khỏi Hero phải sau thời gian bắt đầu.");
+          }
           const parsedOrder = Number(sortOrder);
           if (!Number.isInteger(parsedOrder) || parsedOrder < 0 || parsedOrder > MAX_INT)
             failValidation(`Thứ tự hiển thị phải là số nguyên từ 0 đến ${MAX_INT}.`);
@@ -122,11 +175,15 @@ export function HeroSlideForm({
             imageUrl: cleanImage,
             mobileUrl: cleanMobile,
             linkUrl: cleanLink,
+            postId: cleanPostId,
+            startsAt: isoStartsAt,
+            endsAt: isoEndsAt,
             sortOrder: parsedOrder,
             isActive,
           };
           if (current) await adminApi.updateBanner(current.id, payload);
           else await adminApi.createBanner(payload);
+          invalidateStoreConfig();
           saved(copy("heroSlideSaved"));
         });
       }}
@@ -242,15 +299,60 @@ export function HeroSlideForm({
         </div>
       </div>
 
+      <div className="erp-panel erp-form">
+        <label>
+          {copy("erpHeroLinkPost")}
+          <select
+            className="ww-input"
+            name="heroPostId"
+            value={postId}
+            onChange={(e) => {
+              const nextId = e.target.value;
+              setPostId(nextId);
+              if (nextId) setLinkUrl("");
+            }}
+          >
+            <option value="">{copy("erpHeroLinkPostNone")}</option>
+            {postsList.map((item) => {
+              const viTitle = item.translations.find((tr) => tr.locale === "vi")?.title ?? item.slug;
+              return (
+                <option key={item.id} value={item.id}>
+                  {viTitle} (/tin-tuc/{item.slug})
+                </option>
+              );
+            })}
+          </select>
+        </label>
+        {selectedPost && (
+          <div className="erp-actions">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => fillFromPost(selectedPost)}
+            >
+              {copy("erpHeroFillFromPost")}
+            </Button>
+          </div>
+        )}
+      </div>
+
       <div className="erp-grid">
-        <Input
-          label={copy("heroLinkUrl")}
-          name="heroLinkUrl"
-          maxLength={2000}
-          placeholder="/san-pham"
-          value={linkUrl}
-          onChange={(e) => setLinkUrl(e.target.value)}
-        />
+        <div>
+          <Input
+            label={copy("heroLinkUrl")}
+            name="heroLinkUrl"
+            maxLength={2000}
+            placeholder="/san-pham"
+            value={
+              postId
+                ? `/tin-tuc/${selectedPost?.slug ?? current?.postSlug ?? ""}`
+                : linkUrl
+            }
+            readOnly={Boolean(postId)}
+            onChange={(e) => setLinkUrl(e.target.value)}
+          />
+          {postId && <small className="ww-muted">{copy("erpHeroDerivedLinkHint")}</small>}
+        </div>
         <Input
           label={copy("heroSortOrder")}
           name="heroSortOrder"
@@ -261,6 +363,23 @@ export function HeroSlideForm({
           value={sortOrder}
           onChange={(e) => setSortOrder(e.target.value)}
           required
+        />
+      </div>
+
+      <div className="erp-grid">
+        <Input
+          label={copy("erpHeroStartsAt")}
+          name="heroStartsAt"
+          type="datetime-local"
+          value={startsAt}
+          onChange={(e) => setStartsAt(e.target.value)}
+        />
+        <Input
+          label={copy("erpHeroEndsAt")}
+          name="heroEndsAt"
+          type="datetime-local"
+          value={endsAt}
+          onChange={(e) => setEndsAt(e.target.value)}
         />
       </div>
 
@@ -328,6 +447,7 @@ export function HeroSlideForm({
               onClick={() => {
                 void form.run(async () => {
                   await adminApi.deleteBanner(current.id);
+                  invalidateStoreConfig();
                   saved(copy("heroSlideDeleted"));
                 });
               }}

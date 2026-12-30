@@ -20,9 +20,13 @@ const StorefrontMediaEditor = dynamic(
   () => import("./StorefrontMediaEditor").then((m) => m.StorefrontMediaEditor),
   { ssr: false, loading: () => <ErpState loading /> },
 );
+const NewsEditor = dynamic(
+  () => import("./news/NewsEditor").then((m) => m.NewsEditor),
+  { ssr: false, loading: () => <ErpState loading /> },
+);
 
-type SettingsTab = "store" | "media" | "policies" | "audit";
-const SETTINGS_TABS: SettingsTab[] = ["store", "media", "policies", "audit"];
+type SettingsTab = "store" | "media" | "news" | "policies" | "audit";
+const SETTINGS_TABS: SettingsTab[] = ["store", "media", "news", "policies", "audit"];
 
 export function SettingsPage() {
   const { t: copy } = useLocale();
@@ -30,14 +34,21 @@ export function SettingsPage() {
   const router = useRouter();
   const path = usePathname();
   const tabParam = params.get("tab");
+  const fromPost = params.get("fromPost");
   const activeTab: SettingsTab =
     tabParam && SETTINGS_TABS.includes(tabParam as SettingsTab)
       ? (tabParam as SettingsTab)
       : "store";
-  const selectTab = (nextTab: SettingsTab) => {
+  const selectTab = (nextTab: SettingsTab, extra?: { fromPost?: string | null }) => {
     const next = new URLSearchParams(params.toString());
     if (nextTab === "store") next.delete("tab");
     else next.set("tab", nextTab);
+    if (extra && "fromPost" in extra) {
+      if (extra.fromPost) next.set("fromPost", extra.fromPost);
+      else next.delete("fromPost");
+    } else if (nextTab !== "media") {
+      next.delete("fromPost");
+    }
     const qs = next.toString();
     router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
   };
@@ -57,6 +68,7 @@ export function SettingsPage() {
         tabs={[
           { key: "store", label: copy("erpSettingsTabStore") },
           { key: "media", label: copy("erpSettingsTabMedia") },
+          { key: "news", label: copy("erpSettingsTabNews") },
           { key: "policies", label: copy("erpSettingsTabPolicies") },
           { key: "audit", label: copy("erpSettingsTabAudit") },
         ]}
@@ -184,7 +196,17 @@ export function SettingsPage() {
           )}
         </>
       )}
-      {activeTab === "media" && <StorefrontMediaEditor />}
+      {activeTab === "media" && (
+        <StorefrontMediaEditor
+          initialPostId={fromPost}
+          onClearInitialPost={() => {
+            if (fromPost) selectTab("media", { fromPost: null });
+          }}
+        />
+      )}
+      {activeTab === "news" && (
+        <NewsEditor onPromoteToHero={(postId) => selectTab("media", { fromPost: postId })} />
+      )}
       {activeTab === "policies" && <PoliciesEditor />}
       {activeTab === "audit" && <AuditLogTable />}
     </>

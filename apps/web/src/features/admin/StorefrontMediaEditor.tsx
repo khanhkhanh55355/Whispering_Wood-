@@ -4,7 +4,13 @@ import { HeroSlidesEditor } from "./media/HeroSlidesEditor";
 import { CategoryArchwaysEditor } from "./media/CategoryArchwaysEditor";
 import { StudioCertificatesEditor } from "./media/StudioCertificatesEditor";
 
-export function StorefrontMediaEditor() {
+export function StorefrontMediaEditor({
+  initialPostId,
+  onClearInitialPost,
+}: {
+  initialPostId?: string | null;
+  onClearInitialPost?: () => void;
+} = {}) {
   const { t: copy } = useLocale();
   return (
     <section className="erp-form" aria-labelledby="erp-storefront-media-heading">
@@ -13,7 +19,10 @@ export function StorefrontMediaEditor() {
           {copy("heroMediaTitle")}
         </h2>
       </div>
-      <HeroSlidesEditor />
+      <HeroSlidesEditor
+        initialPostId={initialPostId}
+        onClearInitialPost={onClearInitialPost}
+      />
       <CategoryArchwaysEditor />
       <StudioCertificatesEditor />
     </section>

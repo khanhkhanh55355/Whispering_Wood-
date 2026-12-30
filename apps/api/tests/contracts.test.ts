@@ -30,6 +30,8 @@ describe('independent application contracts', () => {
     ['PaymentStatus', 'orders.types.ts'],
     ['ShippingMethod', 'orders.types.ts'],
     ['StockMode', 'catalog.types.ts'],
+    ['ShopPostType', 'catalog.types.ts'],
+    ['ShopPostStatus', 'catalog.types.ts'],
     ['TicketStatus', 'support.types.ts'],
   ]) {
     it(`keeps ${name} aligned between Prisma and frontend`, () => {

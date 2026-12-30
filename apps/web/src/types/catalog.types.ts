@@ -64,9 +64,49 @@ export interface BannerLocaleContent { title?: string; description?: string }
 export type BannerTranslations = Partial<Record<'en' | 'zh' | 'ko', BannerLocaleContent>>;
 export interface Banner {
   id: string; title: string; description: string | null; translations: BannerTranslations | null;
-  imageUrl: string; mobileUrl: string | null; linkUrl: string | null; sortOrder: number; isActive: boolean;
+  imageUrl: string; mobileUrl: string | null; linkUrl: string | null; postId: string | null;
+  postSlug?: string | null; postTitle?: string | null; postStatus?: ShopPostStatus | null;
+  startsAt: ISODate | null; endsAt: ISODate | null; sortOrder: number; isActive: boolean;
 }
-export type BannerInput = Pick<Banner, 'title' | 'imageUrl'> & Partial<Omit<Banner, 'id' | 'title' | 'imageUrl'>>;
+export type BannerInput = Pick<Banner, 'title' | 'imageUrl'> & Partial<Omit<Banner, 'id' | 'title' | 'imageUrl' | 'postSlug' | 'postTitle' | 'postStatus'>>;
+export type ShopPostType = 'SALE' | 'PRE_ORDER' | 'RESTOCK' | 'NOTICE' | 'NEWS';
+export type ShopPostStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type CampaignState = 'UPCOMING' | 'ACTIVE' | 'ENDED';
+export interface ShopPostTranslation { id: string; postId: string; locale: Locale; title: string; excerpt: string | null; bodyMarkdown: string }
+export interface ShopPostVoucher {
+  id: string; code: string; discountType: DiscountType; discountValue: number;
+  maxDiscount: Vnd | null; minOrderValue: Vnd; startAt: ISODate; endAt: ISODate;
+}
+export interface PublicPostSummary {
+  id: string; slug: string; type: ShopPostType; coverImageUrl: string | null;
+  title: string; excerpt: string | null; contentLocale: Locale;
+  publishedAt: ISODate; startsAt: ISODate | null; endsAt: ISODate | null;
+  campaignState: CampaignState | null; hasActiveVoucher: boolean;
+  createdAt: ISODate; updatedAt: ISODate;
+}
+export interface PublicPostDetail extends Omit<PublicPostSummary, 'hasActiveVoucher'> {
+  bodyMarkdown: string; ctaLabel: string | null; ctaUrl: string | null;
+  voucher: ShopPostVoucher | null;
+}
+export interface AdminShopPost {
+  id: string; slug: string; type: ShopPostType; status: ShopPostStatus;
+  coverImageUrl: string | null; ctaLabel: string | null; ctaUrl: string | null;
+  voucherId: string | null; publishedAt: ISODate | null; startsAt: ISODate | null; endsAt: ISODate | null;
+  authorId: string | null; createdAt: ISODate; updatedAt: ISODate;
+  translations: ShopPostTranslation[];
+  voucher: (ShopPostVoucher & { isActive: boolean; usageLimit: number | null; usedCount: number }) | null;
+  activeBannerCount: number;
+}
+export interface ShopPostTranslationInput { locale: Locale; title: string; excerpt?: string | null; bodyMarkdown: string }
+export interface ShopPostInput {
+  slug: string; type?: ShopPostType; status?: ShopPostStatus;
+  coverImageUrl?: string | null; ctaLabel?: string | null; ctaUrl?: string | null;
+  voucherId?: string | null; publishedAt?: ISODate | null; startsAt?: ISODate | null; endsAt?: ISODate | null;
+  translations: ShopPostTranslationInput[];
+}
+export type ShopPostPatchInput = Partial<ShopPostInput>;
+export interface PublicPostsQuery { locale?: Locale; type?: ShopPostType; page?: number; limit?: number }
+export interface AdminPostsQuery { status?: ShopPostStatus; type?: ShopPostType; q?: string; page?: number; limit?: number }
 export interface CertificateStudioSummary { id: string; slug: string; name: string; isActive: boolean; productCount?: number }
 export interface StudioCertificate {
   id: string; studioId: string | null; partnerName: string; title: string; description: string | null;

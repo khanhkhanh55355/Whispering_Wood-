@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { normalizeHostname } from '@/lib/adminHost';
 import { resolveCategoryItem } from '@/features/catalog/categoryNav';
 import { resolveCoverMedia } from '@/features/catalog/luxuryHelpers';
-import type { Combo, ProductDetail, PublicPolicy } from '@/types/catalog.types';
+import type { Combo, ProductDetail, PublicPolicy, PublicPostDetail } from '@/types/catalog.types';
 
 export const DEFAULT_SITE_URL = 'https://whispering-woods-web.khanhkhanh55355.workers.dev';
 export const SITE_NAME = 'Whispering Woods';
@@ -344,6 +344,97 @@ export function buildPolicyMetadata(policy: PublicPolicy | undefined, slug: stri
       images: [DEFAULT_OG_IMAGE],
     },
   };
+}
+
+export function buildNewsListMetadata(): Metadata {
+  const title = 'Tin tức & Thông báo chương trình';
+  const description =
+    'Cập nhật chương trình ưu đãi, đợt Pre-order, thông báo hàng về và tin tức mới nhất từ Whispering Woods.';
+  return {
+    title,
+    description,
+    alternates: { canonical: '/tin-tuc' },
+    openGraph: {
+      type: 'website',
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url: '/tin-tuc',
+      images: [{ url: DEFAULT_OG_IMAGE, width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      images: [DEFAULT_OG_IMAGE],
+    },
+  };
+}
+
+export function buildPostMetadata(post: PublicPostDetail | undefined, slug: string): Metadata {
+  const canonicalPath = `/tin-tuc/${encodeURIComponent(post?.slug || slug)}`;
+  const title = post?.title || 'Tin tức cửa hàng';
+  const description = truncateMetaDescription(
+    post?.excerpt || post?.bodyMarkdown,
+    160,
+    `${title} — Thông báo chính thức từ Whispering Woods.`,
+  );
+  const ogImage = post?.coverImageUrl || DEFAULT_OG_IMAGE;
+
+  return {
+    title,
+    description,
+    alternates: { canonical: canonicalPath },
+    openGraph: {
+      type: 'article',
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      url: canonicalPath,
+      publishedTime: post?.publishedAt,
+      modifiedTime: post?.updatedAt,
+      images: [{ url: ogImage, alt: title }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${title} | ${SITE_NAME}`,
+      description,
+      images: [ogImage],
+    },
+  };
+}
+
+export function buildPostStructuredData(
+  post: PublicPostDetail | undefined,
+  labels: { home: string; news: string },
+  baseUrl = resolveSiteUrl(),
+) {
+  if (!post) return { articleJsonLd: null, breadcrumbJsonLd: null };
+  const postPath = `/tin-tuc/${encodeURIComponent(post.slug)}`;
+  const postUrl = toAbsoluteUrl(postPath, baseUrl);
+  const articleJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: post.title,
+    description: truncateMetaDescription(post.excerpt || post.bodyMarkdown, 300, post.title),
+    image: [toAbsoluteUrl(post.coverImageUrl || DEFAULT_OG_IMAGE, baseUrl)],
+    datePublished: post.publishedAt,
+    dateModified: post.updatedAt,
+    mainEntityOfPage: postUrl,
+    author: { '@type': 'Organization', name: SITE_NAME, url: baseUrl },
+    publisher: {
+      '@type': 'Organization',
+      name: SITE_NAME,
+      logo: { '@type': 'ImageObject', url: toAbsoluteUrl(SITE_LOGO_PATH, baseUrl) },
+    },
+  };
+  const breadcrumbJsonLd = buildBreadcrumbJsonLd(
+    [
+      { name: labels.home, path: '/' },
+      { name: labels.news, path: '/tin-tuc' },
+      { name: post.title, path: postPath },
+    ],
+    baseUrl,
+  );
+  return { articleJsonLd, breadcrumbJsonLd };
 }
 
 export function buildOrganizationJsonLd(baseUrl = resolveSiteUrl()) {

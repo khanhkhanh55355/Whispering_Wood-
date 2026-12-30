@@ -36,7 +36,10 @@ export function createApp() {
     }),
   );
   app.use('/api/v1', globalRateLimit);
-  app.use(['/api/v1/admin/policies', '/api/v1/admin/products'], express.json({ limit: '2mb' }));
+  app.use(
+    ['/api/v1/admin/policies', '/api/v1/admin/products', '/api/v1/admin/posts'],
+    express.json({ limit: '2mb' }),
+  );
   app.use(express.json({ limit: '256kb' }));
   app.use(inputSanitizer);
   app.use(cookieParser());

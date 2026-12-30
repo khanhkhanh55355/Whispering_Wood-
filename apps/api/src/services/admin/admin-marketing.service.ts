@@ -54,39 +54,90 @@ export async function deleteVoucher(actor: User, id: string) {
   });
 }
 
+export const adminBannerInclude = {
+  post: {
+    select: {
+      id: true,
+      slug: true,
+      status: true,
+      publishedAt: true,
+      translations: { where: { locale: 'vi' as const }, select: { title: true } },
+    },
+  },
+} satisfies Prisma.BannerInclude;
+
+export type AdminBannerRow = Prisma.BannerGetPayload<{ include: typeof adminBannerInclude }>;
+
+export function adminBannerView({ post, ...banner }: AdminBannerRow) {
+  return {
+    ...banner,
+    linkUrl: post ? `/tin-tuc/${post.slug}` : banner.linkUrl,
+    postSlug: post?.slug ?? null,
+    postTitle: post?.translations[0]?.title ?? null,
+    postStatus: post?.status ?? null,
+  };
+}
+
 export async function saveBanner(
   actor: User,
   input: z.infer<typeof schema.bannerPatchSchema>,
   id?: string,
 ) {
   return catalogWrite(async (tx) => {
-    const before = id ? await tx.banner.findUniqueOrThrow({ where: { id } }) : undefined;
+    const before = id
+      ? await tx.banner.findUniqueOrThrow({ where: { id }, include: adminBannerInclude })
+      : undefined;
+    const effectivePostId = input.postId === undefined ? (before?.postId ?? null) : input.postId;
+    if (effectivePostId) {
+      const post = await tx.shopPost.findUnique({ where: { id: effectivePostId } });
+      if (!post) throw new AppError(404, 'POST_NOT_FOUND', 'Không tìm thấy bài viết liên kết.');
+    }
+    const effectiveStartsAt =
+      input.startsAt === undefined ? (before?.startsAt ?? null) : input.startsAt;
+    const effectiveEndsAt = input.endsAt === undefined ? (before?.endsAt ?? null) : input.endsAt;
+    if (effectiveStartsAt && effectiveEndsAt && effectiveEndsAt <= effectiveStartsAt) {
+      throw new AppError(400, 'VALIDATION_ERROR', 'Thời gian kết thúc phải sau thời gian bắt đầu.');
+    }
     if (id) {
       const { translations, ...scalar } = input;
       const after = await tx.banner.update({
         where: { id },
         data: {
           ...scalar,
+          ...(effectivePostId ? { linkUrl: null } : {}),
           ...(translations !== undefined
             ? { translations: translations === null ? Prisma.DbNull : translations }
             : {}),
         },
+        include: adminBannerInclude,
       });
-      await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, before, after);
-      return after;
+      const view = adminBannerView(after);
+      await catalogAudit(
+        tx,
+        actor,
+        'BANNER_SAVE',
+        'Banner',
+        after.id,
+        before ? adminBannerView(before) : undefined,
+        view,
+      );
+      return view;
     }
     const parsed = schema.bannerSchema.parse(input);
     const { translations, ...scalar } = parsed;
     const after = await tx.banner.create({
       data: {
         ...scalar,
+        ...(effectivePostId ? { linkUrl: null } : {}),
         ...(translations !== undefined
           ? { translations: translations === null ? Prisma.DbNull : translations }
           : {}),
       },
+      include: adminBannerInclude,
     });
-    await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, before, after);
-    return after;
+    const view = adminBannerView(after);
+    await catalogAudit(tx, actor, 'BANNER_SAVE', 'Banner', after.id, undefined, view);
+    return view;
   });
 }
 
