@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useAccount, useLocale } from '@/features/account/AppProviders';
 import { useAuthForm } from '@/features/account/useAuthForm';
 import { useCart } from '@/features/cart/useCart';
@@ -8,7 +9,7 @@ import { useResource } from '@/features/catalog/useResource';
 import { authApi } from '@/lib/api/auth.api';
 import { ordersApi } from '@/lib/api/orders.api';
 import { AppError } from '@/lib/api/client';
-import type { BasketRequest, CheckoutRequest, OrderDetail, ShippingMethod } from '@/types/orders.types';
+import type { BasketRequest, CheckoutRequest, OrderDetail, PendingOrder, ShippingMethod } from '@/types/orders.types';
 import { CartSummary, ShippingNotices } from '@/components/store/CartSummary';
 import { SepayQrPanel } from '@/components/store/SepayQrPanel';
 import { StoreStates } from '@/components/store/StoreStates';
@@ -17,31 +18,111 @@ import { Input } from '@/components/ui/Input';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { CartSummaryFixture } from '@/components/ui/SkeletonFixtures';
 import { PHONE_PATTERN, VOUCHER_CODE_PATTERN, failValidation, isHcmProvince, isValidEmail, isValidPhone, isValidVoucherCode, optionalTrimmed, requireTrimmed } from '@/lib/validation';
-import { PendingOrderBanner, PendingOrderModal, readPayment } from './PendingOrders';
-import type { PendingOrder } from '@/types/orders.types';
+import {
+  PendingOrderModal,
+  clearActivePayment,
+  consumeResumePayment,
+  findPendingPayment,
+  forgetPendingPayment,
+  isPendingOrderActive,
+  readPayment,
+  readPendingPayments,
+  rememberPendingPayment,
+} from './PendingOrders';
+import { shouldAutoRestoreActivePayment } from './pendingPaymentStorage';
 export function CheckoutPage() {
-  const { user, loading: authLoading } = useAccount(); const { t, locale, errorText } = useLocale(); const cart = useCart(); const form = useAuthForm(); const benefitForm = useAuthForm(); const [order, setOrder] = useState<OrderDetail | null>(null); const submitted = useRef(false); const checkoutAttempt = useRef<{ body: string; key: string } | null>(null);
+  const { user, loading: authLoading } = useAccount(); const { t, locale, errorText } = useLocale(); const router = useRouter(); const searchParams = useSearchParams(); const cart = useCart(); const form = useAuthForm(); const benefitForm = useAuthForm(); const [order, setOrder] = useState<OrderDetail | null>(null); const submitted = useRef(false); const checkoutAttempt = useRef<{ body: string; key: string } | null>(null);
   const [shippingMethod, setShipping] = useState<ShippingMethod>('SPX_STANDARD'); const [benefits, setBenefits] = useState({ voucherCode: '', redeemPoints: 0 }); const [addressId, setAddress] = useState(''); const [saveAddress, setSaveAddress] = useState(false); const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [pendingOrders, setPendingOrders] = useState<PendingOrder[] | null>(null);
   const [resumeDone, setResumeDone] = useState(false); const [uncertain, setUncertain] = useState(false);
   const member = user?.role === 'MEMBER';
+  const urlResume = searchParams.get('resume');
+  const cartItemsCountRef = useRef(cart.items.length);
+  cartItemsCountRef.current = cart.items.length;
   const addresses = useResource(() => authApi.addresses().then(r => r.data), `checkout-addresses:${user?.id}`, member);
   const basket: BasketRequest = { items: cart.items, locale, shippingMethod, ...benefits, voucherCode: benefits.voucherCode || undefined };
   const quote = useResource(() => ordersApi.preview(basket).then(r => r.data), `checkout:${JSON.stringify(basket)}:${user?.id}`, resumeDone && cart.ready && cart.items.length > 0 && !order);
   useEffect(() => {
-    if (authLoading) return;
+    window.dispatchEvent(new CustomEvent('ww:active-qr-order', { detail: order?.orderCode ?? null }));
+    return () => {
+      window.dispatchEvent(new CustomEvent('ww:active-qr-order', { detail: null }));
+    };
+  }, [order?.orderCode]);
+  useEffect(() => {
+    const onResume = (event: Event) => {
+      const detail = (event as CustomEvent<OrderDetail>).detail;
+      if (!detail) return;
+      consumeResumePayment(user?.id);
+      setOrder(detail);
+      setPendingOrders(null);
+      setResumeDone(true);
+    };
+    window.addEventListener('ww:resume-payment', onResume);
+    return () => window.removeEventListener('ww:resume-payment', onResume);
+  }, [user?.id]);
+  useEffect(() => {
+    if (authLoading || (!cart.ready && !cart.error)) return;
     let active = true;
     async function restore() {
       try {
-        const saved = JSON.parse(sessionStorage.getItem('ww-payment') ?? 'null') as { code: string; token?: string; owner?: string } | null;
-        if (saved && saved.owner === user?.id) { const result = await ordersApi.detail(saved.code, saved.token); if (active) setOrder(result.data); }
+        const intent = consumeResumePayment(user?.id);
+        const explicitCode = urlResume || intent?.code || null;
+        const saved = readPayment(user?.id);
+        const mode = shouldAutoRestoreActivePayment({
+          explicitResumeCode: explicitCode,
+          cartItemCount: cartItemsCountRef.current,
+          hasActivePayment: Boolean(saved),
+        });
+        if (mode === 'explicit' && explicitCode) {
+          const token = intent?.token ?? findPendingPayment(explicitCode, user?.id)?.token;
+          const result = await ordersApi.detail(explicitCode, token);
+          if (active) setOrder(result.data);
+          if (!isPendingOrderActive(result.data)) forgetPendingPayment(explicitCode);
+        } else if (mode === 'active' && saved) {
+          const result = await ordersApi.detail(saved.code, saved.token);
+          if (isPendingOrderActive(result.data)) {
+            if (active) setOrder(result.data);
+          } else {
+            forgetPendingPayment(saved.code);
+          }
+        }
       } catch { /* A stale payment can always be retrieved through authenticated order lookup. */ }
       finally { if (active) setResumeDone(true); }
     }
     void restore(); return () => { active = false; };
-  }, [authLoading, user?.id]);
-  if (order) return <main className="ww-store-page ww-stack"><h1>{t('checkout')}</h1><SepayQrPanel key={order.orderCode} initial={order} /><Button variant="secondary" onClick={() => { sessionStorage.removeItem('ww-payment'); setOrder(null); submitted.current = false; checkoutAttempt.current = null; }}>{t('continueShopping')}</Button></main>;
-  return <main className="ww-store-page ww-stack"><PendingOrderBanner /><PendingOrderModal orders={pendingOrders} close={() => setPendingOrders(null)} resumed={value => { setOrder(value); setPendingOrders(null); }} cancelled={() => { setPendingOrders(null); checkoutAttempt.current = null; submitted.current = false; quote.retry(); }} /><header className="ww-section-head"><div><p className="ww-eyebrow">{t('checkoutEyebrow')}</p><h1>{t('checkout')}</h1></div></header><div className="ww-checkout-stage ww-stack" data-state={(!resumeDone || !cart.ready || cart.items.length > 0) ? 'active' : 'empty'}>{member && cart.guestCount > 0 && <Link className="ww-text-link" href="/gio-hang">{t('importGuest')} ({cart.guestCount})</Link>}{uncertain && <div className="ww-notice"><p>{t('orderUncertain')}</p><Link className="ww-text-link" href="/tra-cuu-don">{t('lookup')}</Link></div>}<StoreStates loading={!resumeDone || (!cart.ready && !cart.error)} error={cart.error} retry={cart.refresh} empty={resumeDone && cart.ready && !cart.items.length} emptyMessage="cartEmpty" />{resumeDone && cart.ready && !cart.items.length && <Link className="ww-text-link" href="/san-pham">{t('continueShopping')}</Link>}{resumeDone && cart.ready && cart.items.length > 0 && <div className="ww-checkout-notices">{quote.data && <ShippingNotices quote={quote.data} shippingMethod={shippingMethod} />}</div>}{quote.data?.hasOrderItem && !member && <p className="ww-notice">{t('guestBody')} <Link className="ww-text-link" href="/dang-nhap?next=/thanh-toan">{t('login')}</Link></p>}<StoreStates error={quote.error} retry={quote.retry} />{((resumeDone && cart.ready && cart.items.length > 0) || (typeof window !== 'undefined' && (window as { __BONEYARD_BUILD?: boolean }).__BONEYARD_BUILD)) && <div className="ww-checkout-layout"><div className="ww-stack"><section className="ww-panel ww-stack"><h2>{t('benefits')}</h2><p className="ww-muted">{t('benefitsHint')}</p><form className="ww-form-grid" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const rawVoucher = String(data.get('voucherCode') ?? '').trim(); if (rawVoucher && !isValidVoucherCode(rawVoucher)) { void form.run(async () => failValidation('Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới (tối đa 64 ký tự).')); return; } const rawPoints = Number(data.get('redeemPoints') ?? 0); const maxPoints = member ? user.availablePoints : 0; if (!Number.isInteger(rawPoints) || rawPoints < 0 || rawPoints > maxPoints) { void form.run(async () => failValidation(`Số điểm sử dụng phải là số nguyên từ 0 đến ${maxPoints}.`)); return; } void benefitForm.run(async () => { const next = { voucherCode: rawVoucher, redeemPoints: rawPoints }; await ordersApi.preview({ ...basket, ...next, voucherCode: rawVoucher || undefined }); setBenefits(next); }); }}><Input label={t('voucher')} name="voucherCode" maxLength={64} pattern={VOUCHER_CODE_PATTERN} /><Input label={t('redeemPoints')} name="redeemPoints" type="number" min={0} max={member ? user.availablePoints : 0} step={1} disabled={!member} defaultValue={0} hint={member ? `${t('balance')}: ${user.availablePoints}` : t('loginForPoints')} /><Button type="submit" variant="secondary" disabled={benefitForm.busy || !quote.data || quote.loading}>{t('apply')}</Button></form>{benefitForm.error && <p role="alert" className="ww-error">{errorText(benefitForm.error)}</p>}</section>
+  }, [authLoading, cart.ready, cart.error, user?.id, urlResume]);
+  if (order) {
+    const hasCartItems = cart.items.length > 0;
+    const leaveQr = () => {
+      clearActivePayment();
+      setOrder(null);
+      submitted.current = false;
+      checkoutAttempt.current = null;
+      if (!hasCartItems) router.push('/san-pham');
+    };
+    return (
+      <main className="ww-store-page ww-stack">
+        <h1>{t('checkout')}</h1>
+        <SepayQrPanel
+          key={order.orderCode}
+          initial={order}
+          allowCancel
+          onCancelled={() => {
+            setOrder(null);
+            submitted.current = false;
+            checkoutAttempt.current = null;
+            quote.retry();
+          }}
+        />
+        <div className="ww-actions ww-qr-footer-actions">
+          <Button variant="secondary" onClick={leaveQr}>
+            {hasCartItems ? t('backToCheckout') : t('continueShopping')}
+          </Button>
+        </div>
+      </main>
+    );
+  }
+  return <main className="ww-store-page ww-stack"><PendingOrderModal orders={pendingOrders} close={() => setPendingOrders(null)} resumed={value => { consumeResumePayment(user?.id); setOrder(value); setPendingOrders(null); }} cancelled={() => { setPendingOrders(null); checkoutAttempt.current = null; submitted.current = false; quote.retry(); }} /><header className="ww-section-head"><div><p className="ww-eyebrow">{t('checkoutEyebrow')}</p><h1>{t('checkout')}</h1></div></header><div className="ww-checkout-stage ww-stack" data-state={(!resumeDone || !cart.ready || cart.items.length > 0) ? 'active' : 'empty'}>{member && cart.guestCount > 0 && <Link className="ww-text-link" href="/gio-hang">{t('importGuest')} ({cart.guestCount})</Link>}{uncertain && <div className="ww-notice"><p>{t('orderUncertain')}</p><Link className="ww-text-link" href="/tra-cuu-don">{t('lookup')}</Link></div>}<StoreStates loading={!resumeDone || (!cart.ready && !cart.error)} error={cart.error} retry={cart.refresh} empty={resumeDone && cart.ready && !cart.items.length} emptyMessage="cartEmpty" />{resumeDone && cart.ready && !cart.items.length && <Link className="ww-text-link" href="/san-pham">{t('continueShopping')}</Link>}{resumeDone && cart.ready && cart.items.length > 0 && <div className="ww-checkout-notices">{quote.data && <ShippingNotices quote={quote.data} shippingMethod={shippingMethod} />}</div>}{quote.data?.hasOrderItem && !member && <p className="ww-notice">{t('guestBody')} <Link className="ww-text-link" href="/dang-nhap?next=/thanh-toan">{t('login')}</Link></p>}<StoreStates error={quote.error} retry={quote.retry} />{((resumeDone && cart.ready && cart.items.length > 0) || (typeof window !== 'undefined' && (window as { __BONEYARD_BUILD?: boolean }).__BONEYARD_BUILD)) && <div className="ww-checkout-layout"><div className="ww-stack"><section className="ww-panel ww-stack"><h2>{t('benefits')}</h2><p className="ww-muted">{t('benefitsHint')}</p><form className="ww-form-grid" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); const rawVoucher = String(data.get('voucherCode') ?? '').trim(); if (rawVoucher && !isValidVoucherCode(rawVoucher)) { void form.run(async () => failValidation('Mã giảm giá chỉ gồm chữ, số, dấu gạch ngang hoặc gạch dưới (tối đa 64 ký tự).')); return; } const rawPoints = Number(data.get('redeemPoints') ?? 0); const maxPoints = member ? user.availablePoints : 0; if (!Number.isInteger(rawPoints) || rawPoints < 0 || rawPoints > maxPoints) { void form.run(async () => failValidation(`Số điểm sử dụng phải là số nguyên từ 0 đến ${maxPoints}.`)); return; } void benefitForm.run(async () => { const next = { voucherCode: rawVoucher, redeemPoints: rawPoints }; await ordersApi.preview({ ...basket, ...next, voucherCode: rawVoucher || undefined }); setBenefits(next); }); }}><Input label={t('voucher')} name="voucherCode" maxLength={64} pattern={VOUCHER_CODE_PATTERN} /><Input label={t('redeemPoints')} name="redeemPoints" type="number" min={0} max={member ? user.availablePoints : 0} step={1} disabled={!member} defaultValue={0} hint={member ? `${t('balance')}: ${user.availablePoints}` : t('loginForPoints')} /><Button type="submit" variant="secondary" disabled={benefitForm.busy || !quote.data || quote.loading}>{t('apply')}</Button></form>{benefitForm.error && <p role="alert" className="ww-error">{errorText(benefitForm.error)}</p>}</section>
     <form className="ww-panel ww-stack" onSubmit={event => {
       event.preventDefault(); if (!acceptedPolicy || submitted.current || !quote.data || quote.loading || cart.busy || benefitForm.busy || (quote.data.hasOrderItem && !member)) return;
       const data = new FormData(event.currentTarget);
@@ -72,9 +153,10 @@ export function CheckoutPage() {
         try {
           const serialized = JSON.stringify(body);
           if (checkoutAttempt.current?.body !== serialized) checkoutAttempt.current = { body: serialized, key: crypto.randomUUID() };
-          const created = (await ordersApi.create(body, { key: checkoutAttempt.current.key, guest: !member, guestOrderToken: readPayment(user?.id)?.token })).data;
+          const guestToken = readPayment(user?.id)?.token ?? readPendingPayments(user?.id)[0]?.token;
+          const created = (await ordersApi.create(body, { key: checkoutAttempt.current.key, guest: !member, guestOrderToken: guestToken })).data;
           setOrder(created);
-          try { sessionStorage.setItem('ww-payment', JSON.stringify({ code: created.orderCode, token: created.guestOrderToken ?? undefined, owner: user?.id })); } catch { /* Storage can be disabled; keep the successful order on screen. */ }
+          rememberPendingPayment({ code: created.orderCode, token: created.guestOrderToken ?? undefined, owner: user?.id }, { setActive: true });
           // Never retry order creation after a successful response, even when clearing the cart fails.
           try { await cart.clear(); } catch { /* The payment remains available above. */ }
         } catch (error) { if (error instanceof AppError && error.code === 'PENDING_ORDER_LIMIT') setPendingOrders(error.pendingOrders ?? []); if (error instanceof AppError && (error.code === 'NETWORK_ERROR' || error.status >= 500)) setUncertain(true); else submitted.current = false; throw error; }

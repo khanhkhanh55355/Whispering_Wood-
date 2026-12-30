@@ -2894,3 +2894,104 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
   .ww-checkout-stage[data-state="active"] { min-height: 640px; }
   .ww-store-page { padding-bottom: 72px; }
 }
+
+/* Global & drawer pending-payment notification bar (Noctra Woods tokens) */
+.ww-pending-bar {
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-gold) 45%, var(--border-subtle));
+  background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+}
+[data-theme="light"] .ww-pending-bar {
+  background: color-mix(in srgb, var(--bg-surface) 94%, transparent);
+}
+.ww-pending-bar-inner {
+  width: min(1240px, 100%);
+  margin-inline: auto;
+  padding: 12px clamp(14px, 3vw, 24px);
+  display: grid;
+  gap: 10px;
+}
+.ww-pending-bar-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 0.92rem;
+}
+.ww-pending-bar-head svg {
+  color: var(--accent-gold);
+  flex-shrink: 0;
+}
+.ww-pending-bar-list {
+  display: grid;
+  gap: 8px;
+}
+.ww-pending-bar-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.ww-pending-bar-item:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.ww-pending-bar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.ww-pending-bar-code {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.ww-pending-bar-timer {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, var(--border-subtle));
+  background: var(--pill-gold-bg);
+  font-size: 0.85rem;
+}
+.ww-pending-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.ww-pending-bar-actions .ww-button {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.88rem;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+.ww-pending-bar--compact {
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 45%, var(--border-subtle));
+  margin-bottom: 12px;
+}
+.ww-pending-bar--compact .ww-pending-bar-inner {
+  width: 100%;
+  padding: 12px;
+}
+.ww-pending-bar--compact .ww-pending-bar-item {
+  flex-direction: column;
+  align-items: stretch;
+}
+.ww-pending-bar--compact .ww-pending-bar-actions {
+  width: 100%;
+}
+.ww-pending-bar--compact .ww-pending-bar-actions .ww-button {
+  flex: 1 1 auto;
+}
+.ww-qr-footer-actions {
+  justify-content: center;
+}

@@ -136,6 +136,39 @@ test('pending banner resumes the verified Member order directly into its QR pane
   await expect(page.getByRole('region', { name: 'SEPay VietQR', exact: true })).toBeVisible();
 });
 
+test('Buy Now and Cart checkout open new checkout form even when an unpaid order is pending, while global banner exposes resume & cancel', async ({ page }) => {
+  const calls = await mock(page, { role: 'MEMBER', pending: true });
+  // Seed an active unpaid order in sessionStorage as if the customer left the QR screen via Back/Logo.
+  await page.addInitScript(code => {
+    sessionStorage.setItem('ww-payment', JSON.stringify({ code, owner: 'member' }));
+  }, pending.orderCode);
+
+  // Global pending banner is visible on PDP, and clicking "Mua ngay" opens the checkout form (not the old QR).
+  await page.goto('/san-pham/forest-deck');
+  const banner = page.getByRole('complementary', { name: vi.ui.pendingOrderBannerTitle, exact: true });
+  await expect(banner).toBeVisible();
+  await expect(banner.getByRole('button', { name: `${vi.ui.resumeQr} · ${pending.orderCode}`, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: vi.ui.buyNow, exact: true }).click();
+  await expect(page).toHaveURL('/thanh-toan');
+  await expect(page.getByRole('button', { name: vi.ui.createOrder, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'SEPay VietQR', exact: true })).toHaveCount(0);
+
+  // Going to cart and clicking Checkout also opens the new checkout form rather than hijacking to the old QR.
+  await page.goto('/gio-hang');
+  await page.getByRole('link', { name: new RegExp(vi.ui.checkout) }).click();
+  await expect(page).toHaveURL('/thanh-toan');
+  await expect(page.getByRole('button', { name: vi.ui.createOrder, exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'SEPay VietQR', exact: true })).toHaveCount(0);
+
+  // Explicitly clicking "Tiếp tục thanh toán QR" from the banner opens the QR screen and lets the customer cancel right there.
+  await banner.getByRole('button', { name: `${vi.ui.resumeQr} · ${pending.orderCode}`, exact: true }).click();
+  const qr = page.getByRole('region', { name: 'SEPay VietQR', exact: true });
+  await expect(qr).toBeVisible();
+  await qr.getByRole('button', { name: vi.ui.cancelOrder, exact: true }).click();
+  await expect.poll(() => calls.some(c => c.path === `/orders/${pending.orderCode}/cancel` && c.method === 'POST')).toBeTruthy();
+  await expect(page.getByRole('button', { name: vi.ui.createOrder, exact: true })).toBeVisible();
+});
+
 for (const { locale, width, dict } of matrix.filter(row => row.theme === 'dark')) {
   test(`v4 ERP Product Editor, multi-match and unverified Guest warning ${locale} ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

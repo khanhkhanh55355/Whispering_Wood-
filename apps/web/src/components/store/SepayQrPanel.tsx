@@ -12,16 +12,26 @@ import { copyToClipboard, emitToast } from '@/lib/toast';
 import { CountdownTimer } from './CountdownTimer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { forgetPendingPayment } from '@/features/checkout/pendingPaymentStorage';
 
 function isStrongPassword(value: string) {
   return value.length >= 8 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /[0-9]/.test(value) && new TextEncoder().encode(value).length <= 72;
 }
 
-export function SepayQrPanel({ initial }: { initial: OrderDetail }) {
+export function SepayQrPanel({
+  initial,
+  allowCancel = false,
+  onCancelled,
+}: {
+  initial: OrderDetail;
+  allowCancel?: boolean;
+  onCancelled?: () => void;
+}) {
   const [order, setOrder] = useState(initial);
   const [expired, setExpired] = useState(false);
   const [error, setError] = useState<Error | null>(null);
   const [copied, setCopied] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [claimPassword, setClaimPassword] = useState('');
   const [claimBusy, setClaimBusy] = useState(false);
@@ -32,7 +42,10 @@ export function SepayQrPanel({ initial }: { initial: OrderDetail }) {
   const { t, locale, errorText } = useLocale();
   const { config } = useStoreConfig();
 
-  const expire = useCallback(() => setExpired(true), []);
+  const expire = useCallback(() => {
+    setExpired(true);
+    forgetPendingPayment(initial.orderCode);
+  }, [initial.orderCode]);
   const handleTick = useCallback((left: number) => {
     if (initialTotalSeconds.current === null && left > 0) {
       initialTotalSeconds.current = Math.max(left, 600);
@@ -51,7 +64,10 @@ export function SepayQrPanel({ initial }: { initial: OrderDetail }) {
           if (!active) return;
           setOrder(next);
           setError(null);
-          if (next.status !== 'PENDING_PAYMENT') return;
+          if (next.status !== 'PENDING_PAYMENT') {
+            forgetPendingPayment(next.orderCode);
+            return;
+          }
         }
       } catch (cause) {
         if (!active) return;
@@ -193,6 +209,29 @@ export function SepayQrPanel({ initial }: { initial: OrderDetail }) {
           <a className="ww-button" href={config.messengerPageUrl} target="_blank" rel="noreferrer">
             {t('expressMessenger')}
           </a>
+        )}
+        {allowCancel && order.status === 'PENDING_PAYMENT' && !expired && !paid && (
+          <Button
+            variant="secondary"
+            state={cancelling ? 'loading' : 'default'}
+            disabled={cancelling}
+            onClick={() => {
+              setCancelling(true);
+              setError(null);
+              const token = order.guestOrderToken ?? initial.guestOrderToken ?? undefined;
+              void ordersApi
+                .cancel(order.orderCode, token ? { guestOrderToken: token } : {})
+                .then(() => {
+                  forgetPendingPayment(order.orderCode);
+                  emitToast({ message: t('orderCancelled'), tone: 'celestial', durationMs: 2600 });
+                  onCancelled?.();
+                })
+                .catch(cause => setError(cause as Error))
+                .finally(() => setCancelling(false));
+            }}
+          >
+            {t('cancelOrder')}
+          </Button>
         )}
         <Link className="ww-text-link" href={order.userId ? `/tai-khoan/don-hang/${order.orderCode}` : '/tra-cuu-don'}>
           {t('lookup')}

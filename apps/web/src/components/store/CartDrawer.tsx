@@ -13,6 +13,7 @@ import { catalogApi } from '@/lib/api/catalog.api';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
+import { PendingOrderBanner } from '@/features/checkout/PendingOrders';
 import { emitToast } from '@/lib/toast';
 
 export function FreeShipProgressBar({ totalDecks }: { totalDecks: number }) {
@@ -176,6 +177,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
         {cart.items.length > 0 && <FreeShipProgressBar totalDecks={totalDecks} />}
 
         <div className="ww-cart-drawer-body">
+          <PendingOrderBanner compact onNavigate={onClose} />
           {!cart.ready ? (
             <p className="ww-muted">{t('loading')}</p>
           ) : !cart.items.length ? (

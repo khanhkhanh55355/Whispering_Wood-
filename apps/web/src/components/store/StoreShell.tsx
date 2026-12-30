@@ -3,6 +3,7 @@ import Link from "next/link";
 import { type ReactNode } from "react";
 import { CartDrawer } from "@/components/store/CartDrawer";
 import { FloatingLiveChatWidget } from "@/components/support/FloatingLiveChatWidget";
+import { PendingOrderBanner } from "@/features/checkout/PendingOrders";
 import { UTILITY_TICKER_KEYS } from "./StoreNavigationBar";
 import { useStoreShell } from "./useStoreShell";
 import { StoreHeader } from "./StoreHeader";
@@ -107,6 +108,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
           </Link>
         </aside>
       )}
+
+      <PendingOrderBanner />
 
       <div id="store-content" className="flex-1">
         {children}

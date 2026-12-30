@@ -218,3 +218,47 @@ test('guest ticket access exchanges contact in POST body and forwards ticket tok
   assert.equal(requests[3].init.headers.get('x-guest-ticket-token'), 'ticket-tok-1');
   assert.ok(requests.every(req => !req.url.includes('guest@example.test') && !req.url.includes('ticket-tok-1') && !req.url.includes('order-tok-1')));
 });
+
+test('pending payment storage separates active QR recovery from new checkout with items in cart', () => {
+  const storage = load('src/features/checkout/pendingPaymentStorage.ts');
+  const map = new Map();
+  const mockStorage = {
+    getItem: key => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: key => map.delete(key),
+  };
+
+  // Explicit resume wins even when cart has items; cart with items without explicit resume must NOT hijack checkout.
+  assert.equal(storage.shouldAutoRestoreActivePayment({ explicitResumeCode: 'WW1', cartItemCount: 2, hasActivePayment: true }), 'explicit');
+  assert.equal(storage.shouldAutoRestoreActivePayment({ explicitResumeCode: null, cartItemCount: 1, hasActivePayment: true }), 'none');
+  assert.equal(storage.shouldAutoRestoreActivePayment({ explicitResumeCode: null, cartItemCount: 0, hasActivePayment: true }), 'active');
+  assert.equal(storage.shouldAutoRestoreActivePayment({ explicitResumeCode: null, cartItemCount: 0, hasActivePayment: false }), 'none');
+
+  // Guest pending list survives clearActivePayment (leaving QR screen) and is removed only on forgetPendingPayment.
+  storage.rememberPendingPayment({ code: 'WW-1', token: 'tok-1' }, { storage: mockStorage, notify: false });
+  storage.rememberPendingPayment({ code: 'WW-2', token: 'tok-2' }, { storage: mockStorage, notify: false });
+  assert.equal(storage.readPayment(undefined, mockStorage)?.code, 'WW-2');
+  assert.deepEqual(storage.readPendingPayments(undefined, mockStorage).map(item => item.code), ['WW-2', 'WW-1']);
+
+  storage.clearActivePayment(mockStorage);
+  assert.equal(storage.readPayment(undefined, mockStorage), null);
+  assert.deepEqual(storage.readPendingPayments(undefined, mockStorage).map(item => item.code), ['WW-2', 'WW-1']);
+
+  // One-shot resume intent is owner-scoped and consumed once.
+  storage.requestResumePayment('WW-1', undefined, mockStorage);
+  assert.equal(storage.consumeResumePayment('member-1', mockStorage), null);
+  const consumed = storage.consumeResumePayment(undefined, mockStorage);
+  assert.deepEqual(consumed, { code: 'WW-1', token: 'tok-1', owner: undefined });
+  assert.equal(storage.consumeResumePayment(undefined, mockStorage), null);
+
+  storage.forgetPendingPayment('WW-1', { storage: mockStorage, notify: false });
+  assert.deepEqual(storage.readPendingPayments(undefined, mockStorage).map(item => item.code), ['WW-2']);
+
+  // Active status check rejects paid, cancelled, or expired orders.
+  const future = new Date(Date.now() + 600_000).toISOString();
+  const past = new Date(Date.now() - 10_000).toISOString();
+  assert.equal(storage.isPendingOrderActive({ status: 'PENDING_PAYMENT', expiresAt: future }), true);
+  assert.equal(storage.isPendingOrderActive({ status: 'PENDING_PAYMENT', expiresAt: past }), false);
+  assert.equal(storage.isPendingOrderActive({ status: 'PAID', expiresAt: future }), false);
+  assert.equal(storage.isPendingOrderActive({ status: 'CANCELLED_BY_USER', expiresAt: future }), false);
+});

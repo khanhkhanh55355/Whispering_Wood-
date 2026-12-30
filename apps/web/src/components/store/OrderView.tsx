@@ -9,6 +9,7 @@ import type { OrderDetail } from '@/types/orders.types';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { OrderSupportTicketModal } from '@/components/support/OrderSupportTicketModal';
+import { forgetPendingPayment } from '@/features/checkout/pendingPaymentStorage';
 
 export function OrderView({ order, refresh }: { order: OrderDetail; refresh?: () => void }) {
   const { t, locale, errorText } = useLocale();
@@ -81,6 +82,7 @@ export function OrderView({ order, refresh }: { order: OrderDetail; refresh?: ()
             onClick={() => {
               void form.run(async () => {
                 await ordersApi.cancel(order.orderCode, order.guestOrderToken ? { guestOrderToken: order.guestOrderToken } : {});
+                forgetPendingPayment(order.orderCode);
                 refresh?.();
               });
             }}
