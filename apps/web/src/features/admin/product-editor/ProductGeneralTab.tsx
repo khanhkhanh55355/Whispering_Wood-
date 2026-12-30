@@ -19,6 +19,7 @@ import {
 } from "@/lib/validation";
 import type { ProductEditorContext } from "./useProductEditor";
 export function ProductGeneralTab({
+  createMode,
   close,
   saved,
   copy,
@@ -28,6 +29,7 @@ export function ProductGeneralTab({
   setProduct,
   current,
   setTab,
+  setVariant,
   setPendingAction,
   setGeneralDirty,
   deleting,
@@ -45,13 +47,14 @@ export function ProductGeneralTab({
   | "setProduct"
   | "current"
   | "setTab"
+  | "setVariant"
   | "setPendingAction"
   | "setGeneralDirty"
   | "variant"
   | "deleting"
   | "setDeleting"
   | "run"
->) {
+> & { createMode: boolean }) {
   const studios = useResource(allStudios, "editor-studios");
   const autoSlug = useAutoSlug(current?.slug ?? "", current?.id ?? "new");
   const canCollect = Boolean(
@@ -112,8 +115,10 @@ export function ProductGeneralTab({
               );
             }
             const isPublished = current?.isPublished ?? false;
-            const isCollectorHighlight = Boolean(current && d.has("isCollectorHighlight"));
-            if (isCollectorHighlight && !canCollect) {
+            const isCollectorHighlight = createMode
+              ? (current?.isCollectorHighlight ?? false)
+              : Boolean(current && d.has("isCollectorHighlight"));
+            if (!createMode && isCollectorHighlight && !canCollect) {
               failValidation(copy("collectorStockHint"));
             }
             const body: C.ProductInput = {
@@ -126,13 +131,13 @@ export function ProductGeneralTab({
               studioId,
               isCollectorHighlight,
               collectorBadge: isCollectorHighlight
-                ? ((optionalTrimmed(d.get("collectorBadge")) ?? "LIMITED") as C.CollectorBadge)
+                ? ((optionalTrimmed(d.get("collectorBadge")) ?? current?.collectorBadge ?? "LIMITED") as C.CollectorBadge)
                 : null,
               collectorSortOrder: Number(d.get("collectorSortOrder") ?? current?.collectorSortOrder ?? 0),
               author,
               illustrator,
               freeGuidebookUrl,
-              isOwnBrand: d.has("isOwnBrand"),
+              isOwnBrand: createMode ? (current?.isOwnBrand ?? false) : d.has("isOwnBrand"),
               isPublished,
             };
             const wasNew = !current;
@@ -145,7 +150,10 @@ export function ProductGeneralTab({
             saved(result.data.id);
             form.setSuccess(copy("erp174"));
             emitToast({ message: copy("erp174"), tone: "celestial" });
-            if (wasNew) setTab("variants");
+            if (wasNew) {
+              setVariant("new");
+              setTab("variants");
+            }
           });
         }}
       >
@@ -243,72 +251,132 @@ export function ProductGeneralTab({
               </select>
             </label>
           </div>
-          <div className="erp-grid">
-            <label>
-              {copy("studio")}
-              <select
-                key={studios.data ? "studios-ready" : "studios-loading"}
-                className="ww-input"
-                name="studioId"
-                disabled={!studios.data}
-                defaultValue={
-                  current?.studioId ??
-                  studios.data?.find((studio) => studio.slug === "other")?.id ??
-                  ""
-                }
-              >
-                {!studios.data?.some((studio) => studio.slug === "other") && (
-                  <option value="">{copy("studioOther")}</option>
-                )}
-                {studios.data?.map((studio) => (
-                  <option
-                    key={studio.id}
-                    value={studio.id}
-                    disabled={!studio.isActive && current?.studioId !== studio.id}
+          {createMode ? (
+            <>
+              <div className="erp-grid">
+                <label>
+                  {copy("studio")}
+                  <select
+                    key={studios.data ? "studios-ready" : "studios-loading"}
+                    className="ww-input"
+                    name="studioId"
+                    disabled={!studios.data}
+                    defaultValue={
+                      current?.studioId ??
+                      studios.data?.find((studio) => studio.slug === "other")?.id ??
+                      ""
+                    }
                   >
-                    {studio.slug === "other" ? copy("studioOther") : studio.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="erp-check-slot">
-              <label>
-                <input
-                  type="checkbox"
-                  name="isOwnBrand"
-                  defaultChecked={current?.isOwnBrand}
+                    {!studios.data?.some((studio) => studio.slug === "other") && (
+                      <option value="">{copy("studioOther")}</option>
+                    )}
+                    {studios.data?.map((studio) => (
+                      <option
+                        key={studio.id}
+                        value={studio.id}
+                        disabled={!studio.isActive && current?.studioId !== studio.id}
+                      >
+                        {studio.slug === "other" ? copy("studioOther") : studio.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <Input
+                  name="author"
+                  label={copy("erp178")}
+                  maxLength={255}
+                  defaultValue={current?.author ?? ""}
                 />
-                <span>{copy("erp183")}</span>
-              </label>
-            </div>
-          </div>
-          <div className="erp-grid">
-            <Input
-              name="author"
-              label={copy("erp178")}
-              maxLength={255}
-              defaultValue={current?.author ?? ""}
-            />
-            <Input
-              name="illustrator"
-              label={copy("erp179")}
-              maxLength={255}
-              defaultValue={current?.illustrator ?? ""}
-            />
-          </div>
-          <Input
-            name="freeGuidebookUrl"
-            label={copy("guidebookLink")}
-            type="url"
-            pattern={HTTPS_URL_PATTERN}
-            placeholder="https://..."
-            hint={copy("guidebookLinkHint")}
-            maxLength={2000}
-            defaultValue={current?.freeGuidebookUrl ?? ""}
-          />
+              </div>
+              <div className="erp-grid">
+                <Input
+                  name="illustrator"
+                  label={copy("erp179")}
+                  maxLength={255}
+                  defaultValue={current?.illustrator ?? ""}
+                />
+                <Input
+                  name="freeGuidebookUrl"
+                  label={copy("guidebookLink")}
+                  type="url"
+                  pattern={HTTPS_URL_PATTERN}
+                  placeholder="https://..."
+                  hint={copy("guidebookLinkHint")}
+                  maxLength={2000}
+                  defaultValue={current?.freeGuidebookUrl ?? ""}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="erp-grid">
+                <label>
+                  {copy("studio")}
+                  <select
+                    key={studios.data ? "studios-ready" : "studios-loading"}
+                    className="ww-input"
+                    name="studioId"
+                    disabled={!studios.data}
+                    defaultValue={
+                      current?.studioId ??
+                      studios.data?.find((studio) => studio.slug === "other")?.id ??
+                      ""
+                    }
+                  >
+                    {!studios.data?.some((studio) => studio.slug === "other") && (
+                      <option value="">{copy("studioOther")}</option>
+                    )}
+                    {studios.data?.map((studio) => (
+                      <option
+                        key={studio.id}
+                        value={studio.id}
+                        disabled={!studio.isActive && current?.studioId !== studio.id}
+                      >
+                        {studio.slug === "other" ? copy("studioOther") : studio.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="erp-check-slot">
+                  <label>
+                    <input
+                      type="checkbox"
+                      name="isOwnBrand"
+                      defaultChecked={current?.isOwnBrand}
+                    />
+                    <span>{copy("erp183")}</span>
+                  </label>
+                </div>
+              </div>
+              <div className="erp-grid">
+                <Input
+                  name="author"
+                  label={copy("erp178")}
+                  maxLength={255}
+                  defaultValue={current?.author ?? ""}
+                />
+                <Input
+                  name="illustrator"
+                  label={copy("erp179")}
+                  maxLength={255}
+                  defaultValue={current?.illustrator ?? ""}
+                />
+              </div>
+              <Input
+                name="freeGuidebookUrl"
+                label={copy("guidebookLink")}
+                type="url"
+                pattern={HTTPS_URL_PATTERN}
+                placeholder="https://..."
+                hint={copy("guidebookLinkHint")}
+                maxLength={2000}
+                defaultValue={current?.freeGuidebookUrl ?? ""}
+              />
+            </>
+          )}
         </section>
 
-        {current && (
+        {!createMode && current && (
           <fieldset className="erp-panel erp-form">
             <legend>{copy("collectorShowcase")}</legend>
             <p className="ww-muted">{copy("collectorStockHint")}</p>
@@ -356,7 +424,7 @@ export function ProductGeneralTab({
           >
             {copy("erp185")}
           </Button>
-          {current && !deleting && (
+          {!createMode && current && !deleting && (
             <Button
               type="button"
               variant="secondary"

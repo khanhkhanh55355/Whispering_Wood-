@@ -1116,12 +1116,12 @@ test('ERP tabs lazy-load with URL persistence and ProductEditor 4-tab flow with 
   await expect(page).toHaveURL(/\/admin\/san-pham\?tab=combos/);
   await page.getByRole('tab', { name: 'Sản phẩm & Kho', exact: true }).click();
 
-  // New product locks tabs 2..4
+  // New product uses a 3-step wizard and locks steps 2..3 until general info is saved
   await page.getByRole('button', { name: 'Thêm sản phẩm', exact: true }).click();
   const newDialog = page.getByRole('dialog');
-  await expect(newDialog.getByRole('tab', { name: /Biến thể & Tồn kho/ })).toBeDisabled();
-  await expect(newDialog.getByRole('tab', { name: /Bản dịch/ })).toBeDisabled();
-  await expect(newDialog.getByRole('tab', { name: /Hình ảnh & Video/ })).toBeDisabled();
+  await expect(newDialog.getByRole('button', { name: /Biến thể & Tồn kho/ })).toBeDisabled();
+  await expect(newDialog.getByRole('button', { name: /Hình ảnh & Video/ })).toBeDisabled();
+  await expect(newDialog.getByRole('tab', { name: /Bản dịch/ })).toHaveCount(0);
   await newDialog.getByRole('button', { name: 'Đóng', exact: true }).click();
 
   // Existing product: unsaved guard + translations + visual media actions
