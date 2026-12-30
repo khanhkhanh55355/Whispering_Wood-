@@ -145,126 +145,174 @@ export function VariantForm({
           });
         }}
       >
-        <div className="erp-grid">
-          <Input
-            name="sku"
-            label={copy("erp54")}
-            defaultValue={v?.sku ?? ""}
-            maxLength={255}
-            required
-          />
-          <Input
-            name="slug"
-            label={copy("erp207")}
-            value={autoSlug.slug}
-            onChange={(e) => autoSlug.onSlugChange(e.target.value)}
-            placeholder="standard-edition"
-            hint={copy("urlNameHint")}
-            pattern={SLUG_PATTERN}
-            maxLength={200}
-            required
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            name="nameVi"
-            label={copy("erp119")}
-            defaultValue={v?.nameVi ?? ""}
-            onChange={(e) => {
-              const nameEn =
-                (e.currentTarget.form?.elements.namedItem("nameEn") as HTMLInputElement | null)
-                  ?.value ?? "";
-              autoSlug.syncFromSource(e.target.value, nameEn);
-            }}
-            maxLength={255}
-            required
-          />
-          <Input
-            name="nameEn"
-            label={copy("erp120")}
-            maxLength={255}
-            defaultValue={v?.nameEn ?? ""}
-            onChange={(e) => {
-              const nameVi =
-                (e.currentTarget.form?.elements.namedItem("nameVi") as HTMLInputElement | null)
-                  ?.value ?? "";
-              autoSlug.syncFromSource(nameVi, e.target.value);
-            }}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            label={copy("erp214")}
-            name="price"
-            type="number"
-            min={1}
-            max={MAX_INT}
-            step={1}
-            defaultValue={v?.price}
-            required
-          />
-          <Input
-            label={copy("erp215")}
-            name="salePrice"
-            type="number"
-            min={1}
-            max={MAX_INT}
-            step={1}
-            defaultValue={v?.salePrice ?? ""}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            label={copy("erp217")}
-            name="saleStartAt"
-            type="datetime-local"
-            defaultValue={localDateTime(v?.saleStartAt)}
-          />
-          <Input
-            label={copy("erp216")}
-            name="saleEndAt"
-            type="datetime-local"
-            defaultValue={localDateTime(v?.saleEndAt)}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            name="etaText"
-            label={copy("erp170")}
-            maxLength={255}
-            required={allowOrder || isPreOrder}
-            defaultValue={v?.etaText ?? ""}
-          />
-          <Input
-            label={copy("erp218")}
-            name="etaDate"
-            type="date"
-            defaultValue={v?.etaDate?.slice(0, 10) ?? ""}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            label={copy("erp219")}
-            name="lowStockThreshold"
-            type="number"
-            min={0}
-            max={MAX_INT}
-            step={1}
-            defaultValue={v?.lowStockThreshold ?? 0}
-            required
-          />
-          {!v ? (
+        <section className="erp-section-group">
+          <h4 className="erp-section-title">{copy("erpVariantSectionIdentity")}</h4>
+          <div className="erp-grid">
             <Input
-              label={copy("erp223")}
-              name="stockQuantity"
+              name="nameVi"
+              label={copy("erp119")}
+              defaultValue={v?.nameVi ?? ""}
+              onChange={(e) => {
+                const nameEn =
+                  (e.currentTarget.form?.elements.namedItem("nameEn") as HTMLInputElement | null)
+                    ?.value ?? "";
+                autoSlug.syncFromSource(e.target.value, nameEn);
+              }}
+              maxLength={255}
+              required
+            />
+            <Input
+              name="nameEn"
+              label={copy("erp120")}
+              maxLength={255}
+              defaultValue={v?.nameEn ?? ""}
+              onChange={(e) => {
+                const nameVi =
+                  (e.currentTarget.form?.elements.namedItem("nameVi") as HTMLInputElement | null)
+                    ?.value ?? "";
+                autoSlug.syncFromSource(nameVi, e.target.value);
+              }}
+            />
+          </div>
+          <div className="erp-grid">
+            <Input
+              name="sku"
+              label={copy("erp54")}
+              defaultValue={v?.sku ?? ""}
+              maxLength={255}
+              required
+            />
+            <Input
+              name="slug"
+              label={copy("erp207")}
+              value={autoSlug.slug}
+              onChange={(e) => autoSlug.onSlugChange(e.target.value)}
+              placeholder="standard-edition"
+              hint={copy("urlNameHint")}
+              pattern={SLUG_PATTERN}
+              maxLength={200}
+              required
+            />
+          </div>
+        </section>
+
+        <section className="erp-section-group">
+          <h4 className="erp-section-title">{copy("erpVariantSectionPricing")}</h4>
+          <div className="erp-grid">
+            <Input
+              label={copy("erp214")}
+              name="price"
+              type="number"
+              min={1}
+              max={MAX_INT}
+              step={1}
+              defaultValue={v?.price}
+              required
+            />
+            <Input
+              label={copy("erp215")}
+              name="salePrice"
+              type="number"
+              min={1}
+              max={MAX_INT}
+              step={1}
+              defaultValue={v?.salePrice ?? ""}
+            />
+          </div>
+          <div className="erp-grid">
+            <Input
+              label={copy("erp217")}
+              name="saleStartAt"
+              type="datetime-local"
+              defaultValue={localDateTime(v?.saleStartAt)}
+            />
+            <Input
+              label={copy("erp216")}
+              name="saleEndAt"
+              type="datetime-local"
+              defaultValue={localDateTime(v?.saleEndAt)}
+            />
+          </div>
+          <div className="erp-grid">
+            {!v && (
+              <Input
+                label={copy("erp223")}
+                name="stockQuantity"
+                type="number"
+                min={0}
+                max={MAX_INT}
+                step={1}
+                defaultValue={0}
+                required
+              />
+            )}
+            <Input
+              label={copy("erp219")}
+              name="lowStockThreshold"
               type="number"
               min={0}
               max={MAX_INT}
               step={1}
-              defaultValue={0}
+              defaultValue={v?.lowStockThreshold ?? 0}
               required
             />
-          ) : (
+          </div>
+          <div className="erp-grid">
+            <Input
+              name="etaText"
+              label={copy("erp170")}
+              maxLength={255}
+              required={allowOrder || isPreOrder}
+              defaultValue={v?.etaText ?? ""}
+            />
+            <Input
+              label={copy("erp218")}
+              name="etaDate"
+              type="date"
+              defaultValue={v?.etaDate?.slice(0, 10) ?? ""}
+            />
+          </div>
+          <div className="erp-actions">
+            {(["isActive", "isLimited"] as const).map((name, i) => (
+              <label key={name}>
+                <span>
+                  <input
+                    name={name}
+                    type="checkbox"
+                    defaultChecked={v?.[name] ?? name === "isActive"}
+                  />{" "}
+                  {[copy("erp89"), copy("erp222")][i]}
+                </span>
+              </label>
+            ))}
+            <label>
+              <span>
+                <input
+                  name="allowOrder"
+                  type="checkbox"
+                  checked={allowOrder}
+                  onChange={(e) => setAllowOrder(e.target.checked)}
+                />{" "}
+                {copy("allowIncoming")}
+              </span>
+            </label>
+            <label>
+              <span>
+                <input
+                  name="isPreOrder"
+                  type="checkbox"
+                  checked={isPreOrder}
+                  onChange={(e) => setIsPreOrder(e.target.checked)}
+                />{" "}
+                {copy("PRE_ORDER")}
+              </span>
+            </label>
+          </div>
+        </section>
+
+        <section className="erp-section-group">
+          <h4 className="erp-section-title">{copy("erpVariantSectionSpecs")}</h4>
+          <div className="erp-grid">
             <Input
               label={copy("erp220")}
               name="cardCount"
@@ -274,111 +322,64 @@ export function VariantForm({
               step={1}
               defaultValue={v?.cardCount ?? ""}
             />
-          )}
-        </div>
-        <div className="erp-grid">
-          {!v && (
             <Input
-              label={copy("erp220")}
-              name="cardCount"
-              type="number"
-              min={1}
-              max={MAX_INT}
-              step={1}
-              defaultValue=""
+              name="cardSizeMm"
+              label={copy("erp208")}
+              maxLength={255}
+              defaultValue={v?.cardSizeMm ?? ""}
             />
-          )}
-          <Input
-            name="cardSizeMm"
-            label={copy("erp208")}
-            maxLength={255}
-            defaultValue={v?.cardSizeMm ?? ""}
-          />
-          <Input
-            name="paperGsm"
-            label={copy("erp209")}
-            maxLength={255}
-            defaultValue={v?.paperGsm ?? ""}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            name="cardFinish"
-            label={copy("erp210")}
-            maxLength={255}
-            defaultValue={v?.cardFinish ?? ""}
-          />
-          <Input
-            name="edgeFinish"
-            label={copy("erp211")}
-            maxLength={255}
-            defaultValue={v?.edgeFinish ?? ""}
-          />
-        </div>
-        <div className="erp-grid">
-          <Input
-            name="boxType"
-            label={copy("erp212")}
-            maxLength={255}
-            defaultValue={v?.boxType ?? ""}
-          />
-          <label>
-            {copy("erp221")}
-            <select
-              className="ww-input"
-              name="guidebookType"
-              defaultValue={v?.guidebookType ?? "NONE"}
-            >
-              {["PRINTED", "QR_PDF", "NONE"].map((x) => (
-                <option key={x} value={x}>
-                  {label(x)}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <Input
-          name="guidebookLang"
-          label={copy("erp213")}
-          maxLength={255}
-          defaultValue={v?.guidebookLang ?? ""}
-        />
-        <div className="erp-actions">
-          <label>
-            <span>
-              <input
-                name="allowOrder"
-                type="checkbox"
-                checked={allowOrder}
-                onChange={(e) => setAllowOrder(e.target.checked)}
-              />{" "}
-              {copy("allowIncoming")}
-            </span>
-          </label>
-          <label>
-            <span>
-              <input
-                name="isPreOrder"
-                type="checkbox"
-                checked={isPreOrder}
-                onChange={(e) => setIsPreOrder(e.target.checked)}
-              />{" "}
-              {copy("PRE_ORDER")}
-            </span>
-          </label>
-          {(["isActive", "isLimited"] as const).map((name, i) => (
-            <label key={name}>
-              <span>
-                <input
-                  name={name}
-                  type="checkbox"
-                  defaultChecked={v?.[name] ?? name === "isActive"}
-                />{" "}
-                {[copy("erp89"), copy("erp222")][i]}
-              </span>
+          </div>
+          <div className="erp-grid">
+            <Input
+              name="paperGsm"
+              label={copy("erp209")}
+              maxLength={255}
+              defaultValue={v?.paperGsm ?? ""}
+            />
+            <Input
+              name="cardFinish"
+              label={copy("erp210")}
+              maxLength={255}
+              defaultValue={v?.cardFinish ?? ""}
+            />
+          </div>
+          <div className="erp-grid">
+            <Input
+              name="edgeFinish"
+              label={copy("erp211")}
+              maxLength={255}
+              defaultValue={v?.edgeFinish ?? ""}
+            />
+            <Input
+              name="boxType"
+              label={copy("erp212")}
+              maxLength={255}
+              defaultValue={v?.boxType ?? ""}
+            />
+          </div>
+          <div className="erp-grid">
+            <label>
+              {copy("erp221")}
+              <select
+                className="ww-input"
+                name="guidebookType"
+                defaultValue={v?.guidebookType ?? "NONE"}
+              >
+                {["PRINTED", "QR_PDF", "NONE"].map((x) => (
+                  <option key={x} value={x}>
+                    {label(x)}
+                  </option>
+                ))}
+              </select>
             </label>
-          ))}
-        </div>
+            <Input
+              name="guidebookLang"
+              label={copy("erp213")}
+              maxLength={255}
+              defaultValue={v?.guidebookLang ?? ""}
+            />
+          </div>
+        </section>
         <div className="erp-actions">
           <Button type="submit" state={form.busy ? "loading" : "default"}>
             {copy("erp224")}

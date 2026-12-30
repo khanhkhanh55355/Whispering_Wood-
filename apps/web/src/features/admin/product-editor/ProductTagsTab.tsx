@@ -27,7 +27,7 @@ export function ProductTagsTab({
   }, "editor-tags");
   return (
     <section className="erp-form">
-      <h3>{t("tags")}</h3>
+      <h3>{t("erpProdTabTags")}</h3>
       <p>{t("originTagHint")}</p>
       <StoreStates
         loading={tags.loading}

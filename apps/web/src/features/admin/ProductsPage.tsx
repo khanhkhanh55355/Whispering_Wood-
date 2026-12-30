@@ -21,6 +21,8 @@ import {
 } from "@/components/admin/ErpUi";
 import { useAdminResource } from "./useAdmin";
 import { emitToast } from "@/lib/toast";
+import { getPublishReadiness } from "./product-editor/productEditor.helpers";
+import type * as C from "@/types/catalog.types";
 
 const InventoryExcelModal = dynamic(
   () => import("@/components/admin/InventoryExcelModal").then((m) => m.InventoryExcelModal),
@@ -62,6 +64,7 @@ export function ProductsPage() {
   const [q, setQ] = useState("");
   const [excel, setExcel] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
+  const [publishingId, setPublishingId] = useState<string | null>(null);
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
   const flashProductRow = (productId: string) => {
     setHighlightedProductId(productId);
@@ -84,44 +87,26 @@ export function ProductsPage() {
     if (admin && activeTab === "products") products.retry();
     if (user?.role === "STAFF") inventory.retry();
   };
+  const togglePublish = (product: C.Product) => {
+    const nextPublished = !product.isPublished;
+    setPublishingId(product.id);
+    void form
+      .run(async () => {
+        await adminApi.updateProduct(product.id, { isPublished: nextPublished });
+        emitToast({
+          message: copy(nextPublished ? "erpProdPublishedToast" : "erpProdUnpublishedToast"),
+          tone: "celestial",
+        });
+        reload();
+        flashProductRow(product.id);
+      })
+      .finally(() => {
+        setPublishingId((prev) => (prev === product.id ? null : prev));
+      });
+  };
   return (
     <>
-      <ErpHeading title={admin ? copy("erp154") : copy("erp155")}>
-        {admin && (
-          <>
-            <Button onClick={() => setSelected("new")}>{copy("erp156")}</Button>
-            <Button variant="secondary" onClick={() => setExcel(true)}>
-              {copy("erp157")}
-            </Button>
-            <details className="erp-export-menu">
-              <summary className="ww-button erp-export-trigger" data-variant="secondary">
-                {copy("erp158")} ▾
-              </summary>
-              <div className="erp-export-popover">
-                {(["xlsx", "csv"] as const).map((format) => (
-                  <Button
-                    key={format}
-                    variant="secondary"
-                    state={form.busy ? "loading" : "default"}
-                    onClick={(event) => {
-                      event.currentTarget.closest("details")?.removeAttribute("open");
-                      void form.run(async () => {
-                        saveFile(
-                          await adminApi.exportInventory(format),
-                          `inventory.${format}`,
-                        );
-                        emitToast({ message: copy("erpToastExported"), tone: "celestial" });
-                      });
-                    }}
-                  >
-                    {copy("erp158")} {format.toUpperCase()}
-                  </Button>
-                ))}
-              </div>
-            </details>
-          </>
-        )}
-      </ErpHeading>
+      <ErpHeading title={admin ? copy("erp154") : copy("erp155")} />
       <ErpState error={form.error} />
       {admin ? (
         <>
@@ -136,7 +121,42 @@ export function ProductsPage() {
             ]}
           />
           {activeTab === "products" ? (
-            <>
+            <section className="erp-form">
+              <div className="erp-heading">
+                <h2 className="text-2xl">{copy("erp159")}</h2>
+                <div className="erp-actions">
+                  <Button onClick={() => setSelected("new")}>{copy("erp156")}</Button>
+                  <Button variant="secondary" onClick={() => setExcel(true)}>
+                    {copy("erp157")}
+                  </Button>
+                  <details className="erp-export-menu">
+                    <summary className="ww-button erp-export-trigger" data-variant="secondary">
+                      {copy("erp158")} ▾
+                    </summary>
+                    <div className="erp-export-popover">
+                      {(["xlsx", "csv"] as const).map((format) => (
+                        <Button
+                          key={format}
+                          variant="secondary"
+                          state={form.busy ? "loading" : "default"}
+                          onClick={(event) => {
+                            event.currentTarget.closest("details")?.removeAttribute("open");
+                            void form.run(async () => {
+                              saveFile(
+                                await adminApi.exportInventory(format),
+                                `inventory.${format}`,
+                              );
+                              emitToast({ message: copy("erpToastExported"), tone: "celestial" });
+                            });
+                          }}
+                        >
+                          {copy("erp158")} {format.toUpperCase()}
+                        </Button>
+                      ))}
+                    </div>
+                  </details>
+                </div>
+              </div>
               <ErpState error={products.error} retry={products.retry} />
               <div className="ww-soft-refresh" data-fetching={products.fetching ? "true" : undefined}>
                 {products.fetching && <span className="ww-refresh-bar" aria-hidden="true" />}
@@ -160,49 +180,74 @@ export function ProductsPage() {
                               </tr>
                             </thead>
                             <tbody>
-                              {products.data.data.map((p) => (
-                                <tr
-                                  key={p.id}
-                                  data-clickable="true"
-                                  data-highlighted={highlightedProductId === p.id ? "true" : undefined}
-                                  onClick={(event: MouseEvent<HTMLTableRowElement>) => {
-                                    if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea, label, [role='button']")) return;
-                                    if (window.getSelection()?.toString()) return;
-                                    setSelected(p.id);
-                                  }}
-                                >
-                                  <td>
-                                    <span className="erp-row-code">
-                                      <span>{p.titleVi}</span>
-                                      <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
-                                    </span>
-                                    <br />
-                                    {p.titleEn}
-                                  </td>
-                                  <td>
-                                    <StatusBadge tone={p.isPublished ? "neutral" : "gold"}>
-                                      {p.isPublished ? copy("erp161") : copy("erp162")}
-                                    </StatusBadge>
-                                  </td>
-                                  <td>
-                                    {p.variants.map((v) => (
-                                      <p key={v.id}>
-                                        {v.sku} · {v.stockQuantity} ·{" "}
-                                        {v.price.toLocaleString(locale)}
-                                        {copy("erp163")} {v.etaText ?? copy("erp164")}
-                                      </p>
-                                    ))}
-                                  </td>
-                                  <td>
-                                    <Button
-                                      variant="secondary"
-                                      onClick={() => setSelected(p.id)}
-                                    >
-                                      {copy("erp165")}
-                                    </Button>
-                                  </td>
-                                </tr>
-                              ))}
+                              {products.data.data.map((p) => {
+                                const readiness = getPublishReadiness(p);
+                                const missing: string[] = [];
+                                if (!readiness.hasVariant) missing.push(copy("erpProdMissingVariant"));
+                                if (!readiness.hasMedia) missing.push(copy("erpProdMissingMedia"));
+                                const missingHint = `${copy("erpProdMissingPrefix")} ${missing.join(", ")}`;
+                                return (
+                                  <tr
+                                    key={p.id}
+                                    data-clickable="true"
+                                    data-highlighted={highlightedProductId === p.id ? "true" : undefined}
+                                    onClick={(event: MouseEvent<HTMLTableRowElement>) => {
+                                      if (event.target instanceof Element && event.target.closest("a, button, input, select, textarea, label, [role='button']")) return;
+                                      if (window.getSelection()?.toString()) return;
+                                      setSelected(p.id);
+                                    }}
+                                  >
+                                    <td>
+                                      <span className="erp-row-code">
+                                        <span>{p.titleVi}</span>
+                                        <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
+                                      </span>
+                                      <br />
+                                      {p.titleEn}
+                                    </td>
+                                    <td>
+                                      <div className="erp-product-status-cell">
+                                        <StatusBadge tone={p.isPublished ? "celestial" : "gold"}>
+                                          {p.isPublished ? copy("erp161") : copy("erp162")}
+                                        </StatusBadge>
+                                        {!p.isPublished && (
+                                          <small className="ww-muted">
+                                            {readiness.ready ? copy("erpProdReadyToPublish") : missingHint}
+                                          </small>
+                                        )}
+                                      </div>
+                                    </td>
+                                    <td>
+                                      {p.variants.map((v) => (
+                                        <p key={v.id}>
+                                          {v.sku} · {v.stockQuantity} ·{" "}
+                                          {v.price.toLocaleString(locale)}
+                                          {copy("erp163")} {v.etaText ?? copy("erp164")}
+                                        </p>
+                                      ))}
+                                    </td>
+                                    <td>
+                                      <div className="erp-actions">
+                                        <Button
+                                          variant={p.isPublished ? "secondary" : "primary"}
+                                          state={publishingId === p.id ? "loading" : "default"}
+                                          disabled={publishingId !== null || (!p.isPublished && !readiness.ready)}
+                                          title={!p.isPublished && !readiness.ready ? missingHint : undefined}
+                                          onClick={() => togglePublish(p)}
+                                        >
+                                          {p.isPublished ? copy("erpProdUnpublish") : copy("erpProdPublish")}
+                                        </Button>
+                                        <Button
+                                          variant="secondary"
+                                          onClick={() => setSelected(p.id)}
+                                        >
+                                          {copy("erp165")}
+                                        </Button>
+                                      </div>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
                             </tbody>
                           </table>
                           {!products.data.data.length && (
@@ -219,7 +264,7 @@ export function ProductsPage() {
                   </BoneSkeleton>
                 </div>
               </div>
-            </>
+            </section>
           ) : (
             activeTab === "studios" ? <StudiosPanel /> : <ComboEditor />
           )}

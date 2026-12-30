@@ -62,3 +62,47 @@ test('CSV cells quote separators and neutralize spreadsheet formulas', () => {
   assert.equal(csvCell(100000), '"100000"');
   assert.equal(csvCell(null), '""');
 });
+
+test('getPublishReadiness mirrors backend 3-100 media and active variant rules', () => {
+  const helperSrc = fs.readFileSync(
+    require('node:path').join(__dirname, '../src/features/admin/product-editor/productEditor.helpers.ts'),
+    'utf8',
+  );
+  const helperMod = { exports: {} };
+  new Function(
+    'module',
+    'exports',
+    ts.transpileModule(helperSrc, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
+  )(helperMod, helperMod.exports);
+  const { getPublishReadiness } = helperMod.exports;
+
+  assert.deepEqual(getPublishReadiness(undefined), {
+    activeVariants: 0,
+    mediaCount: 0,
+    hasVariant: false,
+    hasMedia: false,
+    ready: false,
+  });
+  assert.equal(
+    getPublishReadiness({ variants: [{ isActive: false }], media: [{}, {}, {}] }).ready,
+    false,
+  );
+  assert.equal(
+    getPublishReadiness({ variants: [{ isActive: true }], media: [{}, {}] }).ready,
+    false,
+  );
+  assert.deepEqual(
+    getPublishReadiness({ variants: [{ isActive: true }, { isActive: false }], media: [{}, {}, {}] }),
+    {
+      activeVariants: 1,
+      mediaCount: 3,
+      hasVariant: true,
+      hasMedia: true,
+      ready: true,
+    },
+  );
+  assert.equal(
+    getPublishReadiness({ variants: [{ isActive: true }], media: Array.from({ length: 101 }, () => ({})) }).ready,
+    false,
+  );
+});

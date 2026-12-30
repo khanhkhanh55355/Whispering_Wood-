@@ -45,6 +45,22 @@ export function buildTranslationDrafts(
   };
 }
 
+export function getPublishReadiness(
+  product?: Pick<C.Product, "variants" | "media"> | null,
+) {
+  const activeVariants = product?.variants.filter((v) => v.isActive).length ?? 0;
+  const mediaCount = product?.media.length ?? 0;
+  const hasVariant = activeVariants > 0;
+  const hasMedia = mediaCount >= 3 && mediaCount <= 100;
+  return {
+    activeVariants,
+    mediaCount,
+    hasVariant,
+    hasMedia,
+    ready: hasVariant && hasMedia,
+  };
+}
+
 export const localDateTime = (value?: string | null) =>
     value
       ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000)

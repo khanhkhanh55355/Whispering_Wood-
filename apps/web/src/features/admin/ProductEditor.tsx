@@ -1,8 +1,9 @@
 "use client";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { ErpState, ErpTabs } from "@/components/admin/ErpUi";
+import { ErpState, ErpTabs, StatusBadge } from "@/components/admin/ErpUi";
 import { useProductEditor, type ProductEditorProps } from "./product-editor/useProductEditor";
+import { getPublishReadiness } from "./product-editor/productEditor.helpers";
 import { ProductGeneralTab } from "./product-editor/ProductGeneralTab";
 import { ProductVariantsTab } from "./product-editor/ProductVariantsTab";
 import { ProductTranslationsTab } from "./product-editor/ProductTranslationsTab";
@@ -23,6 +24,7 @@ export function ProductEditor(props: ProductEditorProps) {
     setProduct,
     current,
     tab,
+    setTab,
     pendingAction,
     setPendingAction,
     generalDirty,
@@ -48,6 +50,7 @@ export function ProductEditor(props: ProductEditorProps) {
     updateMedia,
     savedTranslationMap,
   } = useProductEditor(props);
+  const readiness = getPublishReadiness(current);
   return (
     <Modal
       size="xl"
@@ -56,38 +59,83 @@ export function ProductEditor(props: ProductEditorProps) {
       onClose={requestClose}
     >
       <div className="erp-form erp-editor">
-        <ErpTabs
-          label={copy("erpTabAria")}
-          active={tab}
-          onSelect={requestTabChange}
-          tabs={[
-            { key: "tags", label: copy("tags"), disabled: newProduct },
-            {
-              key: "general",
-              label: copy("erpProdTabGeneral"),
-              dotTone: generalDirty ? "gold" : undefined,
-            },
-            {
-              key: "variants",
-              label: `${copy("erpProdTabVariants")}${current ? ` (${current.variants.length})` : ""}`,
-              disabled: newProduct,
-              dotTone: variantDirty ? "gold" : undefined,
-            },
-            {
-              key: "translations",
-              label: `${copy("erpProdTabTranslations")}${current ? ` (${current.translations.length}/4)` : ""}`,
-              disabled: newProduct,
-              dotTone: dirtyLocales.size > 0 ? "gold" : undefined,
-            },
-            {
-              key: "media",
-              label: `${copy("erpProdTabMedia")}${current ? ` (${current.media.length})` : ""}`,
-              disabled: newProduct,
-            },
-          ]}
-        />
+        <div className="erp-editor-top">
+          <ErpTabs
+            label={copy("erpTabAria")}
+            active={tab}
+            onSelect={requestTabChange}
+            tabs={[
+              {
+                key: "general",
+                label: copy("erpProdTabGeneral"),
+                dotTone: generalDirty ? "gold" : undefined,
+              },
+              {
+                key: "variants",
+                label: `${copy("erpProdTabVariants")}${current ? ` (${current.variants.length})` : ""}`,
+                disabled: newProduct,
+                dotTone: variantDirty ? "gold" : undefined,
+              },
+              {
+                key: "media",
+                label: `${copy("erpProdTabMedia")}${current ? ` (${current.media.length})` : ""}`,
+                disabled: newProduct,
+              },
+              {
+                key: "translations",
+                label: `${copy("erpProdTabTranslations")}${current ? ` (${current.translations.length}/4)` : ""}`,
+                disabled: newProduct,
+                dotTone: dirtyLocales.size > 0 ? "gold" : undefined,
+              },
+              {
+                key: "tags",
+                label: `${copy("erpProdTabTags")}${current ? ` (${current.tags.length})` : ""}`,
+                disabled: newProduct,
+              },
+            ]}
+          />
 
-        {newProduct && <p className="ww-muted">{copy("erpProdTabsHint")}</p>}
+          <div className="erp-readiness-bar">
+            <div className="erp-readiness-steps">
+              <button
+                type="button"
+                className="erp-step-pill"
+                data-done={!newProduct ? "true" : undefined}
+                onClick={() => requestTabChange("general")}
+              >
+                {!newProduct ? "✓" : "○"} {copy("erpProdStepBasic")}
+              </button>
+              <button
+                type="button"
+                className="erp-step-pill"
+                data-done={readiness.hasVariant ? "true" : undefined}
+                disabled={newProduct}
+                onClick={() => requestTabChange("variants")}
+              >
+                {readiness.hasVariant ? "✓" : "○"} {copy("erpProdStepVariants")} ({readiness.activeVariants})
+              </button>
+              <button
+                type="button"
+                className="erp-step-pill"
+                data-done={readiness.hasMedia ? "true" : undefined}
+                disabled={newProduct}
+                onClick={() => requestTabChange("media")}
+              >
+                {readiness.hasMedia ? "✓" : "○"} {copy("erpProdStepMedia")} ({readiness.mediaCount}/3+)
+              </button>
+            </div>
+            <StatusBadge tone={current?.isPublished ? "celestial" : "gold"}>
+              {current?.isPublished ? copy("erp161") : copy("erp162")}
+            </StatusBadge>
+          </div>
+          {newProduct ? (
+            <small className="ww-muted">{copy("erpProdTabsHint")}</small>
+          ) : (
+            !current?.isPublished && (
+              <small className="ww-muted">{copy("erpProdPublishOutsideHint")}</small>
+            )
+          )}
+        </div>
 
         {pendingAction && (
           <div role="alert" className="erp-panel erp-unsaved-bar">
@@ -123,6 +171,7 @@ export function ProductEditor(props: ProductEditorProps) {
             product={product}
             setProduct={setProduct}
             current={current}
+            setTab={setTab}
             setPendingAction={setPendingAction}
             setGeneralDirty={setGeneralDirty}
             variant={variant}

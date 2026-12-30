@@ -18,39 +18,41 @@ export function ProductMediaTab({ copy, label, form, current, run, sortedMedia, 
           <h3 className="text-xl">{copy("erp196")}</h3>
           <p className="ww-muted">
             {current.media.length}
-            {copy("erp197")}
+            {copy("erp197")} {copy("erpMediaMultiHint")}
           </p>
         </div>
         <label className="erp-media-upload">
           {copy("erp198")}
           <input
             type="file"
+            multiple
             className="ww-input"
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
             disabled={form.busy || current.media.length >= 100}
             onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
+              const remaining = Math.max(0, 100 - sortedMedia.length);
+              const files = Array.from(e.target.files ?? []).slice(0, remaining);
+              if (!files.length) return;
               run(async () => {
-                const signature = (
-                  await adminApi.signMedia({
-                    mimeType: file.type as AdminMediaSignRequest["mimeType"],
-                    sizeBytes: file.size,
-                    productId: current.id,
-                  })
-                ).data;
-                const url = await uploadSignedMedia(signature, file);
-                const nextMedia: C.MediaInput[] = [
-                  ...toMediaInput(sortedMedia),
-                  {
+                const nextMedia: C.MediaInput[] = [...toMediaInput(sortedMedia)];
+                for (const file of files) {
+                  const signature = (
+                    await adminApi.signMedia({
+                      mimeType: file.type as AdminMediaSignRequest["mimeType"],
+                      sizeBytes: file.size,
+                      productId: current.id,
+                    })
+                  ).data;
+                  const url = await uploadSignedMedia(signature, file);
+                  nextMedia.push({
                     mediaType: signature.resourceType === "video" ? "VIDEO" : "IMAGE",
                     url,
                     publicId: `${signature.params.folder}/${signature.params.public_id}`,
-                    role: sortedMedia.length ? "GALLERY" : "COVER",
-                    sortOrder: sortedMedia.length,
+                    role: nextMedia.length ? "GALLERY" : "COVER",
+                    sortOrder: nextMedia.length,
                     variantId: null,
-                  },
-                ];
+                  });
+                }
                 await adminApi.media(current.id, nextMedia);
               });
               e.target.value = "";
