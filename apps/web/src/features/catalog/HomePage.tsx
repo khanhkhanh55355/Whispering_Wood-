@@ -334,13 +334,18 @@ export function HomePage({
                         />
                       </picture>
                       <span className="ww-portal-scrim" aria-hidden="true">
-                        <ProgressiveImage
-                          className={`ww-portal-blur-img${defaultFocalClass}`}
-                          src={defaultMobileImage ?? portalImageUrl!}
-                          cloudinaryWidth={480}
-                          alt=""
-                          loading="lazy"
-                        />
+                        <picture className="contents">
+                          {defaultMobileImage && (
+                            <source media="(max-width: 767px)" srcSet={defaultMobileImage} />
+                          )}
+                          <ProgressiveImage
+                            className={`ww-portal-blur-img${defaultFocalClass}`}
+                            src={portalImageUrl!}
+                            cloudinaryWidth={480}
+                            alt=""
+                            loading="lazy"
+                          />
+                        </picture>
                       </span>
                     </>
                   ) : (
