@@ -11,6 +11,7 @@ import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { SupportMessageBody } from './SupportMessageBody';
+import { SupportAttachments } from './SupportAttachments';
 import { formatDate } from '@/lib/format';
 export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: { open: boolean; onClose: () => void; order: OrderDetail; messengerUrl?: string | null }) {
   const { t, locale, errorText } = useLocale(); const [ticket, setTicket] = useState<{ code: string; id: string; guestTicketToken?: string | null } | null>(null);
@@ -47,7 +48,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
   return <Modal open={open} onClose={onClose} title={t('ticketTitle')} closeLabel={t('close')}>
     <p className="tabular-nums">{order.orderCode}</p>
     {!ticket && !eligible ? <div className="ww-stack"><p>{t('ticketExpired')}</p><div className="ww-actions">{messengerUrl && <a href={messengerUrl} className="ww-button" target="_blank" rel="noreferrer">{t('messenger')}</a>}<Button onClick={() => { onClose(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button></div></div> : <>
-      {ticket && <><p role="status">{t('ticketCreated')} <span className="tabular-nums">{ticket.code}</span></p><div role="log" aria-live="polite">{messages.map(message => <article key={message.id} className="ww-message"><SupportMessageBody body={message.body} />{message.attachments?.map((url, index) => <a key={url} href={url} target="_blank" rel="noreferrer">{t('attachment')} {index + 1}</a>)}<time dateTime={message.createdAt}>{formatDate(message.createdAt, locale, true)}</time></article>)}</div></>}
+      {ticket && <><p role="status">{t('ticketCreated')} <span className="tabular-nums">{ticket.code}</span></p><div role="log" aria-live="polite">{messages.map(message => <article key={message.id} className="ww-message"><SupportMessageBody body={message.body} /><SupportAttachments attachments={message.attachments} label={t('attachment')} /><time dateTime={message.createdAt}>{formatDate(message.createdAt, locale, true)}</time></article>)}</div></>}
       {error && <p role="alert" className="ww-error">{errorText(error)}</p>}
       <form className="ww-stack" onSubmit={async event => {
         event.preventDefault(); if (busy || attachments.uploading) return; const element = event.currentTarget; const data = new FormData(element); setBusy(true); setError(null);

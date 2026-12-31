@@ -205,6 +205,80 @@ a.ww-chat-inline-link,
 [data-theme="light"] .erp-messages a.ww-chat-inline-link {
   color: var(--text-primary);
 }
+.ww-chat-media-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 6px;
+  max-width: 280px;
+}
+.ww-chat-media-grid[data-multi="true"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 340px;
+}
+.ww-chat-media-item {
+  border: 1px solid var(--border-subtle);
+  background: linear-gradient(155deg, var(--card-media-bg), var(--card-media-bg-end));
+  overflow: hidden;
+  min-width: 0;
+}
+a.ww-chat-media-image,
+.ww-message a.ww-chat-media-image,
+.erp-messages a.ww-chat-media-image {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  line-height: 0;
+  transition: border-color 150ms ease;
+}
+a.ww-chat-media-image:hover,
+.ww-message a.ww-chat-media-image:hover,
+.erp-messages a.ww-chat-media-image:hover {
+  border-color: var(--accent-gold);
+}
+.ww-chat-media-image img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: cover;
+}
+.ww-chat-media-grid[data-multi="true"] .ww-chat-media-image img {
+  aspect-ratio: 4 / 3;
+  max-height: 140px;
+}
+.ww-chat-media-video {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 0;
+}
+.ww-chat-media-video video {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  background: var(--card-media-bg);
+}
+a.ww-chat-media-open,
+.ww-message a.ww-chat-media-open,
+.erp-messages a.ww-chat-media-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-decoration: none;
+}
+a.ww-chat-media-open:hover,
+.ww-message a.ww-chat-media-open:hover,
+.erp-messages a.ww-chat-media-open:hover {
+  color: var(--accent-gold);
+}
+.ww-chat-media-fallback {
+  grid-column: 1 / -1;
+}
 .ww-chat-composer { padding: 10px 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; background: var(--bg-surface); }
 .ww-chat-form { display: grid; gap: 8px; }
 .ww-chat-input-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 6px; }

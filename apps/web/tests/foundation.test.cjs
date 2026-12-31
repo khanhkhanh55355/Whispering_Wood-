@@ -287,7 +287,7 @@ test('pending payment storage separates active QR recovery from new checkout wit
 });
 
 test('support message parser turns inserted product snippets into clickable cards without exposing raw slugs', () => {
-  const { parseSupportMessage, summarizeSupportPreview } = load('src/features/support/messageLinks.ts');
+  const { parseSupportMessage, summarizeSupportPreview, classifySupportAttachment } = load('src/features/support/messageLinks.ts');
   const blocks = parseSupportMessage('Monsoon Tarot (1.000.000đ) — /san-pham/monsoon-tarot\nđây nè em iu');
   assert.deepEqual(blocks, [
     { type: 'product', title: 'Monsoon Tarot', price: '1.000.000đ', href: '/san-pham/monsoon-tarot' },
@@ -297,6 +297,12 @@ test('support message parser turns inserted product snippets into clickable card
     summarizeSupportPreview('Monsoon Tarot (1.000.000đ) — /san-pham/monsoon-tarot\nđây nè em iu'),
     'Monsoon Tarot · 1.000.000đ — đây nè em iu',
   );
+
+  // Attachment classifier recognizes trusted Cloudinary images/videos and downgrades foreign hosts to plain links.
+  assert.equal(classifySupportAttachment('https://res.cloudinary.com/demo/image/upload/v1/whispering/tickets/a.jpg'), 'image');
+  assert.equal(classifySupportAttachment('https://res.cloudinary.com/demo/video/upload/v1/whispering/tickets/unbox.mp4'), 'video');
+  assert.equal(classifySupportAttachment('https://evil.example/image/upload/x.png'), 'link');
+  assert.equal(classifySupportAttachment('http://res.cloudinary.com/demo/image/upload/x.png'), 'link');
 
   // Inline safe paths linkify cleanly while external/unsafe URLs remain plain text.
   const inline = parseSupportMessage('Xem thử /combo/moon-combo hoặc javascript:alert(1) nhé');

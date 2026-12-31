@@ -58,6 +58,21 @@ export function parseSupportMessage(body: string): SupportBodyBlock[] {
   return blocks;
 }
 
+export type SupportAttachmentKind = 'image' | 'video' | 'link';
+
+export function classifySupportAttachment(url: string): SupportAttachmentKind {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'res.cloudinary.com') return 'link';
+    const path = parsed.pathname.toLowerCase();
+    if (path.includes('/video/upload/') || /\.(?:mp4|webm)$/.test(path)) return 'video';
+    if (path.includes('/image/upload/') || /\.(?:jpe?g|png|webp)$/.test(path)) return 'image';
+    return 'link';
+  } catch {
+    return 'link';
+  }
+}
+
 export function summarizeSupportPreview(body?: string | null): string {
   if (!body) return '';
   return body

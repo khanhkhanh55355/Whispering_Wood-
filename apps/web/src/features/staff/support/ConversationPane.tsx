@@ -12,6 +12,7 @@ import { CustomerAssist } from "./CustomerAssistSidebar";
 import { useConversation } from "./useConversation";
 import { ConversationHeader } from "./ConversationHeader";
 import { SupportMessageBody } from "@/components/support/SupportMessageBody";
+import { SupportAttachments } from "@/components/support/SupportAttachments";
 export function Conversation({
   conversation: c,
   saved,
@@ -171,11 +172,7 @@ export function Conversation({
               })}
             </small>
             <SupportMessageBody body={m.body} openInNewTab />
-            {m.attachments?.map((url, i) => (
-              <a key={url} href={url} target="_blank" rel="noreferrer">
-                {copy("erp379")} {i + 1} ↗{" "}
-              </a>
-            ))}
+            <SupportAttachments attachments={m.attachments} label={copy("erp379")} />
           </article>
         ))}
       </div>

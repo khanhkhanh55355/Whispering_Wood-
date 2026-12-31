@@ -9,6 +9,7 @@ import { formatDate } from '@/lib/format';
 import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from '@/components/ui/Button';
 import { SupportMessageBody } from './SupportMessageBody';
+import { SupportAttachments } from './SupportAttachments';
 
 export interface FloatingLiveChatPanelProps {
   id: string;
@@ -193,11 +194,7 @@ export function FloatingLiveChatPanel({
         {chat.messages.map(message => (
           <article key={message.id} className="ww-message" data-sender={message.senderType}>
             <SupportMessageBody body={message.body} />
-            {message.attachments?.map((url, index) => (
-              <a key={url} href={url} target="_blank" rel="noreferrer">
-                {t('attachment')} {index + 1} ↗
-              </a>
-            ))}
+            <SupportAttachments attachments={message.attachments} label={t('attachment')} />
             <time className="tabular-nums" dateTime={message.createdAt}>
               {formatDate(message.createdAt, locale, true)}
             </time>

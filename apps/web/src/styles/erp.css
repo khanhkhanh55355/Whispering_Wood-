@@ -922,11 +922,17 @@
 }
 .erp-support-workspace {
   display: grid;
-  grid-template-columns: minmax(268px, 320px) minmax(0, 1fr);
+  grid-template-columns: minmax(250px, 310px) minmax(0, 1fr);
   gap: 14px;
   height: calc(100dvh - 186px);
   min-height: 480px;
+  min-width: 0;
   align-items: stretch;
+}
+@media (max-width: 1280px) {
+  .erp-support-workspace {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  }
 }
 .erp-inbox-list {
   align-content: start;
@@ -965,10 +971,14 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
   min-height: 0;
   height: 100%;
   padding: 12px 14px;
   overflow: hidden;
+}
+.erp-conv-pane > * {
+  min-width: 0;
 }
 .erp-conv-pane .erp-messages {
   flex: 1 1 0;
