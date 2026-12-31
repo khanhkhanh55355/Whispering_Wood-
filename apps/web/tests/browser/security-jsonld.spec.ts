@@ -8,6 +8,7 @@ test('product structured data cannot break out of its JSON script', async ({ pag
   await page.route('**/api/v1/**', route => {
     const url = new URL(route.request().url());
     const headers = { 'access-control-allow-origin': 'http://127.0.0.1:3100', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type' };
+    if (url.pathname.endsWith('/auth/session')) return route.fulfill({ status: 200, headers, json: { success: true, data: null } });
     if (url.pathname.endsWith('/me')) return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_INVALID_CREDENTIALS' } } });
     return route.fulfill({ headers, json: { success: true, data: url.pathname.includes('/products/security-jsonld') ? product : { categories: [], banners: [], isMaintenanceMode: false } } });
   });

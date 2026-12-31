@@ -2,8 +2,10 @@ import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 import { AppError } from '../lib/errors';
 import { logger } from '../lib/logger';
+import { emailHtml } from './email-templates';
 import type { EmailTemplate, EmailProvider } from './ports';
 export type { EmailTemplate } from './ports';
+export { emailHtml } from './email-templates';
 const titles: Record<EmailTemplate, string> = {
   AUTH_VERIFY: 'Xác thực tài khoản',
   AUTH_RESET: 'Đặt lại mật khẩu',
@@ -148,6 +150,7 @@ async function deliverEmail(
         from: env.RESEND_FROM_EMAIL,
         to,
         subject: `${String(data.title ?? titles[template])} — Whispering Woods`,
+        html: emailHtml(template, data),
         text: emailText(template, data),
       }),
       signal: AbortSignal.timeout(10000),

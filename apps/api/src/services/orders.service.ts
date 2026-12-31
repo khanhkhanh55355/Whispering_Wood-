@@ -507,6 +507,7 @@ export async function claimGuestOrderAccount(orderCode: string, password: string
     };
   });
   await sendEmail('AUTH_VERIFY', result.user.email, {
+    fullName: result.user.fullName,
     link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/dang-nhap?verifyToken=${encodeURIComponent(verificationToken)}`,
   });
   return { ...result, emailVerificationSent: true };

@@ -27,6 +27,10 @@ async function mockStoreApi(page: Page) {
       await route.fulfill({ headers, json: { success: true, data: STORE_CONFIG } });
       return;
     }
+    if (pathname === '/auth/session') {
+      await route.fulfill({ status: 200, headers, json: { success: true, data: null } });
+      return;
+    }
     if (pathname === '/me') {
       await route.fulfill({
         status: 401,

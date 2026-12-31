@@ -4,6 +4,7 @@ import { getAdminOrigins } from '../config/env';
 import { AppError } from '../lib/errors';
 import * as service from '../services/auth.service';
 import { cookieOptions, sessionCookieOptions } from '../lib/cookies';
+import { resolveOptionalSession } from '../middlewares/auth.middleware';
 import { requestClientIp } from '../middlewares/rateLimit.middleware';
 import { extractRequestOrigin } from '../middlewares/security.middleware';
 
@@ -29,6 +30,11 @@ function respondSession(res: Response, data: ReturnType<typeof service.session>)
   res
     .cookie('accessToken', data.accessToken, sessionCookieOptions(data.accessToken))
     .json({ success: true, data: { user: data.user } });
+}
+export async function session(req: Request, res: Response) {
+  const resolved = await resolveOptionalSession(req);
+  if (resolved.clearCookie) res.clearCookie('accessToken', cookieOptions);
+  res.json({ success: true, data: resolved.user ? service.publicUser(resolved.user) : null });
 }
 export async function register(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.register(req.body) });

@@ -12,8 +12,11 @@ async function mockApi(page: Page, options: { member?: boolean; attachments?: nu
     const body = request.postData() ? JSON.parse(request.postData()!) : null; calls.push({ path, method: request.method(), body, headers: request.headers() });
     let data: unknown = null;
     if (path === '/store/config') data = config;
-    else if (path === '/me') {
-      if (!loggedIn) { await route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Đăng nhập' } } }); return; }
+    else if (path === '/me' || path === '/auth/session') {
+      if (!loggedIn) {
+        if (path === '/auth/session') { await route.fulfill({ status: 200, headers, json: { success: true, data: null } }); return; }
+        await route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Đăng nhập' } } }); return;
+      }
       data = user;
     } else if (path === '/auth/login') { loggedIn = true; data = { user, accessToken: 'test-only' }; }
     else if (path === '/auth/logout') loggedIn = false;
@@ -106,9 +109,9 @@ test('login uses the actual API and header shows the cloud cart count; logout cl
 test('an old session probe cannot overwrite a newly successful login', async ({ page }) => {
   await mockApi(page); let release: () => void = () => {}; let completed = false;
   const gate = new Promise<void>(resolve => { release = resolve; });
-  await page.route('**/api/v1/me', async route => {
+  await page.route('**/api/v1/auth/session', async route => {
     await gate;
-    await route.fulfill({ status: 401, headers: { 'access-control-allow-origin': 'http://127.0.0.1:3100', 'access-control-allow-credentials': 'true' }, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Old response' } } }); completed = true;
+    await route.fulfill({ status: 200, headers: { 'access-control-allow-origin': 'http://127.0.0.1:3100', 'access-control-allow-credentials': 'true' }, json: { success: true, data: null } }); completed = true;
   });
   await page.goto('/dang-nhap?next=%2Fdang-nhap'); await page.getByLabel('Email', { exact: true }).fill('member@example.test'); await page.getByLabel('Mật khẩu', { exact: true }).fill('Password123'); await page.getByRole('button', { name: 'Đăng nhập', exact: true }).click();
   await expect(page.getByRole('link', { name: 'Giỏ hàng (3)' })).toBeVisible(); release(); await expect.poll(() => completed).toBe(true);
@@ -140,7 +143,7 @@ test('signed attachment upload flows through the server signature and is sent wi
 });
 test('guest chat restores its token, receives product context and enforces the conversation attachment budget', async ({ page }) => {
   const calls = await mockApi(page, { attachments: 15 }); await page.goto('/dang-nhap');
-  await expect.poll(() => calls.some(call => call.path === '/me')).toBe(true);
+  await expect.poll(() => calls.some(call => call.path === '/auth/session')).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:open-chat', { detail: { productId: 'product-1', productTitle: 'Moon Tarot', productSlug: 'moon-tarot' } })));
   const chat = page.getByRole('region', { name: 'Hỗ trợ', exact: true }); await expect(chat).toBeVisible(); await expect(chat.getByRole('link', { name: 'Moon Tarot ↗' })).toHaveAttribute('href', '/san-pham/moon-tarot'); await expect(chat.getByLabel('Ảnh / video')).toBeDisabled();
   expect(calls.find(call => call.path === '/support/live-chat/session')?.body).toEqual({ contextProductId: 'product-1' });
@@ -169,7 +172,7 @@ for (const hours of [23, 25]) test(`order ticket respects the original completio
 });
 test('network and guest-order popups offer recovery, maintenance/forbidden route correctly', async ({ page }) => {
   const calls = await mockApi(page); await page.goto('/dang-nhap');
-  await expect.poll(() => calls.some(call => call.path === '/me')).toBe(true);
+  await expect.poll(() => calls.some(call => call.path === '/auth/session')).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code: 'GUEST_ORDER_NOT_ALLOWED', message: 'Guest', status: 403 } })));
   await expect(page.getByRole('dialog').getByRole('link', { name: 'Đăng nhập', exact: true })).toBeVisible(); await page.keyboard.press('Escape');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('ww:api-error', { detail: { code: 'STORE_PAUSED', status: 503 } }))); await expect(page).toHaveURL(/maintenance/); await expect(page.getByRole('heading', { level: 1 })).toContainText('Shop đang tạm nghỉ');

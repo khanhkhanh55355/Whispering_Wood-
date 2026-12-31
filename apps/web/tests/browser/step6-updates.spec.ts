@@ -19,8 +19,11 @@ async function mock(page: Page, options: { empty?: boolean; role?: 'MEMBER' | 'A
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     const body = req.postDataJSON() ?? {}; calls.push({ path, method: req.method(), body, query: url.search });
     let data: unknown = []; let meta = { page: 1, limit: 100, total: 1 };
-    if (path === '/me') {
-      if (!options.role) return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED' } } });
+    if (path === '/me' || path === '/auth/session') {
+      if (!options.role) {
+        if (path === '/auth/session') return route.fulfill({ status: 200, headers, json: { success: true, data: null } });
+        return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED' } } });
+      }
       data = { ...member, role: options.role };
     } else if (path === '/store/config') data = { categories: [{ id: 'tarot', code: 'TAROT', productCount: 1 }], studios, banners: [], isMaintenanceMode: false };
     else if (path === '/products') { data = options.empty && url.searchParams.has('collectorHighlight') ? [] : [product]; }

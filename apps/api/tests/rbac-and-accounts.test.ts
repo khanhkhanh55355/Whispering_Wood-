@@ -804,4 +804,22 @@ describe('RBAC and accounts', () => {
       ).status,
     ).toBe(400);
   });
+  it('GET /auth/session returns 200 null for guests, profile for signed-in users, and clears stale cookies', async () => {
+    const guest = await request(app).get('/api/v1/auth/session');
+    expect(guest.status).toBe(200);
+    expect(guest.headers['cache-control']).toBe('no-store, private');
+    expect(guest.body).toEqual({ success: true, data: null });
+
+    const stale = await request(app)
+      .get('/api/v1/auth/session')
+      .set('Cookie', ['accessToken=invalid.jwt.token']);
+    expect(stale.status).toBe(200);
+    expect(stale.body).toEqual({ success: true, data: null });
+    expect(String(stale.headers['set-cookie'] ?? '')).toContain('accessToken=;');
+
+    const signedIn = await request(app).get('/api/v1/auth/session').set(auth(member));
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body.success).toBe(true);
+    expect(signedIn.body.data).toMatchObject({ id: member, role: 'MEMBER' });
+  });
 });

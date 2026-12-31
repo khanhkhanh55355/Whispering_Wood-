@@ -1,7 +1,7 @@
 ﻿import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { env } from '../src/config/env';
-import { emailText, sendEmail, resendEmailProvider } from '../src/integrations/resend.adapter';
+import { emailHtml, emailText, sendEmail, resendEmailProvider } from '../src/integrations/resend.adapter';
 import { spxShippingProvider, spxTrackingUrl } from '../src/integrations/shipping.adapter';
 import { sepayGateway, sepayQrUrl } from '../src/integrations/sepay.adapter';
 import type { EmailTemplate } from '../src/integrations/ports';
@@ -33,5 +33,19 @@ describe('integration boundaries', () => {
     const shipping = vi.spyOn(spxShippingProvider, 'buildTrackingUrl').mockReturnValue('tracking');
     expect(spxTrackingUrl('SPX123')).toBe('tracking');
     expect(shipping).toHaveBeenCalledWith('SPX123');
+  });
+  it('renders branded Noctra Woods HTML emails safely with escaped content and validated links', () => {
+    const html = emailHtml('AUTH_VERIFY', {
+      fullName: 'Karma <script>alert(1)</script>',
+      link: 'https://whisperingwoods.vn/dang-nhap?verifyToken=abc123',
+    });
+    expect(html).toContain('WHISPERING WOODS');
+    expect(html).toContain('Xác thực tài khoản');
+    expect(html).toContain('href="https://whisperingwoods.vn/dang-nhap?verifyToken=abc123"');
+    expect(html).toContain('Karma &lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert(1)</script>');
+
+    const unsafe = emailHtml('AUTH_VERIFY', { link: 'javascript:alert(1)' });
+    expect(unsafe).not.toContain('javascript:alert(1)');
   });
 });

@@ -11,6 +11,7 @@ import {
   type ChangeEvent,
   type CSSProperties,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import {
@@ -168,17 +169,21 @@ export function DatePickerInput({
     const anchor = wrapRef.current;
     if (!anchor || typeof window === 'undefined') return;
     const rect = anchor.getBoundingClientRect();
+    const host = anchor.closest('dialog');
+    const hostRect = host ? host.getBoundingClientRect() : null;
     const popWidth = Math.min(308, window.innerWidth - 24);
     const estHeight = mode === 'datetime-local' ? 390 : 332;
     const spaceBelow = window.innerHeight - rect.bottom;
     const openAbove = spaceBelow < estHeight && rect.top > estHeight;
-    const left = Math.max(12, Math.min(rect.left, window.innerWidth - popWidth - 12));
-    const top = openAbove ? Math.max(12, rect.top - estHeight - 6) : Math.min(window.innerHeight - 12, rect.bottom + 6);
+    const viewportLeft = Math.max(12, Math.min(rect.left, window.innerWidth - popWidth - 12));
+    const viewportTop = openAbove
+      ? Math.max(12, rect.top - estHeight - 6)
+      : Math.max(12, Math.min(rect.bottom + 6, window.innerHeight - estHeight - 12));
 
     setPopoverStyle({
       position: 'fixed',
-      left,
-      top,
+      left: hostRect ? viewportLeft - hostRect.left : viewportLeft,
+      top: hostRect ? viewportTop - hostRect.top : viewportTop,
       width: popWidth,
     });
   }, [mode]);
@@ -420,7 +425,7 @@ export function DatePickerInput({
           {formatError}
         </small>
       )}
-      {open && interactive && (
+      {open && interactive && typeof document !== 'undefined' && createPortal(
         <div
           ref={popoverRef}
           className="ww-date-popover"
@@ -566,7 +571,8 @@ export function DatePickerInput({
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        wrapRef.current?.closest('dialog') ?? document.body,
       )}
     </div>
   );

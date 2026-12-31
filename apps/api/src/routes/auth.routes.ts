@@ -7,6 +7,7 @@ import { requireRole, requireRoleAllowTotpSetup } from '../middlewares/rbac.midd
 import { authRateLimit } from '../middlewares/rateLimit.middleware';
 import { turnstile } from '../middlewares/turnstile.middleware';
 export const authRouter = Router();
+authRouter.get('/session', asyncHandler(controller.session));
 authRouter.use(authRateLimit);
 authRouter.post(
   '/register',

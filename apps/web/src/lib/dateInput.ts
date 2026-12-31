@@ -165,6 +165,106 @@ export function formatIsoForDisplay(iso: string, mode: DatePickerMode): string {
   return `${match[3]}/${match[2]}/${match[1]}`;
 }
 
+function parseTypedSegments(raw: string, mode: DatePickerMode) {
+  let day = '';
+  let month = '';
+  let year = '';
+  let hour = '';
+  let minute = '';
+  let stage: 'day' | 'month' | 'year' | 'hour' | 'minute' = 'day';
+
+  for (const ch of raw) {
+    const isDigit = ch >= '0' && ch <= '9';
+    const isDateSep = ch === '/' || ch === '-' || ch === '.';
+    const isTimeSep = ch === ':';
+    const isSpace = ch === ' ' || ch === 'T';
+
+    if (stage === 'day') {
+      if (isDigit) {
+        if (day.length === 0) {
+          if (ch >= '4' && ch <= '9') {
+            day = `0${ch}`;
+            stage = 'month';
+          } else {
+            day = ch;
+          }
+        } else {
+          if (day === '0' && ch === '0') continue;
+          day += ch;
+          stage = 'month';
+        }
+      } else if (isDateSep && day.length === 1 && day !== '0') {
+        day = `0${day}`;
+        stage = 'month';
+      }
+      continue;
+    }
+
+    if (stage === 'month') {
+      if (isDigit) {
+        if (month.length === 0) {
+          if (ch >= '2' && ch <= '9') {
+            month = `0${ch}`;
+            stage = 'year';
+          } else {
+            month = ch;
+          }
+        } else {
+          if (month === '0' && ch === '0') continue;
+          month += ch;
+          stage = 'year';
+        }
+      } else if (isDateSep && month.length === 1 && month !== '0') {
+        month = `0${month}`;
+        stage = 'year';
+      }
+      continue;
+    }
+
+    if (stage === 'year') {
+      if (isDigit) {
+        year += ch;
+        if (year.length === 4) {
+          if (mode === 'datetime-local') stage = 'hour';
+          else break;
+        }
+      } else if (isSpace && year.length === 4 && mode === 'datetime-local') {
+        stage = 'hour';
+      }
+      continue;
+    }
+
+    if (stage === 'hour') {
+      if (isDigit) {
+        if (hour.length === 0) {
+          if (ch >= '3' && ch <= '9') {
+            hour = `0${ch}`;
+            stage = 'minute';
+          } else {
+            hour = ch;
+          }
+        } else {
+          hour += ch;
+          stage = 'minute';
+        }
+      } else if (isTimeSep && hour.length === 1) {
+        hour = `0${hour}`;
+        stage = 'minute';
+      }
+      continue;
+    }
+
+    if (stage === 'minute') {
+      if (isDigit) {
+        minute += ch;
+        if (minute.length === 2) break;
+      }
+    }
+  }
+
+  return { day, month, year, hour, minute };
+}
+
 export function formatTypedDateInput(nextRaw: string, prevDisplay: string, mode: DatePickerMode): string {
   const trimmed = nextRaw.trim();
   if (!trimmed) return '';
@@ -179,42 +279,36 @@ export function formatTypedDateInput(nextRaw: string, prevDisplay: string, mode:
     if (parsed) return formatIsoForDisplay(parsed, 'date');
   }
 
-  const deleting = nextRaw.length < prevDisplay.length;
-  const maxDigits = mode === 'datetime-local' ? 12 : 8;
-  const digits = nextRaw.replace(/\D/g, '').slice(0, maxDigits);
-  if (!digits) return '';
-
-  if (deleting) {
-    // Allow users to erase through separators naturally without snapping separators back on.
-    if (mode === 'date') {
-      if (digits.length <= 2) return digits;
-      if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-      return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-    }
-    if (digits.length <= 2) return digits;
-    if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    if (digits.length <= 8) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-    if (digits.length <= 10) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} ${digits.slice(8)}`;
-    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} ${digits.slice(8, 10)}:${digits.slice(10)}`;
+  // Natural backspace from the end: keep erased prefix without snapping separators or padding back.
+  if (nextRaw.length < prevDisplay.length && prevDisplay.startsWith(nextRaw)) {
+    return nextRaw;
   }
+
+  // Deleting inside the string without adding new characters.
+  if (nextRaw.length < prevDisplay.length && !/\d/.test(nextRaw)) {
+    return '';
+  }
+
+  const { day, month, year, hour, minute } = parseTypedSegments(nextRaw, mode);
+  if (!day) return '';
 
   if (mode === 'date') {
-    if (digits.length < 2) return digits;
-    if (digits.length === 2) return `${digits}/`;
-    if (digits.length < 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-    if (digits.length === 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/`;
-    return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+    if (day.length < 2) return day;
+    if (!month) return `${day}/`;
+    if (month.length < 2) return `${day}/${month}`;
+    if (!year) return `${day}/${month}/`;
+    return `${day}/${month}/${year}`;
   }
 
-  if (digits.length < 2) return digits;
-  if (digits.length === 2) return `${digits}/`;
-  if (digits.length < 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
-  if (digits.length === 4) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/`;
-  if (digits.length < 8) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
-  if (digits.length === 8) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} `;
-  if (digits.length < 10) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} ${digits.slice(8)}`;
-  if (digits.length === 10) return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} ${digits.slice(8, 10)}:`;
-  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4, 8)} ${digits.slice(8, 10)}:${digits.slice(10)}`;
+  if (day.length < 2) return day;
+  if (!month) return `${day}/`;
+  if (month.length < 2) return `${day}/${month}`;
+  if (!year) return `${day}/${month}/`;
+  if (year.length < 4) return `${day}/${month}/${year}`;
+  if (!hour) return `${day}/${month}/${year} `;
+  if (hour.length < 2) return `${day}/${month}/${year} ${hour}`;
+  if (!minute) return `${day}/${month}/${year} ${hour}:`;
+  return `${day}/${month}/${year} ${hour}:${minute}`;
 }
 
 export function isIsoDateInBounds(isoDate: string, min?: string, max?: string): boolean {

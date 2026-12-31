@@ -17,8 +17,11 @@ async function apiMock(page: Page, options: { member?: boolean; expired?: boolea
     const body = req.postDataJSON() ?? {}; calls.push({ path, method: req.method(), body, query: url.searchParams, token: req.headers()['x-guest-order-token'] });
     let data: unknown = null; let meta;
     if (path === '/store/config') data = { categories: [{ id: 'category-tarot', code: 'TAROT', productCount: 1 }], studios: [{ id: 'studio-forest', slug: 'forest', name: 'Forest Studio', isActive: true, sortOrder: 0 }], banners: [], messengerPageUrl: 'https://m.me/test-shop' };
-    else if (path === '/me') {
-      if (!options.member) { await route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Đăng nhập' } } }); return; }
+    else if (path === '/me' || path === '/auth/session') {
+      if (!options.member) {
+        if (path === '/auth/session') { await route.fulfill({ status: 200, headers, json: { success: true, data: null } }); return; }
+        await route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Đăng nhập' } } }); return;
+      }
       data = member;
     } else if (path === '/products') { data = [product]; meta = { page: 1, total: 1, limit: 12 }; }
     else if (path === '/products/moon-tarot') data = product;

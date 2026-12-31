@@ -1,5 +1,5 @@
 ﻿import type { User } from '@prisma/client';
-import type { RequestHandler } from 'express';
+import type { Request, RequestHandler } from 'express';
 import { env } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/errors';
@@ -12,6 +12,38 @@ declare global {
       originVerified?: boolean;
     }
   }
+}
+export async function resolveOptionalSession(
+  req: Request,
+): Promise<{ user: User | null; clearCookie: boolean }> {
+  const header = req.get('authorization');
+  const cookieToken = req.cookies?.accessToken as string | undefined;
+  const token =
+    env.NODE_ENV === 'production'
+      ? cookieToken
+      : header
+        ? header.startsWith('Bearer ')
+          ? header.slice(7)
+          : ''
+        : cookieToken;
+  if (!token) return { user: null, clearCookie: false };
+  let claims;
+  try {
+    claims = verifyAccessToken(token);
+  } catch {
+    return { user: null, clearCookie: Boolean(cookieToken) };
+  }
+  const user = await prisma.user.findUnique({ where: { id: claims.id } });
+  if (
+    !user ||
+    user.isDeleted ||
+    user.deletionScheduledAt ||
+    user.isSuspended ||
+    user.tokenVersion !== claims.tokenVersion
+  ) {
+    return { user: null, clearCookie: Boolean(cookieToken) };
+  }
+  return { user, clearCookie: false };
 }
 export const optionalAuth: RequestHandler = asyncHandler(async (req, _res, next) => {
   const header = req.get('authorization');

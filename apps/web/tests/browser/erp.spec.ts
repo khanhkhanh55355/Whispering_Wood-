@@ -75,6 +75,10 @@ async function mock(
     if (req.headers()["content-type"]?.includes("json"))
       body = req.postDataJSON() ?? {};
     calls.push({ path, method, body });
+    if (path === "/auth/session" && role === "GUEST") {
+      await route.fulfill({ status: 200, headers, json: { success: true, data: null } });
+      return;
+    }
     if (path === "/me" && role === "GUEST") {
       await route.fulfill({
         status: 401,
@@ -103,7 +107,7 @@ async function mock(
     }
     let data: unknown = [];
     let meta = { page: 1, limit: 24, total: 0 };
-    if (path === "/me") data = user;
+    if (path === "/me" || path === "/auth/session") data = user;
     else if (path === "/auth/admin/login") data = { user, accessToken: "mock" };
     else if (path === "/auth/change-password") {
       user = { ...user, mustChangePassword: false };

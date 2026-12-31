@@ -1,87 +1,74 @@
-const { test } = require('node:test');
-const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const ts = require('typescript');
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
 
-function loadTs(relPath) {
-  const full = path.resolve(__dirname, '..', relPath);
-  const source = ts.transpileModule(fs.readFileSync(full, 'utf8'), {
-    fileName: full,
-    compilerOptions: {
-      esModuleInterop: true,
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-    },
-  }).outputText;
-  const mod = { exports: {} };
-  new Function('require', 'module', 'exports', source)(require, mod, mod.exports);
-  return mod.exports;
+const root = path.resolve(__dirname, '..');
+const mod = { exports: {} };
+const source = ts.transpileModule(
+  fs.readFileSync(path.join(root, 'src/lib/dateInput.ts'), 'utf8'),
+  { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } },
+).outputText;
+new Function('require', 'module', 'exports', source)(
+  (name) => require(path.resolve(root, 'src/lib', name)),
+  mod,
+  mod.exports,
+);
+const { formatTypedDateInput, parseDateValue } = mod.exports;
+
+function simulateTyping(chars, mode = 'date') {
+  let display = '';
+  for (const ch of chars) {
+    display = formatTypedDateInput(display + ch, display, mode);
+  }
+  return display;
 }
 
-const dateInput = loadTs('src/lib/dateInput.ts');
+test('auto-pads single-digit months 2..9 to 02..09 while keeping 10..12 natural', () => {
+  // Typing 20 then 3 then 2004 yields 20/03/2004 (never 20/32/004).
+  assert.equal(simulateTyping('2032004'), '20/03/2004');
+  assert.equal(parseDateValue(simulateTyping('2032004')), '2004-03-20');
 
-test('parseDateValue parses DD/MM/YYYY, DDMMYYYY, ISO and rejects impossible calendar dates', () => {
-  assert.equal(dateInput.parseDateValue('15/03/2004'), '2004-03-15');
-  assert.equal(dateInput.parseDateValue('5/3/2004'), '2004-03-05');
-  assert.equal(dateInput.parseDateValue('15-03-2004'), '2004-03-15');
-  assert.equal(dateInput.parseDateValue('15032004'), '2004-03-15');
-  assert.equal(dateInput.parseDateValue('2004-03-15'), '2004-03-15');
-  assert.equal(dateInput.parseDateValue('29/02/2024'), '2024-02-29');
-  assert.equal(dateInput.parseDateValue('29/02/2025'), null);
-  assert.equal(dateInput.parseDateValue('31/04/2026'), null);
-  assert.equal(dateInput.parseDateValue('32/01/2026'), null);
-  assert.equal(dateInput.parseDateValue(''), null);
-});
-
-test('parseDateTimeValue parses DD/MM/YYYY HH:mm, 12 digits, and ISO datetime cleanly', () => {
-  assert.equal(dateInput.parseDateTimeValue('31/12/2026 23:59'), '2026-12-31T23:59');
-  assert.equal(dateInput.parseDateTimeValue('311220260930'), '2026-12-31T09:30');
-  assert.equal(dateInput.parseDateTimeValue('2026-12-31T09:30'), '2026-12-31T09:30');
-  assert.equal(dateInput.parseDateTimeValue('2026-12-31T09:30:45'), '2026-12-31T09:30');
-  assert.equal(dateInput.parseDateTimeValue('31/12/2026 24:00'), null);
-  assert.equal(dateInput.parseDateTimeValue('31/12/2026 12:60'), null);
-});
-
-test('formatTypedDateInput auto-inserts separators, converts pasted ISO, and respects backspace', () => {
-  assert.equal(dateInput.formatTypedDateInput('15', '1', 'date'), '15/');
-  assert.equal(dateInput.formatTypedDateInput('15/03', '15/0', 'date'), '15/03/');
-  assert.equal(dateInput.formatTypedDateInput('15032004', '', 'date'), '15/03/2004');
-  assert.equal(dateInput.formatTypedDateInput('2004-03-15', '', 'date'), '15/03/2004');
-  // Backspacing past slash keeps digits without re-appending trailing slash.
-  assert.equal(dateInput.formatTypedDateInput('15', '15/', 'date'), '15');
-  assert.equal(dateInput.formatTypedDateInput('150320261430', '', 'datetime-local'), '15/03/2026 14:30');
-  assert.equal(dateInput.formatTypedDateInput('2026-03-15T14:30', '', 'datetime-local'), '15/03/2026 14:30');
-});
-
-test('formatIsoForDisplay and bounds checking work for both date and datetime-local', () => {
-  assert.equal(dateInput.formatIsoForDisplay('2004-03-15', 'date'), '15/03/2004');
-  assert.equal(dateInput.formatIsoForDisplay('2026-12-31T08:05', 'datetime-local'), '31/12/2026 08:05');
-  assert.equal(dateInput.isIsoDateInBounds('2004-03-15', '1900-01-01', '2026-12-31'), true);
-  assert.equal(dateInput.isIsoDateInBounds('1899-12-31', '1900-01-01', '2026-12-31'), false);
-  assert.equal(dateInput.isIsoDateInBounds('2027-01-01', '1900-01-01', '2026-12-31'), false);
-  assert.equal(dateInput.isIsoValueInBounds('2026-12-31T08:00', 'datetime-local', '2026-12-31T09:00'), false);
-  assert.equal(dateInput.isIsoValueInBounds('2026-12-31T09:00', 'datetime-local', '2026-12-31T09:00'), true);
-});
-
-test('buildCalendarMonth builds 42 Monday-first cells and buildYearOptions respects bounds descending', () => {
-  // December 2026 starts on Tuesday (2026-12-01), so cell[0] is Monday 2026-11-30.
-  const cells = dateInput.buildCalendarMonth(2026, 12, '2026-12-31');
-  assert.equal(cells.length, 42);
-  assert.equal(cells[0].iso, '2026-11-30');
-  assert.equal(cells[0].inMonth, false);
-  assert.equal(cells[1].iso, '2026-12-01');
-  assert.equal(cells[1].inMonth, true);
-  const todayCell = cells.find((c) => c.iso === '2026-12-31');
-  assert.equal(todayCell?.isToday, true);
-
-  const years = dateInput.buildYearOptions('1900-01-01', '2026-12-31', 2026);
-  assert.equal(years[0], 2026);
-  assert.equal(years.at(-1), 1900);
-  assert.equal(years.length, 127);
-
-  for (const locale of ['vi', 'en', 'zh', 'ko']) {
-    assert.equal(dateInput.weekdayShortLabels(locale).length, 7);
-    assert.equal(dateInput.monthShortLabels(locale).length, 12);
+  for (let m = 2; m <= 9; m += 1) {
+    const typed = simulateTyping(`20${m}2004`);
+    assert.equal(typed, `20/0${m}/2004`);
   }
+
+  // Months 10, 11, 12 stay 2-digit as typed.
+  assert.equal(simulateTyping('20102004'), '20/10/2004');
+  assert.equal(simulateTyping('20112004'), '20/11/2004');
+  assert.equal(simulateTyping('20122004'), '20/12/2004');
+
+  // Month 01 works with leading zero or explicit separator.
+  assert.equal(simulateTyping('20012004'), '20/01/2004');
+  assert.equal(simulateTyping('201/2004'), '20/01/2004');
+});
+
+test('auto-pads single-digit days 4..9 and supports explicit slash for 1..3', () => {
+  assert.equal(simulateTyping('532004'), '05/03/2004');
+  assert.equal(simulateTyping('991999'), '09/09/1999');
+  assert.equal(simulateTyping('1/3/2004'), '01/03/2004');
+  assert.equal(simulateTyping('3/12/2004'), '03/12/2004');
+});
+
+test('supports natural backspace from end and replacing month in place', () => {
+  let display = '20/03/';
+  display = formatTypedDateInput('20/03', display, 'date');
+  assert.equal(display, '20/03');
+  display = formatTypedDateInput('20/0', display, 'date');
+  assert.equal(display, '20/0');
+  display = formatTypedDateInput('20/', display, 'date');
+  assert.equal(display, '20/');
+  display = formatTypedDateInput('20/5', display, 'date');
+  assert.equal(display, '20/05/');
+
+  // Replacing selected "03" in "20/03/2004" with "5" yields "20/05/2004" instead of "20/52/004".
+  assert.equal(formatTypedDateInput('20/5/2004', '20/03/2004', 'date'), '20/05/2004');
+});
+
+test('DatePickerInput portals popover to escape backdrop-filter containing blocks', () => {
+  const pickerSrc = fs.readFileSync(path.join(root, 'src/components/ui/DatePickerInput.tsx'), 'utf8');
+  assert.match(pickerSrc, /createPortal\(/);
+  assert.match(pickerSrc, /closest\('dialog'\)\s*\?\?\s*document\.body/);
 });

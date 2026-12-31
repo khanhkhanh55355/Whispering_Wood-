@@ -104,6 +104,7 @@ export async function register(data: z.infer<typeof registerSchema>) {
   }
   try {
     await sendEmail('AUTH_VERIFY', user.email, {
+      fullName: user.fullName,
       link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/dang-nhap?verifyToken=${encodeURIComponent(token)}`,
     });
   } catch (err) {
@@ -427,10 +428,11 @@ export async function forgotPassword(email: string) {
         expiresAt: new Date(Date.now() + 15 * 60_000),
       },
     });
-    return current.email;
+    return { email: current.email, fullName: current.fullName };
   });
   if (recipient)
-    await sendEmail('AUTH_RESET', recipient, {
+    await sendEmail('AUTH_RESET', recipient.email, {
+      fullName: recipient.fullName,
       link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/quen-mat-khau?resetToken=${encodeURIComponent(token)}`,
     });
 }

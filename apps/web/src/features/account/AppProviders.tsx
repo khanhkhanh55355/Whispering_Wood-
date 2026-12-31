@@ -21,7 +21,7 @@ export function AppProviders({ children, googleClientId }: { children: ReactNode
   }, []);
   const refresh = useCallback(async () => {
     const current = ++revision.current;
-    try { const result = await authApi.me(true); if (current === revision.current) setUser(result.data); }
+    try { const result = await authApi.session(true); if (current === revision.current) setUser(result.data ?? null); }
     catch (error) {
       if (current === revision.current && error instanceof AppError && (error.status === 401 || error.code === 'ACCOUNT_SUSPENDED')) setUser(null);
     } finally { setLoading(false); }

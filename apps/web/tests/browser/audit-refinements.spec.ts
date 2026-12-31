@@ -17,9 +17,12 @@ async function fixture(page: Page, options: { member?: boolean; staff?: boolean;
     const headers = { 'access-control-allow-origin': 'http://127.0.0.1:3100', 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     let data: unknown = [];
-    if (path === '/me') {
+    if (path === '/me' || path === '/auth/session') {
       if (options.authDelay) await new Promise(resolve => setTimeout(resolve, options.authDelay));
-      if (!loggedIn) return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Sign in' } } });
+      if (!loggedIn) {
+        if (path === '/auth/session') return route.fulfill({ status: 200, headers, json: { success: true, data: null } });
+        return route.fulfill({ status: 401, headers, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Sign in' } } });
+      }
       data = user;
     } else if (path === '/auth/login') { loggedIn = true; data = { user, accessToken: 'fixture-only' }; }
     else if (path === '/store/config') data = { categories: [{ id: 'category-tarot', code: 'TAROT', productCount: 1 }], studios: [{ id: 'studio-forest', slug: 'forest', name: 'Forest Studio', isActive: true, sortOrder: 0 }], banners: [] };

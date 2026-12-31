@@ -42,6 +42,10 @@ async function mockStorefront(page: Page, banners: MockBanner[], categories: Moc
       await route.fulfill({ status: 204, headers: CORS });
       return;
     }
+    if (path === '/auth/session') {
+      await route.fulfill({ status: 200, headers: CORS, json: { success: true, data: null } });
+      return;
+    }
     if (path === '/me') {
       await route.fulfill({ status: 401, headers: CORS, json: { success: false, error: { code: 'AUTH_REQUIRED', message: 'Login' } } });
       return;
@@ -228,7 +232,7 @@ test('Admin creates/toggles Hero slide with translations and updates/clears Cate
 
     let data: unknown = [];
     let meta = { page: 1, limit: 24, total: 0 };
-    if (path === '/me') {
+    if (path === '/me' || path === '/auth/session') {
       data = { id: 'admin-1', role: 'ADMIN', fullName: 'Chủ Shop', email: 'admin@example.test', preferredLocale: 'vi', mustChangePassword: false };
     } else if (path === '/admin/settings') {
       data = { id: 'default', reservationMinutes: 10, isMaintenanceMode: false, maintenanceMessage: null, holidayDates: [], shopBirthdayMonth: 12, shopBirthdayDay: 29, birthdayUserOffer: null, birthdayShopOffer: null, maxOrderDiscountPercent: null, messengerPageUrl: null, updatedAt: '2026-12-09T00:00:00Z' };
