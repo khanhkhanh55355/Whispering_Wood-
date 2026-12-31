@@ -186,19 +186,6 @@ export function StoreNavigationBar({
         </Link>
 
         <Link
-          href="/tra-cuu-don"
-          className="ww-nav-link"
-          data-active={isLookup ? "true" : undefined}
-          aria-current={isLookup ? "page" : undefined}
-          onClick={() => {
-            setOpenMenu(null);
-            onNavigate?.();
-          }}
-        >
-          {t("lookup")}
-        </Link>
-
-        <Link
           href="/tin-tuc"
           className="ww-nav-link"
           data-active={isNews ? "true" : undefined}
@@ -209,6 +196,19 @@ export function StoreNavigationBar({
           }}
         >
           {t("newsNav")}
+        </Link>
+
+        <Link
+          href="/tra-cuu-don"
+          className="ww-nav-link"
+          data-active={isLookup ? "true" : undefined}
+          aria-current={isLookup ? "page" : undefined}
+          onClick={() => {
+            setOpenMenu(null);
+            onNavigate?.();
+          }}
+        >
+          {t("lookup")}
         </Link>
       </nav>
     </div>
