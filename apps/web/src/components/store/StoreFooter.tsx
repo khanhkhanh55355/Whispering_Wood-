@@ -56,12 +56,12 @@ export function StoreFooter({
           ))}
         </nav>
         <address className="ww-footer-legal" aria-label={t("footerLegalTitle")}>
-          <p>
-            <span>{t("footerLegalOwner")}</span>
+          <p className="ww-footer-legal-row">
+            <span className="ww-footer-legal-piece">{t("footerLegalOwner")}</span>
             <span className="ww-footer-sep" aria-hidden="true">
               {" · "}
             </span>
-            <span className="tabular-nums">{t("footerLegalTax")}</span>
+            <span className="ww-footer-legal-piece tabular-nums">{t("footerLegalTax")}</span>
           </p>
           <p>{t("footerLegalAddress")}</p>
           <p className="ww-footer-contact-line">
@@ -69,8 +69,11 @@ export function StoreFooter({
               {t("footerHotline")}:{" "}
               <a href={SHOP_PHONE_HREF} className="tabular-nums">
                 {SHOP_PHONE_DISPLAY}
-              </a>{" "}
-              ({t("footerLegalHours")})
+              </a>
+              <span className="ww-footer-inline-dot" aria-hidden="true">
+                ·
+              </span>
+              <span>{t("footerLegalHours")}</span>
             </span>
             <span className="ww-footer-sep" aria-hidden="true">
               {" · "}

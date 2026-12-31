@@ -12,9 +12,32 @@ import {
 } from "./foliage";
 import { clamp, isDarkModeActive, readForestPalette } from "./palette";
 import { buildScene, drawGroundLayer, updateStaticGradients } from "./scene-builder";
-import { bakeAllSceneSprites, buildForestAssets, createEmptyAssets } from "./stamps";
+import {
+  bakeAllSceneSprites,
+  buildForestAssets,
+  createEmptyAssets,
+  releaseAssetCanvases,
+  releaseCanvas,
+  releaseGroundCanvases,
+  releaseSceneCanvases
+} from "./stamps";
 import type { ForestAssets, ForestEngineHandle, ForestMountOptions, ForestPalette, ForestState } from "./types";
 import { drawButterflies, drawDriftingLeaves, drawFireflies, updateAndDrawDeer } from "./wildlife";
+
+/** Locks mobile repaints cleanly to ~30fps on 60Hz screens without beat-frequency jitter or scroll freezes. */
+const MOBILE_FRAME_INTERVAL_MS = 28;
+/** Frame gap threshold indicating tab suspension, display sleep, or GPU reset. */
+const LONG_GAP_MS = 2000;
+/** Periodic single-readback batch integrity probe interval across every baked sprite canvas. */
+const INTEGRITY_CHECK_INTERVAL_MS = 5000;
+/** Minimum interval between automatic probe-triggered sprite rebakes. */
+const AUTO_REBAKE_COOLDOWN_MS = 2000;
+
+interface SpriteProbeEntry {
+  canvas: HTMLCanvasElement;
+  x: number;
+  y: number;
+}
 
 /** Mounts the interactive Noctra Woods forest canvas loop onto a stage container. */
 export function mountForestBackground(
@@ -77,80 +100,187 @@ export function mountForestBackground(
   const assets: ForestAssets = createEmptyAssets();
   let palette: ForestPalette = readForestPalette(state.isDarkTheme);
   let isVisible = true;
+  let contextLost = false;
   let destroyed = false;
   let rafId: number | null = null;
   let themeRafId: number | null = null;
   let lastTime = performance.now();
+  let lastFrameWallTime = lastTime;
   let lastDrawTime = 0;
-  let scrollPauseUntil = 0;
+  let simTime = 0;
+  let lastIntegrityCheckAt = lastTime;
+  let lastRebakeAt = -AUTO_REBAKE_COOLDOWN_MS;
+  let probeCanvas: HTMLCanvasElement | null = null;
+  let probeCtx: CanvasRenderingContext2D | null = null;
+  let probeSupported: boolean | null = null;
+  let verifiedProbes: SpriteProbeEntry[] = [];
 
   const isMobileRuntime = () =>
     (typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches) ||
     window.innerWidth < 900;
 
-  const refreshTheme = () => {
-    if (destroyed) return;
-    state.isDarkTheme = isDarkModeActive();
-    palette = readForestPalette(state.isDarkTheme);
-    buildForestAssets(ctx, palette, state.isDarkTheme, assets);
-    if (state.width > 0) {
-      updateStaticGradients(ctx, state, assets, palette);
+  const isMainContextLost = () =>
+    contextLost || (typeof ctx.isContextLost === "function" && ctx.isContextLost());
+
+  const getProbeCtx = (minWidth = 1): CanvasRenderingContext2D | null => {
+    if (typeof document === "undefined") return null;
+    if (!probeCanvas) {
+      probeCanvas = document.createElement("canvas");
+      probeCanvas.width = Math.max(1, minWidth);
+      probeCanvas.height = 1;
+      probeCtx = probeCanvas.getContext("2d", { willReadFrequently: true });
+    } else if (probeCanvas.width < minWidth) {
+      probeCanvas.width = minWidth;
+      probeCanvas.height = 1;
     }
-    if (state.mainTrees.length > 0) {
-      bakeAllSceneSprites(state, assets, palette);
+    return probeCtx;
+  };
+
+  const isCanvasContextValid = (source: HTMLCanvasElement | null | undefined): boolean => {
+    if (!source || source.width <= 0 || source.height <= 0) return false;
+    const srcCtx = source.getContext("2d");
+    if (srcCtx && typeof srcCtx.isContextLost === "function" && srcCtx.isContextLost()) {
+      return false;
     }
-    if (state.reducedMotion && state.width > 0) {
-      renderSingleFrame(performance.now());
+    return true;
+  };
+
+  const batchProbeOpacity = (entries: SpriteProbeEntry[]): boolean[] | null => {
+    if (entries.length === 0) return [];
+    const pctx = getProbeCtx(entries.length);
+    if (!pctx || typeof pctx.getImageData !== "function") return null;
+    try {
+      pctx.clearRect(0, 0, entries.length, 1);
+      for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+        if (!isCanvasContextValid(entry.canvas)) continue;
+        const cx = Math.max(0, Math.min(entry.canvas.width - 1, Math.floor(entry.x)));
+        const cy = Math.max(0, Math.min(entry.canvas.height - 1, Math.floor(entry.y)));
+        pctx.drawImage(entry.canvas, cx, cy, 1, 1, i, 0, 1, 1);
+      }
+      const data = pctx.getImageData(0, 0, entries.length, 1).data;
+      const results: boolean[] = new Array(entries.length);
+      for (let i = 0; i < entries.length; i++) {
+        results[i] = (data[i * 4 + 3] ?? 0) > 0;
+      }
+      return results;
+    } catch {
+      return null;
     }
   };
 
-  const resize = () => {
-    if (destroyed) return;
-    const rect = stage.getBoundingClientRect();
-    const nextW = Math.max(320, rect.width);
-    const nextH = Math.max(420, rect.height);
-    const mobile = isMobileRuntime();
-    const nextDpr = mobile ? 1.0 : Math.min(window.devicePixelRatio || 1, nextW >= 1100 ? 1.0 : 1.15);
+  const collectCandidateProbes = (): SpriteProbeEntry[] => {
+    const list: SpriteProbeEntry[] = [];
+    const add = (canvas: HTMLCanvasElement | null | undefined, x: number, y: number) => {
+      if (canvas && canvas.width > 0 && canvas.height > 0) {
+        list.push({ canvas, x, y });
+      }
+    };
 
-    if (
-      state.width > 0 &&
-      mobile &&
-      Math.abs(nextW - state.width) < 1 &&
-      Math.abs(nextH - state.height) < 200
-    ) {
-      // Ignore mobile browser URL bar show/hide height fluctuations to prevent scroll jump/flicker.
-      return;
+    add(assets.moonSprite, 80, 80);
+    for (const c of assets.leafStamps) add(c, 28, 18);
+    for (const c of assets.clusterStamps) add(c, 64, 64);
+    for (const c of assets.farClusterStamps) add(c, 64, 64);
+    add(assets.beamSprite, 80, 220);
+    for (const c of assets.mistSprites) add(c, 180, 70);
+    for (const fn of assets.fernStamps) add(fn.canvas, 64, 72);
+    add(assets.ornamentSprites.lantern?.canvas, 32, 28);
+
+    for (const gl of Object.values(assets.cachedGroundLayers)) {
+      if (gl?.canvas) add(gl.canvas, gl.canvas.width * 0.5, gl.canvas.height - 2);
     }
 
-    if (
-      Math.abs(nextW - state.width) < 1 &&
-      Math.abs(nextH - state.height) < 1 &&
-      nextDpr === state.dpr
-    ) {
-      return;
+    for (const bg of state.bgTrees) {
+      if (bg.sprite) {
+        add(bg.sprite.canvas, bg.sprite.probeX ?? bg.sprite.canvas.width * 0.5, bg.sprite.probeY ?? bg.sprite.canvas.height * 0.5);
+      }
     }
 
-    state.width = nextW;
-    state.height = nextH;
-    state.dpr = nextDpr;
-    canvas.width = Math.round(nextW * nextDpr);
-    canvas.height = Math.round(nextH * nextDpr);
-    ctx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
-    updateStaticGradients(ctx, state, assets, palette);
-    buildScene(state, assets, palette);
-    if (state.reducedMotion) {
-      renderSingleFrame(performance.now());
+    for (const tree of state.mainTrees) {
+      if (tree.trunkSprite) {
+        add(
+          tree.trunkSprite.canvas,
+          tree.trunkSprite.probeX ?? tree.trunkSprite.canvas.width * 0.5,
+          tree.trunkSprite.probeY ?? tree.trunkSprite.canvas.height * 0.5
+        );
+      }
+      for (const child of tree.root.children) {
+        if (child.boughSprite) {
+          add(
+            child.boughSprite.canvas,
+            child.boughSprite.probeX ?? child.boughSprite.canvas.width * 0.5,
+            child.boughSprite.probeY ?? child.boughSprite.canvas.height * 0.5
+          );
+        }
+      }
+    }
+
+    return list;
+  };
+
+  /** Enrolls every freshly baked sprite whose sample pixel reads opaque into the single-readback probe list. */
+  const registerVerifiedProbes = () => {
+    const candidates = collectCandidateProbes();
+    const results = batchProbeOpacity(candidates);
+    if (!results) {
+      probeSupported = false;
+      verifiedProbes = candidates;
+      return;
+    }
+    const confirmed = candidates.filter((_, idx) => results[idx]);
+    if (confirmed.length > 0) {
+      probeSupported = true;
+      verifiedProbes = confirmed;
+    } else {
+      // Stubbed/headless canvas without real pixel readback: fall back to context-lost checks only.
+      probeSupported = false;
+      verifiedProbes = candidates;
     }
   };
 
-  const renderSingleFrame = (now: number) => {
-    const dt = Math.min(0.045, Math.max(0.001, (now - lastTime) / 1000));
+  const areSpritesIntact = (): boolean => {
+    if (isMainContextLost()) return false;
+    if (
+      !isCanvasContextValid(assets.moonSprite) ||
+      assets.leafStamps.length === 0 ||
+      assets.clusterStamps.length === 0
+    ) {
+      return false;
+    }
+
+    const entries = verifiedProbes.length > 0 ? verifiedProbes : collectCandidateProbes();
+    for (const entry of entries) {
+      if (!isCanvasContextValid(entry.canvas)) return false;
+    }
+
+    if (probeSupported === true && entries.length > 0) {
+      const results = batchProbeOpacity(entries);
+      if (results && results.some((ok) => !ok)) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  const renderSingleFrame = (now: number, zeroStep = false) => {
+    if (destroyed || state.width <= 0 || state.height <= 0 || isMainContextLost()) return;
+
+    const dt = zeroStep ? 0.001 : Math.min(0.04, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
-    const time = now / 1000;
+    if (!zeroStep && !state.reducedMotion) {
+      simTime += dt;
+    }
+    const time = simTime;
 
-    state.pointer.vx *= 0.88;
-    state.pointer.vy *= 0.88;
+    if (!zeroStep) {
+      state.pointer.vx *= 0.88;
+      state.pointer.vy *= 0.88;
+    }
 
+    ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, state.width, state.height);
     drawSkyAndGround(ctx, state, assets, palette, time);
     drawFarTrees(ctx, state, time, dt);
@@ -190,18 +320,110 @@ export function mountForestBackground(
     drawDriftingLeaves(ctx, state, palette, dt);
   };
 
-  const frame = (now: number) => {
-    rafId = null;
-    if (destroyed || !isVisible || document.hidden) return;
+  const rebakeAll = (now = performance.now(), repaint = true) => {
+    if (destroyed || isMainContextLost()) return;
+    state.isDarkTheme = isDarkModeActive();
+    palette = readForestPalette(state.isDarkTheme);
+    buildForestAssets(ctx, palette, state.isDarkTheme, assets);
+    if (state.width > 0 && state.height > 0) {
+      ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+      updateStaticGradients(ctx, state, assets, palette);
+      if (state.mainTrees.length > 0) {
+        bakeAllSceneSprites(state, assets, palette);
+      } else {
+        buildScene(state, assets, palette);
+      }
+      if (repaint) {
+        lastDrawTime = now;
+        renderSingleFrame(now, true);
+      }
+    }
+    registerVerifiedProbes();
+    lastRebakeAt = now;
+    lastIntegrityCheckAt = now;
+  };
 
+  const verifyAndRecoverSprites = (now: number, force = false): boolean => {
+    if (destroyed || state.width <= 0 || isMainContextLost()) return false;
+    if (!force && now - lastIntegrityCheckAt < INTEGRITY_CHECK_INTERVAL_MS) return false;
+    lastIntegrityCheckAt = now;
+    if (!areSpritesIntact() && (force || now - lastRebakeAt >= AUTO_REBAKE_COOLDOWN_MS)) {
+      rebakeAll(now, true);
+      return true;
+    }
+    return false;
+  };
+
+  const refreshTheme = () => {
+    rebakeAll(performance.now(), true);
+  };
+
+  const resize = () => {
+    if (destroyed) return;
+    const rect = stage.getBoundingClientRect();
+    const nextW = Math.max(320, rect.width);
+    const nextH = Math.max(420, rect.height);
     const mobile = isMobileRuntime();
-    if (mobile && now < scrollPauseUntil) {
-      rafId = requestAnimationFrame(frame);
+    const nextDpr = mobile ? 1.0 : Math.min(window.devicePixelRatio || 1, nextW >= 1100 ? 1.0 : 1.15);
+
+    if (
+      state.width > 0 &&
+      mobile &&
+      Math.abs(nextW - state.width) < 1 &&
+      Math.abs(nextH - state.height) < 200
+    ) {
+      // Ignore mobile browser URL bar show/hide height fluctuations to prevent scroll jump/flicker.
       return;
     }
 
-    // Throttle mobile canvas repaints to ~24fps to keep touch scrolling smooth and battery-friendly.
-    const minInterval = mobile ? 42 : 0;
+    if (
+      Math.abs(nextW - state.width) < 1 &&
+      Math.abs(nextH - state.height) < 1 &&
+      nextDpr === state.dpr
+    ) {
+      return;
+    }
+
+    state.width = nextW;
+    state.height = nextH;
+    state.dpr = nextDpr;
+    canvas.width = Math.round(nextW * nextDpr);
+    canvas.height = Math.round(nextH * nextDpr);
+    ctx.setTransform(nextDpr, 0, 0, nextDpr, 0, 0);
+    // Ensure leaf/cluster stamp sources are intact before baking scene sprites on resize
+    if (!areSpritesIntact()) {
+      buildForestAssets(ctx, palette, state.isDarkTheme, assets);
+    }
+    updateStaticGradients(ctx, state, assets, palette);
+    buildScene(state, assets, palette);
+    registerVerifiedProbes();
+    const now = performance.now();
+    lastIntegrityCheckAt = now;
+    lastDrawTime = now;
+    renderSingleFrame(now, true);
+  };
+
+  const frame = (now: number) => {
+    rafId = null;
+    if (destroyed || !isVisible || document.hidden || contextLost) return;
+
+    const rawGap = now - lastFrameWallTime;
+    lastFrameWallTime = now;
+    let recovered = false;
+    if (rawGap > LONG_GAP_MS) {
+      recovered = verifyAndRecoverSprites(now, true);
+    } else if (now - lastIntegrityCheckAt >= INTEGRITY_CHECK_INTERVAL_MS) {
+      recovered = verifyAndRecoverSprites(now, false);
+    }
+    if (recovered) {
+      if (!state.reducedMotion) {
+        rafId = requestAnimationFrame(frame);
+      }
+      return;
+    }
+
+    const mobile = isMobileRuntime();
+    const minInterval = mobile ? MOBILE_FRAME_INTERVAL_MS : 0;
     if (minInterval > 0 && now - lastDrawTime < minInterval) {
       rafId = requestAnimationFrame(frame);
       return;
@@ -216,14 +438,41 @@ export function mountForestBackground(
   };
 
   const syncAnimationLoop = () => {
-    const shouldRun = !destroyed && isVisible && !document.hidden;
+    const shouldRun = !destroyed && isVisible && !document.hidden && !contextLost && !state.reducedMotion;
     if (shouldRun && rafId === null) {
-      lastTime = performance.now();
+      const now = performance.now();
+      lastTime = now;
+      lastFrameWallTime = now;
       rafId = requestAnimationFrame(frame);
     } else if (!shouldRun && rafId !== null) {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+  };
+
+  const onVisibilityChange = () => {
+    if (!document.hidden && !destroyed) {
+      verifyAndRecoverSprites(performance.now(), true);
+    }
+    syncAnimationLoop();
+  };
+
+  const onWake = () => {
+    if (destroyed || document.hidden) return;
+    verifyAndRecoverSprites(performance.now(), true);
+    syncAnimationLoop();
+  };
+
+  const onContextLost = (e: Event) => {
+    e.preventDefault();
+    contextLost = true;
+    syncAnimationLoop();
+  };
+
+  const onContextRestored = () => {
+    contextLost = false;
+    rebakeAll(performance.now(), true);
+    syncAnimationLoop();
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -252,19 +501,25 @@ export function mountForestBackground(
 
   const onReducedMotionChange = (e: MediaQueryListEvent) => {
     state.reducedMotion = e.matches;
-  };
-
-  const onScroll = () => {
-    if (isMobileRuntime()) {
-      scrollPauseUntil = performance.now() + 180;
+    if (state.reducedMotion) {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      renderSingleFrame(performance.now(), true);
+    } else {
+      syncAnimationLoop();
     }
   };
 
+  canvas.addEventListener("contextlost", onContextLost);
+  canvas.addEventListener("contextrestored", onContextRestored);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
   window.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("resize", resize);
-  window.addEventListener("scroll", onScroll, { passive: true });
-  document.addEventListener("visibilitychange", syncAnimationLoop);
+  window.addEventListener("pageshow", onWake);
+  window.addEventListener("focus", onWake);
+  document.addEventListener("visibilitychange", onVisibilityChange);
   reducedMotionQuery?.addEventListener("change", onReducedMotionChange);
 
   const intersectionObserver =
@@ -272,6 +527,9 @@ export function mountForestBackground(
       ? new IntersectionObserver(
           (entries) => {
             isVisible = entries[0]?.isIntersecting ?? true;
+            if (isVisible && !document.hidden) {
+              verifyAndRecoverSprites(performance.now(), true);
+            }
             syncAnimationLoop();
           },
           { threshold: 0.02 }
@@ -314,6 +572,12 @@ export function mountForestBackground(
     setSeed(seed: number) {
       state.forestSeed = seed;
       buildScene(state, assets, palette);
+      registerVerifiedProbes();
+      if (state.width > 0) {
+        const now = performance.now();
+        lastDrawTime = now;
+        renderSingleFrame(now, true);
+      }
     },
     refreshTheme,
     destroy() {
@@ -322,15 +586,25 @@ export function mountForestBackground(
       if (themeRafId !== null) cancelAnimationFrame(themeRafId);
       rafId = null;
       themeRafId = null;
+      canvas.removeEventListener("contextlost", onContextLost);
+      canvas.removeEventListener("contextrestored", onContextRestored);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("resize", resize);
-      window.removeEventListener("scroll", onScroll);
-      document.removeEventListener("visibilitychange", syncAnimationLoop);
+      window.removeEventListener("pageshow", onWake);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       reducedMotionQuery?.removeEventListener("change", onReducedMotionChange);
       intersectionObserver?.disconnect();
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
+      releaseAssetCanvases(assets);
+      releaseGroundCanvases(assets);
+      releaseSceneCanvases(state);
+      releaseCanvas(probeCanvas);
+      probeCanvas = null;
+      probeCtx = null;
+      verifiedProbes = [];
     }
   };
 }

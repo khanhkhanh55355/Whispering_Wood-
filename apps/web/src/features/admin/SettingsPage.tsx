@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { emitToast } from "@/lib/toast";
 import { HTTPS_URL_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, toSlug } from "@/lib/validation";
-import type { PolicyPage, PolicyInput } from "@/types/catalog.types";
+import type { PolicyPage, PolicyInput, StoreSetting } from "@/types/catalog.types";
 import type { Locale } from "@/types/common.types";
 
 const StorefrontMediaEditor = dynamic(
@@ -57,7 +57,6 @@ export function SettingsPage() {
     "settings",
     activeTab === "store",
   );
-  const form = useAuthForm();
   return (
     <>
       <ErpHeading title={copy("erp298")} />
@@ -77,122 +76,14 @@ export function SettingsPage() {
         <>
           <ErpState {...settings} />
           {settings.data && (
-            <form
+            <StoreSettingsForm
               key={settings.data.data.updatedAt}
-              className="erp-panel erp-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const d = new FormData(e.currentTarget);
-                void form.run(async () => {
-                  const reservationMinutes = Number(d.get("minutes"));
-                  if (!Number.isInteger(reservationMinutes) || reservationMinutes < 5 || reservationMinutes > 20) {
-                    failValidation("Thời gian giữ chỗ phải là số nguyên từ 5 đến 20 phút.");
-                  }
-                  const holidayDates = String(d.get("holidays") ?? "")
-                    .split(/[\s,]+/)
-                    .filter(Boolean);
-                  if (holidayDates.length > 366 || holidayDates.some((item) => !isValidIsoDate(item))) {
-                    failValidation("Ngày nghỉ lễ phải đúng định dạng YYYY-MM-DD (tối đa 366 ngày).");
-                  }
-                  if (new Set(holidayDates).size !== holidayDates.length) {
-                    failValidation("Danh sách ngày nghỉ lễ có ngày bị trùng.");
-                  }
-                  const maintenanceMessage = optionalTrimmed(d.get("message"));
-                  if (maintenanceMessage && maintenanceMessage.length > 2000) failValidation("Thông báo tạm nghỉ tối đa 2000 ký tự.");
-                  const messengerPageUrl = optionalTrimmed(d.get("messenger"));
-                  if (messengerPageUrl && !isValidHttpsUrl(messengerPageUrl)) failValidation("Liên kết Messenger phải dùng HTTPS hợp lệ.");
-                  const shopBirthdayMonth = Number(d.get("month"));
-                  const shopBirthdayDay = Number(d.get("day"));
-                  if (!isValidMonthDay(shopBirthdayMonth, shopBirthdayDay)) {
-                    failValidation("Ngày/tháng sinh nhật Shop không tồn tại trên lịch.");
-                  }
-                  await adminApi.updateSettings({
-                    reservationMinutes,
-                    isMaintenanceMode: d.has("maintenance"),
-                    maintenanceMessage,
-                    holidayDates,
-                    messengerPageUrl,
-                    shopBirthdayMonth,
-                    shopBirthdayDay,
-                  });
-                  invalidateStoreConfig();
-                  settings.retry();
-                  form.setSuccess(copy("erp299"));
-                  emitToast({ message: copy("erp299"), tone: "celestial" });
-                });
+              initial={settings.data.data}
+              onSaved={() => {
+                invalidateStoreConfig();
+                settings.retry();
               }}
-            >
-              <h2>{copy("erp300")}</h2>
-              <div className="erp-grid">
-                <Input
-                  label={copy("erp301")}
-                  name="minutes"
-                  type="number"
-                  min={5}
-                  max={20}
-                  step={1}
-                  defaultValue={settings.data.data.reservationMinutes}
-                  required
-                />
-                <Input
-                  label={copy("erp304")}
-                  name="holidays"
-                  placeholder="YYYY-MM-DD, YYYY-MM-DD"
-                  defaultValue={settings.data.data.holidayDates?.join(", ") ?? ""}
-                />
-              </div>
-              <label>
-                <span>
-                  <input
-                    type="checkbox"
-                    name="maintenance"
-                    defaultChecked={settings.data.data.isMaintenanceMode}
-                  />{" "}
-                  {copy("erp302")}
-                </span>
-              </label>
-              <Input
-                label={copy("erp303")}
-                name="message"
-                maxLength={2000}
-                defaultValue={settings.data.data.maintenanceMessage ?? ""}
-              />
-              <Input
-                label={copy("messengerLink")}
-                name="messenger"
-                type="url"
-                pattern={HTTPS_URL_PATTERN}
-                maxLength={2000}
-                defaultValue={settings.data.data.messengerPageUrl ?? ""}
-              />
-              <div className="erp-grid">
-                <Input
-                  label={copy("erp305")}
-                  name="month"
-                  type="number"
-                  min={1}
-                  max={12}
-                  step={1}
-                  defaultValue={settings.data.data.shopBirthdayMonth}
-                  required
-                />
-                <Input
-                  label={copy("erp306")}
-                  name="day"
-                  type="number"
-                  min={1}
-                  max={31}
-                  step={1}
-                  defaultValue={settings.data.data.shopBirthdayDay}
-                  required
-                />
-              </div>
-              <ErpState error={form.error} />
-              {form.success && <p role="status">{form.success}</p>}
-              <Button type="submit" state={form.busy ? "loading" : "default"}>
-                {copy("erp307")}
-              </Button>
-            </form>
+            />
           )}
         </>
       )}
@@ -212,6 +103,253 @@ export function SettingsPage() {
     </>
   );
 }
+function formatHolidayDisplay(isoDate: string): string {
+  const parts = isoDate.split("-");
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function StoreSettingsForm({
+  initial,
+  onSaved,
+}: {
+  initial: StoreSetting;
+  onSaved: () => void;
+}) {
+  const { t: copy } = useLocale();
+  const form = useAuthForm();
+  const [isPaused, setIsPaused] = useState(Boolean(initial.isMaintenanceMode));
+  const [holidayDates, setHolidayDates] = useState<string[]>(() =>
+    [...(initial.holidayDates ?? [])].filter(isValidIsoDate).sort(),
+  );
+  const [holidayDraft, setHolidayDraft] = useState("");
+
+  const addHoliday = () => {
+    const trimmed = holidayDraft.trim();
+    if (!trimmed || !isValidIsoDate(trimmed)) return;
+    if (holidayDates.includes(trimmed) || holidayDates.length >= 366) {
+      setHolidayDraft("");
+      return;
+    }
+    setHolidayDates((prev) => [...prev, trimmed].sort());
+    setHolidayDraft("");
+  };
+
+  const removeHoliday = (date: string) => {
+    setHolidayDates((prev) => prev.filter((item) => item !== date));
+  };
+
+  return (
+    <form
+      className="erp-panel erp-settings-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const d = new FormData(e.currentTarget);
+        void form.run(async () => {
+          const reservationMinutes = Number(d.get("minutes"));
+          if (!Number.isInteger(reservationMinutes) || reservationMinutes < 5 || reservationMinutes > 20) {
+            failValidation("Thời gian giữ đơn chờ thanh toán phải là số nguyên từ 5 đến 20 phút.");
+          }
+          const finalHolidays =
+            holidayDraft.trim() && isValidIsoDate(holidayDraft.trim()) && !holidayDates.includes(holidayDraft.trim())
+              ? [...holidayDates, holidayDraft.trim()].sort()
+              : holidayDates;
+          if (finalHolidays.length > 366 || finalHolidays.some((item) => !isValidIsoDate(item))) {
+            failValidation("Lịch ngày nghỉ chứa ngày không hợp lệ (tối đa 366 ngày).");
+          }
+          const maintenanceMessage = optionalTrimmed(d.get("message"));
+          if (maintenanceMessage && maintenanceMessage.length > 2000) {
+            failValidation("Nội dung thông báo tạm nghỉ tối đa 2000 ký tự.");
+          }
+          const messengerPageUrl = optionalTrimmed(d.get("messenger"));
+          if (messengerPageUrl && !isValidHttpsUrl(messengerPageUrl)) {
+            failValidation("Đường dẫn Messenger / Fanpage phải bắt đầu bằng https:// hợp lệ.");
+          }
+          const shopBirthdayMonth = Number(d.get("month"));
+          const shopBirthdayDay = Number(d.get("day"));
+          if (!isValidMonthDay(shopBirthdayMonth, shopBirthdayDay)) {
+            failValidation("Ngày/tháng sinh nhật cửa hàng không tồn tại trên lịch.");
+          }
+          await adminApi.updateSettings({
+            reservationMinutes,
+            isMaintenanceMode: isPaused,
+            maintenanceMessage,
+            holidayDates: finalHolidays,
+            messengerPageUrl,
+            shopBirthdayMonth,
+            shopBirthdayDay,
+          });
+          onSaved();
+          form.setSuccess(copy("erp299"));
+          emitToast({ message: copy("erp299"), tone: "celestial" });
+        });
+      }}
+    >
+      <header className="erp-settings-head">
+        <div className="erp-settings-head-copy">
+          <h2>{copy("erp300")}</h2>
+          <p className="ww-muted">{copy("erpStoreIntro")}</p>
+        </div>
+        <span className="erp-settings-status" data-paused={isPaused ? "true" : "false"}>
+          {isPaused ? copy("erpStoreStatusPaused") : copy("erpStoreStatusOpen")}
+        </span>
+      </header>
+
+      <section className="erp-settings-section">
+        <div className="erp-settings-section-head">
+          <h3>{copy("erpStoreSecPayment")}</h3>
+          <p className="ww-muted">{copy("erpStoreSecPaymentDesc")}</p>
+        </div>
+        <div className="erp-settings-single-col">
+          <Input
+            label={copy("erp301")}
+            name="minutes"
+            type="number"
+            min={5}
+            max={20}
+            step={1}
+            defaultValue={initial.reservationMinutes}
+            hint={copy("erpStoreHoldHint")}
+            required
+          />
+        </div>
+      </section>
+
+      <section className="erp-settings-section">
+        <div className="erp-settings-section-head">
+          <h3>{copy("erpStoreSecOperation")}</h3>
+          <p className="ww-muted">{copy("erpStoreSecOperationDesc")}</p>
+        </div>
+
+        <label className="erp-settings-toggle" data-active={isPaused ? "true" : "false"}>
+          <input
+            type="checkbox"
+            name="maintenance"
+            checked={isPaused}
+            onChange={(e) => setIsPaused(e.target.checked)}
+          />
+          <span className="erp-settings-toggle-copy">
+            <strong>{copy("erp302")}</strong>
+            <small className="ww-muted">{copy("erpStorePauseHint")}</small>
+          </span>
+        </label>
+
+        <div className="ww-field">
+          <label htmlFor="erp-store-pause-msg">{copy("erp303")}</label>
+          <textarea
+            id="erp-store-pause-msg"
+            name="message"
+            className="ww-input erp-settings-textarea"
+            rows={2}
+            maxLength={2000}
+            placeholder={copy("erpStoreMessagePlaceholder")}
+            defaultValue={initial.maintenanceMessage ?? ""}
+          />
+          <small className="ww-muted">{copy("erpStoreMessageHint")}</small>
+        </div>
+
+        <div className="ww-field">
+          <label htmlFor="erp-store-holiday-picker">{copy("erp304")}</label>
+          <div className="erp-settings-holiday-bar">
+            <input
+              id="erp-store-holiday-picker"
+              type="date"
+              className="ww-input tabular-nums"
+              value={holidayDraft}
+              onChange={(e) => setHolidayDraft(e.target.value)}
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={!holidayDraft || !isValidIsoDate(holidayDraft)}
+              onClick={addHoliday}
+            >
+              {copy("erpStoreHolidayAdd")}
+            </Button>
+          </div>
+          {holidayDates.length > 0 ? (
+            <div className="erp-cta-chips erp-settings-holiday-chips">
+              {holidayDates.map((date) => (
+                <button
+                  key={date}
+                  type="button"
+                  className="erp-cta-chip tabular-nums"
+                  aria-label={`${copy("erpStoreHolidayRemove")} ${formatHolidayDisplay(date)}`}
+                  onClick={() => removeHoliday(date)}
+                >
+                  <span>{formatHolidayDisplay(date)}</span>
+                  <span aria-hidden="true">×</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="erp-settings-holiday-empty ww-muted">{copy("erpStoreHolidayEmpty")}</p>
+          )}
+          <small className="ww-muted">{copy("erpStoreHolidayHint")}</small>
+        </div>
+      </section>
+
+      <section className="erp-settings-section">
+        <div className="erp-settings-section-head">
+          <h3>{copy("erpStoreSecContact")}</h3>
+          <p className="ww-muted">{copy("erpStoreSecContactDesc")}</p>
+        </div>
+
+        <Input
+          label={copy("messengerLink")}
+          name="messenger"
+          type="url"
+          pattern={HTTPS_URL_PATTERN}
+          maxLength={2000}
+          placeholder={copy("erpStoreMessengerPlaceholder")}
+          hint={copy("erpStoreMessengerHint")}
+          defaultValue={initial.messengerPageUrl ?? ""}
+        />
+
+        <div className="erp-settings-birthday">
+          <div className="erp-grid">
+            <Input
+              label={copy("erp306")}
+              name="day"
+              type="number"
+              min={1}
+              max={31}
+              step={1}
+              defaultValue={initial.shopBirthdayDay}
+              required
+            />
+            <Input
+              label={copy("erp305")}
+              name="month"
+              type="number"
+              min={1}
+              max={12}
+              step={1}
+              defaultValue={initial.shopBirthdayMonth}
+              required
+            />
+          </div>
+          <small className="ww-muted">{copy("erpStoreBirthdayHint")}</small>
+        </div>
+      </section>
+
+      <footer className="erp-settings-footer">
+        <div className="erp-settings-feedback">
+          <ErpState error={form.error} />
+          {form.success && (
+            <p role="status" className="ww-success">
+              {form.success}
+            </p>
+          )}
+        </div>
+        <Button type="submit" state={form.busy ? "loading" : "default"}>
+          {copy("erp307")}
+        </Button>
+      </footer>
+    </form>
+  );
+}
+
 function PoliciesEditor() {
   const { t: copy } = useLocale();
   const [page, setPage] = useState(1);

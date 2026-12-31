@@ -1,6 +1,6 @@
 import { parentThicknessAt } from "./bark";
 import { clamp, createRng, mixHex, rgba } from "./palette";
-import { bakeAllSceneSprites } from "./stamps";
+import { bakeAllSceneSprites, createSpriteCanvas, releaseGroundCanvases, releaseSceneCanvases } from "./stamps";
 import type {
   BgTree,
   BranchNode,
@@ -410,7 +410,7 @@ export function updateStaticGradients(
   vg.addColorStop(1, rgba(veilCol, isDarkTheme ? 0.11 : 0.16));
   assets.cachedVeilGrad = vg;
 
-  assets.cachedGroundLayers = {};
+  releaseGroundCanvases(assets);
   if (width > 0 && height > 0) {
     const stripTop = height - 64;
     const stripH = 78;
@@ -425,10 +425,7 @@ export function updateStaticGradients(
             : palette.meadowGround;
       const botCol = mixHex(topCol, palette.meadowGround, 0.7);
       const topY = (layer === "far" ? height - 42 : layer === "mid" ? height - 26 : height - 12) - stripTop;
-      const gc = document.createElement("canvas");
-      gc.width = Math.round(width * gScale);
-      gc.height = Math.round(stripH * gScale);
-      const gctx = gc.getContext("2d");
+      const { canvas: gc, ctx: gctx } = createSpriteCanvas(Math.round(width * gScale), Math.round(stripH * gScale));
       if (!gctx) continue;
       gctx.setTransform(gScale, 0, 0, gScale, 0, 0);
       const grad = gctx.createLinearGradient(0, topY, 0, height + 6 - stripTop);
@@ -490,6 +487,7 @@ export function drawGroundLayer(
 export function buildScene(state: ForestState, assets: ForestAssets, palette: ForestPalette): void {
   const { width, height } = state;
   const rng = createRng(state.forestSeed);
+  releaseSceneCanvases(state);
   state.bgTrees = [];
   state.mainTrees = [];
   state.ferns = [];

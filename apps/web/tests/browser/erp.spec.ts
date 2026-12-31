@@ -582,12 +582,12 @@ test("Admin saves reservation bounds and nullable promotion cap", async ({
 }) => {
   const calls = await mock(page, "ADMIN");
   await page.goto("/admin/cai-dat");
-  await page.getByLabel("Thời gian giữ chỗ (5–20 phút)").fill("21");
+  await page.getByLabel("Thời gian giữ đơn chờ thanh toán (5–20 phút)").fill("21");
   await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
   expect(
     calls.some((c) => c.method === "PUT" && c.path === "/admin/settings"),
   ).toBe(false);
-  await page.getByLabel("Thời gian giữ chỗ (5–20 phút)").fill("15");
+  await page.getByLabel("Thời gian giữ đơn chờ thanh toán (5–20 phút)").fill("15");
   await page.getByRole("button", { name: "Lưu cài đặt", exact: true }).click();
   await expect
     .poll(

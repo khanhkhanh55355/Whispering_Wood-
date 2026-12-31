@@ -10,11 +10,24 @@ import type {
   SpriteBox
 } from "./types";
 
+/**
+ * Creates a CPU-backed offscreen 2D sprite canvas (`willReadFrequently: true`).
+ * CPU-backed Skia bitmaps are immune to Chromium GPU context hibernation/VRAM eviction
+ * when a browser tab stays idle for a long time, while still blitting fast to the GPU main canvas.
+ */
+export function createSpriteCanvas(
+  width: number,
+  height: number
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D | null } {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  return { canvas, ctx };
+}
+
 function makeGlowSprite(hex: string, innerAlpha = 0.85, midAlpha = 0.34, size = 64): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = size;
-  c.height = size;
-  const gctx = c.getContext("2d");
+  const { canvas: c, ctx: gctx } = createSpriteCanvas(size, size);
   if (!gctx) return c;
   const half = size * 0.5;
   const g = gctx.createRadialGradient(half, half, 0, half, half, half);
@@ -88,11 +101,64 @@ export function createEmptyAssets(): ForestAssets {
   };
 }
 
-/** Pre-renders shared offscreen botanical, sky, glow, flower, fern and ornament stamps once per theme. */
-export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: ForestPalette, isDark: boolean, assets: ForestAssets): void {
+export function releaseCanvas(canvas: HTMLCanvasElement | null | undefined): void {
+  if (!canvas) return;
+  try {
+    canvas.width = 0;
+    canvas.height = 0;
+  } catch {
+    // Ignore detached/mocked canvas cleanup errors
+  }
+}
+
+export function releaseAssetCanvases(assets: ForestAssets): void {
+  for (const c of assets.leafStamps) releaseCanvas(c);
+  for (const c of assets.clusterStamps) releaseCanvas(c);
+  for (const c of assets.farClusterStamps) releaseCanvas(c);
+  for (const c of assets.mistSprites) releaseCanvas(c);
+  releaseCanvas(assets.moonSprite);
+  releaseCanvas(assets.beamSprite);
+  for (const c of Object.values(assets.glowSprites)) releaseCanvas(c);
+  for (const f of Object.values(assets.flowerStamps)) releaseCanvas(f.canvas);
+  for (const fn of assets.fernStamps) releaseCanvas(fn.canvas);
+  for (const orn of Object.values(assets.ornamentSprites)) releaseCanvas(orn?.canvas);
   assets.leafStamps = [];
   assets.clusterStamps = [];
   assets.farClusterStamps = [];
+  assets.mistSprites = [];
+  assets.moonSprite = null;
+  assets.beamSprite = null;
+  assets.glowSprites = {};
+  assets.flowerStamps = {};
+  assets.fernStamps = [];
+  assets.ornamentSprites = {};
+}
+
+export function releaseGroundCanvases(assets: ForestAssets): void {
+  for (const gl of Object.values(assets.cachedGroundLayers)) {
+    releaseCanvas(gl?.canvas);
+  }
+  assets.cachedGroundLayers = {};
+}
+
+export function releaseSceneCanvases(state: ForestState): void {
+  for (const t of state.bgTrees) {
+    releaseCanvas(t.sprite?.canvas);
+    t.sprite = undefined;
+  }
+  for (const tree of state.mainTrees) {
+    releaseCanvas(tree.trunkSprite?.canvas);
+    tree.trunkSprite = undefined;
+    for (const b1 of tree.root.children) {
+      releaseCanvas(b1.boughSprite?.canvas);
+      b1.boughSprite = undefined;
+    }
+  }
+}
+
+/** Pre-renders shared offscreen botanical, sky, glow, flower, fern and ornament stamps once per theme. */
+export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: ForestPalette, isDark: boolean, assets: ForestAssets): void {
+  releaseAssetCanvases(assets);
 
   const leafDefs = [
     { base: palette.leafEmerald, tip: palette.leafSage, rim: palette.leafRim, shape: "serrated" },
@@ -104,10 +170,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   ];
 
   for (const def of leafDefs) {
-    const c = document.createElement("canvas");
-    c.width = 58;
-    c.height = 36;
-    const lctx = c.getContext("2d");
+    const { canvas: c, ctx: lctx } = createSpriteCanvas(58, 36);
     if (!lctx) continue;
     lctx.translate(4, 18);
 
@@ -154,10 +217,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   ];
 
   for (const th of clusterThemes) {
-    const cc = document.createElement("canvas");
-    cc.width = 128;
-    cc.height = 128;
-    const cctx = cc.getContext("2d");
+    const { canvas: cc, ctx: cctx } = createSpriteCanvas(128, 128);
     if (!cctx) continue;
 
     const backCount = 9;
@@ -202,10 +262,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   const farBack = mixHex(skyBase, palette.leafEmerald, isDark ? 0.42 : 0.48);
   const farTop = mixHex(skyBase, palette.leafSage, isDark ? 0.36 : 0.40);
   for (let k = 0; k < 3; k++) {
-    const fc = document.createElement("canvas");
-    fc.width = 128;
-    fc.height = 128;
-    const fctx = fc.getContext("2d");
+    const { canvas: fc, ctx: fctx } = createSpriteCanvas(128, 128);
     if (!fctx) continue;
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + (sprigRng() - 0.5) * 0.4;
@@ -233,10 +290,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     ? mixHex(palette.bgSurface, palette.textSecondary, 0.38)
     : mixHex(palette.skyMid, palette.sunBeam, 0.3);
   for (let m = 0; m < 3; m++) {
-    const mc = document.createElement("canvas");
-    mc.width = 360;
-    mc.height = 140;
-    const mctx = mc.getContext("2d");
+    const { canvas: mc, ctx: mctx } = createSpriteCanvas(360, 140);
     if (!mctx) continue;
     for (let p = 0; p < 9; p++) {
       const px = 96 + (p / 8) * 168 + (sprigRng() - 0.5) * 16;
@@ -260,10 +314,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
     assets.mistSprites.push(mc);
   }
 
-  const ms = document.createElement("canvas");
-  ms.width = 160;
-  ms.height = 160;
-  const mctx = ms.getContext("2d");
+  const { canvas: ms, ctx: mctx } = createSpriteCanvas(160, 160);
   if (mctx) {
     const mr = 64;
     mctx.translate(80, 80);
@@ -325,10 +376,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   };
 
   const beamCol = isDark ? mixHex(palette.celestial, palette.textPrimary, 0.25) : palette.sunBeam;
-  const bc = document.createElement("canvas");
-  bc.width = 160;
-  bc.height = 512;
-  const bctx = bc.getContext("2d");
+  const { canvas: bc, ctx: bctx } = createSpriteCanvas(160, 512);
   if (bctx) {
     if (isDark) {
       const bvg = bctx.createLinearGradient(0, 0, 0, 512);
@@ -411,10 +459,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   for (const acc of flowerAccents) {
     const bloomColor = palette[acc] || palette.goldAccent;
     for (const kind of ["star", "bell", "mooncup"] as const) {
-      const fc = document.createElement("canvas");
-      fc.width = 48;
-      fc.height = 48;
-      const fctx = fc.getContext("2d");
+      const { canvas: fc, ctx: fctx } = createSpriteCanvas(48, 48);
       if (!fctx) continue;
       const ox = 24;
       const oy = kind === "bell" ? 12 : 24;
@@ -461,10 +506,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   }
 
   const makeOrn = (drawFn: (octx: CanvasRenderingContext2D) => void): SpriteBox => {
-    const oc = document.createElement("canvas");
-    oc.width = 64;
-    oc.height = 112;
-    const octx = oc.getContext("2d");
+    const { canvas: oc, ctx: octx } = createSpriteCanvas(64, 112);
     if (octx) {
       octx.setTransform(2, 0, 0, 2, 32, 12);
       drawFn(octx);
@@ -602,10 +644,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
   for (let k = 0; k < 4; k++) {
     const fronds = 3 + (k % 3);
     const refLen = 44;
-    const fc = document.createElement("canvas");
-    fc.width = 128;
-    fc.height = 96;
-    const fctx = fc.getContext("2d");
+    const { canvas: fc, ctx: fctx } = createSpriteCanvas(128, 96);
     if (!fctx) continue;
     const ox = 64;
     const oy = 84;
@@ -652,6 +691,7 @@ export function buildForestAssets(ctx: CanvasRenderingContext2D, palette: Forest
 export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, palette: ForestPalette): void {
   const { width, height, dpr, isDarkTheme } = state;
   if (width <= 0 || height <= 0) return;
+  releaseSceneCanvases(state);
   const subScale = Math.min(dpr, 1);
 
   const skyBase = isDarkTheme ? palette.bgCanvas : palette.skyMid;
@@ -700,10 +740,7 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     const h = Math.max(8, Math.ceil(maxY - minY + pad * 2));
     const ox = -minX + pad;
     const oy = -minY + pad;
-    const mc = document.createElement("canvas");
-    mc.width = Math.round(w * subScale);
-    mc.height = Math.round(h * subScale);
-    const mctx = mc.getContext("2d");
+    const { canvas: mc, ctx: mctx } = createSpriteCanvas(Math.round(w * subScale), Math.round(h * subScale));
     if (!mctx) continue;
     mctx.setTransform(subScale, 0, 0, subScale, ox * subScale, oy * subScale);
 
@@ -780,7 +817,18 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     };
 
     renderFar(t.root, 0, 0, t.baseAngle);
-    t.sprite = { canvas: mc, ox, oy, w, h };
+    const fAng = t.baseAngle + t.root.relAngle;
+    const fEx = Math.cos(fAng) * t.root.length;
+    const fEy = Math.sin(fAng) * t.root.length;
+    const fCx = fEx * 0.5 - Math.sin(fAng) * t.root.length * t.root.curve;
+    const fCy = fEy * 0.5 + Math.cos(fAng) * t.root.length * t.root.curve;
+    const fu = 0.8;
+    const ft = 0.2;
+    const fPx = 2 * fu * ft * fCx + ft * ft * fEx;
+    const fPy = 2 * fu * ft * fCy + ft * ft * fEy;
+    const fProbeX = Math.max(0, Math.min(mc.width - 1, Math.round((ox + fPx) * subScale)));
+    const fProbeY = Math.max(0, Math.min(mc.height - 1, Math.round((oy + fPy) * subScale)));
+    t.sprite = { canvas: mc, ox, oy, w, h, probeX: fProbeX, probeY: fProbeY };
   }
 
   const renderBranchStatic = (
@@ -932,10 +980,7 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
     const th = Math.max(16, Math.ceil(tMaxY - tMinY + tPad * 2));
     const tox = -tMinX + tPad;
     const toy = -tMinY + tPad;
-    const tc = document.createElement("canvas");
-    tc.width = Math.round(tw * trunkScale);
-    tc.height = Math.round(th * trunkScale);
-    const tctx = tc.getContext("2d");
+    const { canvas: tc, ctx: tctx } = createSpriteCanvas(Math.round(tw * trunkScale), Math.round(th * trunkScale));
     if (tctx) {
       tctx.setTransform(trunkScale, 0, 0, trunkScale, tox * trunkScale, toy * trunkScale);
       const sideSign = tree.x < width * 0.5 ? 1 : -1;
@@ -973,7 +1018,13 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
         }
       }
 
-      tree.trunkSprite = { canvas: tc, ox: tox, oy: toy, w: tw, h: th };
+      const pu = 0.8;
+      const pt = 0.2;
+      const pxLocal = 2 * pu * pt * tcx + pt * pt * tex;
+      const pyLocal = 2 * pu * pt * tcy + pt * pt * tey;
+      const probeX = Math.max(0, Math.min(tc.width - 1, Math.round((tox + pxLocal) * trunkScale)));
+      const probeY = Math.max(0, Math.min(tc.height - 1, Math.round((toy + pyLocal) * trunkScale)));
+      tree.trunkSprite = { canvas: tc, ox: tox, oy: toy, w: tw, h: th, probeX, probeY };
     }
 
     for (const b1 of tree.root.children) {
@@ -1023,14 +1074,19 @@ export function bakeAllSceneSprites(state: ForestState, assets: ForestAssets, pa
       const h = Math.max(8, Math.ceil(maxY - minY + pad * 2));
       const ox = -minX + pad;
       const oy = -minY + pad;
-      const sc = document.createElement("canvas");
-      sc.width = Math.round(w * subScale);
-      sc.height = Math.round(h * subScale);
-      const sctx = sc.getContext("2d");
+      const { canvas: sc, ctx: sctx } = createSpriteCanvas(Math.round(w * subScale), Math.round(h * subScale));
       if (!sctx) continue;
       sctx.setTransform(subScale, 0, 0, subScale, ox * subScale, oy * subScale);
       renderBranchStatic(sctx, tree, b1, 0, 0, 0, true, 1);
-      b1.boughSprite = { canvas: sc, ox, oy, w, h };
+      const bu = 0.85;
+      const bt = 0.15;
+      const bCx = b1.length * 0.5;
+      const bCy = b1.length * b1.curve;
+      const bPx = 2 * bu * bt * bCx + bt * bt * b1.length;
+      const bPy = 2 * bu * bt * bCy;
+      const probeX = Math.max(0, Math.min(sc.width - 1, Math.round((ox + bPx) * subScale)));
+      const probeY = Math.max(0, Math.min(sc.height - 1, Math.round((oy + bPy) * subScale)));
+      b1.boughSprite = { canvas: sc, ox, oy, w, h, probeX, probeY };
     }
   }
 }

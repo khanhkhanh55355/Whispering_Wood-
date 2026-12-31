@@ -13,7 +13,6 @@ import {
   Pager,
   saveFile,
 } from "@/components/admin/ErpUi";
-import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -273,7 +272,6 @@ export function ReconciliationPage() {
           {copy("erp297")}</p>
       </section>
       <FinancialJournal />
-      <AuditLogTable />
     </>
   );
 }

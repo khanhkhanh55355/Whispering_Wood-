@@ -314,14 +314,6 @@
   .ww-pdp-cta-actions > :nth-child(3) { grid-column: 1 / -1; }
   .ww-summary dl > div, dl.ww-summary > div { flex-wrap: wrap; }
   .ww-trust > div { padding: 12px; }
-  .ww-shell .ww-footer { padding: 24px 16px 76px; }
-  .ww-footer-lockup { padding: 14px 0 34px; }
-  .ww-footer-policies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 12px; text-align: left; }
-  .ww-footer-policies .ww-footer-sep { display: none; }
-  .ww-footer-policies a { justify-content: flex-start; font-size: 12.5px; padding-block: 4px; }
-  .ww-footer-contact-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 8px; }
-  .ww-footer-contact-piece { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
-  .ww-footer-contact-line .ww-footer-sep { display: none; }
 }
 
 /* Forest silhouettes remain visible through glass, softened behind reading surfaces. */
@@ -815,6 +807,7 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
 .ww-shell .ww-footer .ww-footer-contact a:hover,
 .ww-shell .ww-footer .ww-footer-policies a:hover { color: var(--accent-gold); }
 .ww-footer-sep { color: var(--text-muted); }
+.ww-footer-inline-dot { color: var(--text-muted); margin-inline: 4px; }
 .ww-footer-legal {
   width: 100%;
   max-width: 78ch;
@@ -829,14 +822,17 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   color: var(--text-secondary);
   overflow-wrap: anywhere;
 }
-.ww-footer-legal p { margin: 0; }
-.ww-footer-legal a {
+.ww-footer-legal p { margin: 0; text-wrap: balance; }
+.ww-footer .ww-footer-legal a {
+  display: inline;
+  min-height: 0;
+  white-space: normal;
   color: var(--text-primary);
   text-decoration: none;
   transition: color 140ms;
 }
 .ww-shell .ww-footer .ww-footer-legal a:hover { color: var(--accent-gold); }
-.ww-footer-meta { width: 100%; min-width: 0; font-size: 12px; color: var(--text-secondary); max-width: 72ch; line-height: 1.5; margin: 0; overflow-wrap: anywhere; }
+.ww-footer-meta { width: 100%; min-width: 0; font-size: 12px; color: var(--text-secondary); max-width: 72ch; line-height: 1.5; margin: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .ww-shell .ww-home { gap: clamp(36px, 5vw, 68px); }
 .ww-shell .ww-hero { padding: clamp(16px, 2.5vw, 28px); }
 .ww-shell .ww-hero h1 { font-size: clamp(32px, 4.2vw, 52px); font-weight: 700; }
@@ -3049,14 +3045,25 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
   .ww-gallery-main { aspect-ratio: 4 / 3.7; }
 }
 @media (max-width: 899px) and (pointer: coarse) {
-  /* P0 Real Touch Phone Scroll Performance: lightweight frosted glass while canvas pauses during scroll */
+  /* Keep live ForestBackground animating smoothly during touch scroll without GPU backdrop readback stalls */
   .ww-shell :is(.ww-panel, .ww-section-head, .ww-deck, .ww-filter[data-expanded="true"], .ww-pdp-layout, .ww-trust, .ww-skeleton, .ww-account-nav, .ww-notice, .ww-pagination, .ww-footer, .ww-auth-panel) {
-    -webkit-backdrop-filter: blur(4px);
-    backdrop-filter: blur(4px);
-    background: color-mix(in srgb, var(--bg-surface) 86%, transparent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: color-mix(in srgb, var(--bg-surface) 84%, transparent);
   }
   [data-theme="light"] .ww-shell :is(.ww-panel, .ww-section-head, .ww-deck, .ww-filter[data-expanded="true"], .ww-pdp-layout, .ww-trust, .ww-skeleton, .ww-account-nav, .ww-notice, .ww-pagination, .ww-footer, .ww-auth-panel) {
     background: color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  }
+  .ww-shell .ww-header,
+  .ww-shell .ww-header[data-scrolled="true"] {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: color-mix(in srgb, var(--bg-surface) 92%, transparent);
+    transition: box-shadow 220ms ease, background-color 220ms ease;
+  }
+  [data-theme="light"] .ww-shell .ww-header,
+  [data-theme="light"] .ww-shell .ww-header[data-scrolled="true"] {
+    background: color-mix(in srgb, var(--bg-surface) 95%, transparent);
   }
   .ww-shell .ww-home .ww-section-head,
   [data-theme="light"] .ww-shell .ww-home .ww-section-head,
@@ -3135,35 +3142,71 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
     font-size: clamp(20px, 5.4vw, 24px);
     line-height: 1.2;
   }
-  .ww-shell .ww-footer { padding: 24px 16px 76px; }
-  .ww-footer-lockup { padding: 14px 0 34px; }
+  .ww-shell .ww-footer { padding: 28px 16px 84px; }
+  .ww-footer-minimal { gap: 14px; }
+  .ww-footer-lockup { padding: 20px 0 24px; }
   .ww-footer-policies {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 12px;
-    text-align: left;
+    width: 100%;
+    max-width: 420px;
+    margin-inline: auto;
+    text-align: center;
   }
   .ww-footer-policies .ww-footer-sep { display: none; }
   .ww-footer-policies a {
-    justify-content: flex-start;
+    justify-content: center;
+    text-align: center;
     font-size: 12.5px;
+    line-height: 1.35;
     min-height: 44px;
-    padding-block: 4px;
+    padding: 6px 4px;
   }
+  .ww-footer-legal {
+    margin-top: 2px;
+    padding-top: 16px;
+    gap: 6px;
+    line-height: 1.55;
+  }
+  .ww-footer-legal-row {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .ww-footer-legal-row .ww-footer-sep { display: none; }
   .ww-footer-contact-line {
     display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 2px 8px;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
   }
   .ww-footer-contact-piece {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 4px;
+    gap: 0 4px;
+    line-height: 1.5;
+  }
+  .ww-footer-inline-dot {
+    color: var(--text-muted);
+    margin-inline: 2px;
   }
   .ww-footer-contact-line .ww-footer-sep { display: none; }
+  .ww-footer .ww-footer-legal a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding-block: 2px;
+  }
+  .ww-footer-meta {
+    margin-top: 2px;
+    padding-inline: 4px;
+    line-height: 1.55;
+  }
 }
 
 /* Global & drawer pending-payment notification bar (Noctra Woods tokens) */

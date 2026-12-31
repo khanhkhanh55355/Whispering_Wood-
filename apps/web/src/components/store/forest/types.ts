@@ -26,6 +26,9 @@ export interface SpriteBox {
   oy: number;
   w: number;
   h: number;
+  /** Guaranteed-opaque pixel coordinate inside the baked sprite for GPU eviction probes. */
+  probeX?: number;
+  probeY?: number;
 }
 
 export interface FlowerStamp extends SpriteBox {
