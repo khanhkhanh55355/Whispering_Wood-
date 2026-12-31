@@ -37,15 +37,15 @@
 .ww-portal { display: block; position: relative; height: auto; aspect-ratio: 2 / 3; border-radius: 999px; border: 1px solid var(--border-subtle); overflow: clip; transition: border-color 180ms, transform 180ms; }
 .ww-portal .ww-portal-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 36%; z-index: 0; transition: transform 280ms; }
 .ww-portal:hover .ww-portal-photo { transform: scale(1.03); }
-.ww-portal-scrim { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; clip-path: polygon(0 86%, 100% 54%, 100% 100%, 0 100%); background: rgba(15, 20, 25, 0.36); }
-.ww-portal-scrim .ww-portal-blur-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 36%; filter: blur(10px) brightness(0.60) saturate(0.88); transform: scale(1.06); opacity: 0.94; transition: transform 280ms; }
+.ww-portal-scrim { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; clip-path: polygon(0 86%, 100% 54%, 100% 100%, 0 100%); background: rgba(15, 20, 25, 0.48); }
+.ww-portal-scrim .ww-portal-blur-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 36%; filter: blur(20px) brightness(0.56) saturate(0.85); transform: scale(1.12); opacity: 0.96; transition: transform 280ms; }
 .ww-portal .ww-portal-photo--default-tarot,
 .ww-portal-scrim .ww-portal-blur-img.ww-portal-photo--default-tarot { object-position: 50% 35%; }
 .ww-portal .ww-portal-photo--default-other,
 .ww-portal-scrim .ww-portal-blur-img.ww-portal-photo--default-other { object-position: 50% 25%; }
-.ww-portal:hover .ww-portal-scrim .ww-portal-blur-img { transform: scale(1.09); }
-.ww-portal-scrim::after { content: ''; position: absolute; inset: 0; background: linear-gradient(154deg, rgba(15, 20, 25, 0.44) 0%, rgba(15, 20, 25, 0.72) 100%); }
-.ww-portal-lower-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: polygon(0 86%, 100% 54%, 100% 100%, 0 100%); background: linear-gradient(154deg, rgba(11, 16, 21, 0.36) 0%, rgba(11, 16, 21, 0.64) 100%); }
+.ww-portal:hover .ww-portal-scrim .ww-portal-blur-img { transform: scale(1.16); }
+.ww-portal-scrim::after { content: ''; position: absolute; inset: 0; background: linear-gradient(154deg, rgba(15, 20, 25, 0.52) 0%, rgba(15, 20, 25, 0.78) 100%); }
+.ww-portal-lower-tint { position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: polygon(0 86%, 100% 54%, 100% 100%, 0 100%); background: linear-gradient(154deg, rgba(11, 16, 21, 0.42) 0%, rgba(11, 16, 21, 0.72) 100%); }
 .ww-portal-divider { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; }
 .ww-portal-divider line { stroke: var(--deer-antler); stroke-width: 1px; stroke-opacity: 0.85; }
 .ww-portal-index { position: absolute; top: 24px; left: 50%; transform: translateX(-50%); color: var(--deer-antler); }
@@ -1137,11 +1137,11 @@ a.ww-deck-media:hover { border-color: var(--accent-gold); }
   transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.05);
 }
 .ww-portal-scrim .ww-portal-blur-img {
-  transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.07);
+  transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.12);
   transition: transform 320ms var(--ease-editorial);
 }
 .ww-portal:hover .ww-portal-scrim .ww-portal-blur-img {
-  transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.11);
+  transform: translate(var(--px, 0px), var(--py, 0px)) scale(1.16);
 }
 .ww-portal-divider .ww-portal-divider-glow {
   stroke: var(--accent-gold);
