@@ -94,6 +94,19 @@
   z-index: 0;
 }
 
+.ww-forest-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 280ms ease;
+}
+
 .ww-forest-canvas {
   position: absolute;
   inset: 0;
@@ -101,4 +114,15 @@
   height: 100%;
   display: block;
   pointer-events: none;
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 280ms ease;
+}
+
+.ww-forest-stage[data-forest-mode="sleep"] .ww-forest-backdrop[data-ready="true"] {
+  opacity: 1;
+}
+
+.ww-forest-stage[data-forest-mode="sleep"] .ww-forest-canvas {
+  opacity: 0;
 }

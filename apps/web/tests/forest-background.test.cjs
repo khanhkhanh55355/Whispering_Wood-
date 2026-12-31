@@ -182,6 +182,9 @@ function createCanvasHarness({ width = 1280, height = 800, coarsePointer = false
         ctxLost = flag;
         if (flag) painted = false;
       },
+      toDataURL() {
+        return painted ? `data:image/png;base64,FOREST_${w}x${h}` : 'data:image/png;base64,BLANK';
+      },
       __stats: () => ({ drawCount, clearCount, lastTransform, listenerCounts: Object.fromEntries([...listeners.entries()].map(([k, v]) => [k, v.size])) }),
     };
 
@@ -192,7 +195,15 @@ function createCanvasHarness({ width = 1280, height = 800, coarsePointer = false
   let stageWidth = width;
   let stageHeight = height;
   const stage = {
+    dataset: {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width: stageWidth, height: stageHeight }),
+  };
+  const backdrop = {
+    src: '',
+    dataset: {},
+    removeAttribute(name) {
+      if (name === 'src') this.src = '';
+    },
   };
   const mainCanvas = makeCanvas('main');
 
@@ -256,6 +267,7 @@ function createCanvasHarness({ width = 1280, height = 800, coarsePointer = false
   return {
     mainCanvas,
     stage,
+    backdrop,
     createdCanvases,
     winListeners,
     docListeners,
@@ -413,6 +425,50 @@ test('mobile runtime animates continuously during scroll without freezing, ignor
     assert.ok(h.mainCanvas.__stats().drawCount > drawsBeforeRotate, 'resize must paint synchronously to avoid blank flash');
 
     handle.destroy();
+  } finally {
+    h.cleanup();
+  }
+});
+
+test('static sleep backdrop captures forest snapshot, activates on sleep/contextlost without blanking, and resumes cleanly on wake', () => {
+  const { mountForestBackground } = createForestModuleLoader();
+  const h = createCanvasHarness({ width: 1280, height: 800, coarsePointer: false });
+  try {
+    const handle = mountForestBackground(h.mainCanvas, h.stage, {
+      seed: 20261207,
+      backdrop: h.backdrop,
+      idleSleepMs: 90000,
+    });
+
+    assert.equal(h.stage.dataset.forestMode, 'live');
+    assert.equal(h.backdrop.dataset.ready, 'true', 'initial mount must capture a ready static forest snapshot');
+    assert.match(h.backdrop.src, /^data:image\/png;base64,FOREST_/, 'snapshot must come from a rendered forest canvas');
+    const savedSnapshot = h.backdrop.src;
+
+    // Entering background/sleep freezes rAF and displays the static forest snapshot
+    h.setHidden(true);
+    assert.equal(h.stage.dataset.forestMode, 'sleep', 'hidden tab must switch stage to static sleep backdrop');
+    assert.equal(h.hasPendingRaf(), false, 'sleep mode must pause rAF loop');
+
+    // Even if main canvas loses context while sleeping, the static snapshot stays intact (never overwritten with blank!)
+    h.mainCanvas.__setContextLost(true);
+    h.mainCanvas.dispatchEvent('contextlost', { preventDefault() {} });
+    assert.equal(h.backdrop.src, savedSnapshot, 'blank/lost canvas must never overwrite the good static forest snapshot');
+    assert.equal(h.stage.dataset.forestMode, 'sleep');
+
+    // Waking while context is still lost keeps static forest visible instead of revealing a flat solid color
+    h.setHidden(false);
+    assert.equal(h.stage.dataset.forestMode, 'sleep', 'must stay on static forest backdrop while GPU context is lost');
+
+    // Restoring GPU context rebakes, repaints, and smoothly returns to live animation
+    h.mainCanvas.__setContextLost(false);
+    h.mainCanvas.dispatchEvent('contextrestored');
+    assert.equal(h.stage.dataset.forestMode, 'live', 'contextrestored must return cleanly to live animation');
+    assert.equal(h.hasPendingRaf(), true);
+
+    handle.destroy();
+    assert.equal(h.backdrop.src, '', 'destroy() must clear static backdrop src');
+    assert.equal(h.backdrop.dataset.ready, undefined);
   } finally {
     h.cleanup();
   }

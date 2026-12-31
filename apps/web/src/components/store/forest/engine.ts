@@ -32,6 +32,10 @@ const LONG_GAP_MS = 2000;
 const INTEGRITY_CHECK_INTERVAL_MS = 5000;
 /** Minimum interval between automatic probe-triggered sprite rebakes. */
 const AUTO_REBAKE_COOLDOWN_MS = 2000;
+/** Inactivity duration (90s) before smoothly parking on the static forest snapshot to prevent GPU sleep blanking. */
+const DEFAULT_IDLE_SLEEP_MS = 90000;
+/** Passive activity timestamp throttle while awake so pointer/wheel input stays near zero cost. */
+const ACTIVITY_THROTTLE_MS = 500;
 
 interface SpriteProbeEntry {
   canvas: HTMLCanvasElement;
@@ -98,18 +102,27 @@ export function mountForestBackground(
   };
 
   const assets: ForestAssets = createEmptyAssets();
+  const backdrop = options.backdrop ?? null;
+  const idleSleepMs = options.idleSleepMs ?? DEFAULT_IDLE_SLEEP_MS;
   let palette: ForestPalette = readForestPalette(state.isDarkTheme);
   let isVisible = true;
   let contextLost = false;
+  let isSleeping = false;
   let destroyed = false;
   let rafId: number | null = null;
   let themeRafId: number | null = null;
+  let idleTimerId: ReturnType<typeof setTimeout> | null = null;
   let lastTime = performance.now();
   let lastFrameWallTime = lastTime;
   let lastDrawTime = 0;
   let simTime = 0;
   let lastIntegrityCheckAt = lastTime;
   let lastRebakeAt = -AUTO_REBAKE_COOLDOWN_MS;
+  let lastActivityAt = lastTime;
+  let lastActivityRecordAt = lastTime;
+  let backdropReady = false;
+  let backdropObjectUrl: string | null = null;
+  let snapshotSeq = 0;
   let probeCanvas: HTMLCanvasElement | null = null;
   let probeCtx: CanvasRenderingContext2D | null = null;
   let probeSupported: boolean | null = null;
@@ -320,6 +333,112 @@ export function mountForestBackground(
     drawDriftingLeaves(ctx, state, palette, dt);
   };
 
+  const setStageMode = (mode: "live" | "sleep") => {
+    if (stage.dataset) {
+      stage.dataset.forestMode = mode;
+    }
+  };
+
+  const isMainCanvasRendered = (): boolean => {
+    if (isMainContextLost() || canvas.width <= 0 || canvas.height <= 0) return false;
+    if (probeSupported !== true) return true;
+    const res = batchProbeOpacity([
+      { canvas, x: Math.floor(canvas.width * 0.5), y: Math.max(0, canvas.height - 2) }
+    ]);
+    return res ? res[0] === true : true;
+  };
+
+  const revokeBackdropUrl = () => {
+    if (backdropObjectUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      URL.revokeObjectURL(backdropObjectUrl);
+    }
+    backdropObjectUrl = null;
+  };
+
+  /**
+   * Captures the currently rendered live forest frame into the static <img> backdrop
+   * so idle sleep, tab hibernation, or GPU context loss never reveals a flat solid background.
+   */
+  const captureBackdropSnapshot = (onCaptured?: () => void) => {
+    if (destroyed || !backdrop || state.width <= 0 || state.height <= 0 || !isMainCanvasRendered()) {
+      onCaptured?.();
+      return;
+    }
+
+    const seq = ++snapshotSeq;
+    const applyUrl = (url: string, isBlob: boolean) => {
+      if (destroyed || seq !== snapshotSeq) {
+        if (isBlob && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(url);
+        }
+        return;
+      }
+      const prevUrl = backdropObjectUrl;
+      backdropObjectUrl = isBlob ? url : null;
+      const markReady = () => {
+        if (destroyed || seq !== snapshotSeq) return;
+        backdropReady = true;
+        if (backdrop.dataset) backdrop.dataset.ready = "true";
+        if (prevUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+          URL.revokeObjectURL(prevUrl);
+        }
+        onCaptured?.();
+      };
+
+      backdrop.src = url;
+      if (typeof backdrop.decode === "function") {
+        backdrop.decode().then(markReady, markReady);
+      } else {
+        markReady();
+      }
+    };
+
+    if (typeof canvas.toBlob === "function" && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") {
+      try {
+        canvas.toBlob(
+          (blob) => {
+            if (destroyed || seq !== snapshotSeq) return;
+            if (blob) {
+              applyUrl(URL.createObjectURL(blob), true);
+              return;
+            }
+            if (typeof canvas.toDataURL === "function") {
+              try {
+                applyUrl(canvas.toDataURL("image/png"), false);
+                return;
+              } catch {
+                // Ignore tainted/unavailable canvas export
+              }
+            }
+            onCaptured?.();
+          },
+          "image/webp",
+          0.88
+        );
+        return;
+      } catch {
+        // Fall through to toDataURL fallback
+      }
+    }
+
+    if (typeof canvas.toDataURL === "function") {
+      try {
+        applyUrl(canvas.toDataURL("image/png"), false);
+        return;
+      } catch {
+        // Ignore export error
+      }
+    }
+    onCaptured?.();
+  };
+
+  const clearIdleTimer = () => {
+    if (idleTimerId !== null) {
+      clearTimeout(idleTimerId);
+      idleTimerId = null;
+    }
+  };
+
   const rebakeAll = (now = performance.now(), repaint = true) => {
     if (destroyed || isMainContextLost()) return;
     state.isDarkTheme = isDarkModeActive();
@@ -341,14 +460,27 @@ export function mountForestBackground(
     registerVerifiedProbes();
     lastRebakeAt = now;
     lastIntegrityCheckAt = now;
+    if (repaint && state.width > 0 && state.height > 0) {
+      captureBackdropSnapshot();
+    }
   };
 
   const verifyAndRecoverSprites = (now: number, force = false): boolean => {
     if (destroyed || state.width <= 0 || isMainContextLost()) return false;
     if (!force && now - lastIntegrityCheckAt < INTEGRITY_CHECK_INTERVAL_MS) return false;
     lastIntegrityCheckAt = now;
-    if (!areSpritesIntact() && (force || now - lastRebakeAt >= AUTO_REBAKE_COOLDOWN_MS)) {
+    const spritesOk = areSpritesIntact();
+    const mainOk = isMainCanvasRendered();
+    if ((!spritesOk || !mainOk) && (force || now - lastRebakeAt >= AUTO_REBAKE_COOLDOWN_MS)) {
+      if (!mainOk && backdropReady) {
+        setStageMode("sleep");
+      }
       rebakeAll(now, true);
+      if (isMainCanvasRendered() && !isSleeping) {
+        setStageMode("live");
+      } else if (backdropReady) {
+        setStageMode("sleep");
+      }
       return true;
     }
     return false;
@@ -401,11 +533,12 @@ export function mountForestBackground(
     lastIntegrityCheckAt = now;
     lastDrawTime = now;
     renderSingleFrame(now, true);
+    captureBackdropSnapshot();
   };
 
   const frame = (now: number) => {
     rafId = null;
-    if (destroyed || !isVisible || document.hidden || contextLost) return;
+    if (destroyed || !isVisible || document.hidden || contextLost || isSleeping) return;
 
     const rawGap = now - lastFrameWallTime;
     lastFrameWallTime = now;
@@ -416,7 +549,7 @@ export function mountForestBackground(
       recovered = verifyAndRecoverSprites(now, false);
     }
     if (recovered) {
-      if (!state.reducedMotion) {
+      if (!state.reducedMotion && !isSleeping) {
         rafId = requestAnimationFrame(frame);
       }
       return;
@@ -432,13 +565,14 @@ export function mountForestBackground(
     lastDrawTime = now;
     renderSingleFrame(now);
 
-    if (!state.reducedMotion) {
+    if (!state.reducedMotion && !isSleeping) {
       rafId = requestAnimationFrame(frame);
     }
   };
 
   const syncAnimationLoop = () => {
-    const shouldRun = !destroyed && isVisible && !document.hidden && !contextLost && !state.reducedMotion;
+    const shouldRun =
+      !destroyed && isVisible && !document.hidden && !contextLost && !isSleeping && !state.reducedMotion;
     if (shouldRun && rafId === null) {
       const now = performance.now();
       lastTime = now;
@@ -450,32 +584,129 @@ export function mountForestBackground(
     }
   };
 
-  const onVisibilityChange = () => {
-    if (!document.hidden && !destroyed) {
-      verifyAndRecoverSprites(performance.now(), true);
+  const enterSleepMode = (captureFresh = true) => {
+    if (destroyed) return;
+    clearIdleTimer();
+    const finishSleep = () => {
+      if (destroyed) return;
+      isSleeping = true;
+      if (backdropReady) {
+        setStageMode("sleep");
+      }
+      syncAnimationLoop();
+    };
+    if (captureFresh && backdrop && !isMainContextLost() && isMainCanvasRendered()) {
+      captureBackdropSnapshot(finishSleep);
+    } else {
+      finishSleep();
     }
-    syncAnimationLoop();
+  };
+
+  const scheduleIdleSleep = () => {
+    clearIdleTimer();
+    if (destroyed || state.reducedMotion || isSleeping || document.hidden || idleSleepMs <= 0) return;
+    const elapsed = performance.now() - lastActivityAt;
+    const remaining = Math.max(250, idleSleepMs - elapsed);
+    idleTimerId = setTimeout(() => {
+      idleTimerId = null;
+      if (destroyed || document.hidden || isSleeping) return;
+      if (performance.now() - lastActivityAt >= idleSleepMs - 100) {
+        enterSleepMode(true);
+      } else {
+        scheduleIdleSleep();
+      }
+    }, remaining);
+  };
+
+  const wakeFromSleep = () => {
+    if (destroyed || document.hidden) return;
+    const now = performance.now();
+    lastActivityAt = now;
+    lastActivityRecordAt = now;
+
+    if (isMainContextLost()) {
+      if (backdropReady) setStageMode("sleep");
+      return;
+    }
+
+    if (!isSleeping) {
+      verifyAndRecoverSprites(now, true);
+      scheduleIdleSleep();
+      syncAnimationLoop();
+      return;
+    }
+
+    // Keep the static forest backdrop visible while verifying/repainting the live canvas
+    if (!areSpritesIntact()) {
+      rebakeAll(now, true);
+    } else {
+      lastDrawTime = now;
+      renderSingleFrame(now, true);
+    }
+
+    if (isMainCanvasRendered()) {
+      isSleeping = false;
+      setStageMode("live");
+      syncAnimationLoop();
+      scheduleIdleSleep();
+    } else if (backdropReady) {
+      // Main canvas could not repaint (e.g. permanently suspended GPU): keep crisp static forest visible
+      setStageMode("sleep");
+    }
+  };
+
+  const onUserActivity = () => {
+    if (destroyed || document.hidden) return;
+    if (isSleeping) {
+      wakeFromSleep();
+      return;
+    }
+    const now = performance.now();
+    if (now - lastActivityRecordAt < ACTIVITY_THROTTLE_MS) return;
+    lastActivityRecordAt = now;
+    lastActivityAt = now;
+  };
+
+  const onVisibilityChange = () => {
+    if (destroyed) return;
+    if (document.hidden) {
+      enterSleepMode(true);
+    } else {
+      wakeFromSleep();
+    }
   };
 
   const onWake = () => {
     if (destroyed || document.hidden) return;
-    verifyAndRecoverSprites(performance.now(), true);
-    syncAnimationLoop();
+    wakeFromSleep();
   };
 
   const onContextLost = (e: Event) => {
     e.preventDefault();
     contextLost = true;
+    clearIdleTimer();
+    if (backdropReady) {
+      setStageMode("sleep");
+    }
     syncAnimationLoop();
   };
 
   const onContextRestored = () => {
     contextLost = false;
-    rebakeAll(performance.now(), true);
-    syncAnimationLoop();
+    const now = performance.now();
+    rebakeAll(now, true);
+    if (!document.hidden && isMainCanvasRendered()) {
+      isSleeping = false;
+      setStageMode("live");
+      syncAnimationLoop();
+      scheduleIdleSleep();
+    } else if (backdropReady) {
+      setStageMode("sleep");
+    }
   };
 
   const onPointerMove = (e: PointerEvent) => {
+    onUserActivity();
     if (e.pointerType === "touch") return;
     const rect = stage.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -502,19 +733,28 @@ export function mountForestBackground(
   const onReducedMotionChange = (e: MediaQueryListEvent) => {
     state.reducedMotion = e.matches;
     if (state.reducedMotion) {
+      clearIdleTimer();
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
         rafId = null;
       }
       renderSingleFrame(performance.now(), true);
+      captureBackdropSnapshot();
     } else {
+      isSleeping = false;
+      setStageMode("live");
       syncAnimationLoop();
+      scheduleIdleSleep();
     }
   };
 
   canvas.addEventListener("contextlost", onContextLost);
   canvas.addEventListener("contextrestored", onContextRestored);
   window.addEventListener("pointermove", onPointerMove, { passive: true });
+  window.addEventListener("pointerdown", onUserActivity, { passive: true });
+  window.addEventListener("keydown", onUserActivity, { passive: true });
+  window.addEventListener("wheel", onUserActivity, { passive: true });
+  window.addEventListener("touchstart", onUserActivity, { passive: true });
   window.addEventListener("pointerleave", onPointerLeave);
   window.addEventListener("resize", resize);
   window.addEventListener("pageshow", onWake);
@@ -561,9 +801,11 @@ export function mountForestBackground(
     attributeFilter: ["data-theme"]
   });
 
+  setStageMode("live");
   refreshTheme();
   resize();
   syncAnimationLoop();
+  scheduleIdleSleep();
 
   return {
     setSensitivity(value: number) {
@@ -577,11 +819,13 @@ export function mountForestBackground(
         const now = performance.now();
         lastDrawTime = now;
         renderSingleFrame(now, true);
+        captureBackdropSnapshot();
       }
     },
     refreshTheme,
     destroy() {
       destroyed = true;
+      clearIdleTimer();
       if (rafId !== null) cancelAnimationFrame(rafId);
       if (themeRafId !== null) cancelAnimationFrame(themeRafId);
       rafId = null;
@@ -589,6 +833,10 @@ export function mountForestBackground(
       canvas.removeEventListener("contextlost", onContextLost);
       canvas.removeEventListener("contextrestored", onContextRestored);
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerdown", onUserActivity);
+      window.removeEventListener("keydown", onUserActivity);
+      window.removeEventListener("wheel", onUserActivity);
+      window.removeEventListener("touchstart", onUserActivity);
       window.removeEventListener("pointerleave", onPointerLeave);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pageshow", onWake);
@@ -598,6 +846,12 @@ export function mountForestBackground(
       intersectionObserver?.disconnect();
       resizeObserver?.disconnect();
       themeObserver?.disconnect();
+      revokeBackdropUrl();
+      if (backdrop) {
+        backdrop.removeAttribute?.("src");
+        if (backdrop.dataset) delete backdrop.dataset.ready;
+      }
+      if (stage.dataset) delete stage.dataset.forestMode;
       releaseAssetCanvases(assets);
       releaseGroundCanvases(assets);
       releaseSceneCanvases(state);

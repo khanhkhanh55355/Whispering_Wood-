@@ -46,15 +46,34 @@ test.describe('ForestBackground resilience & mobile smoothness', () => {
       }, { timeout: 10000 })
       .toBe(true);
 
-    // Simulate GPU context loss + restore (reproducing long-idle GPU reset)
+    // Static sleep backdrop must be pre-captured and decoded behind the live canvas
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const img = document.querySelector<HTMLImageElement>('.ww-forest-backdrop');
+            return Boolean(img && img.dataset.ready === 'true' && img.naturalWidth > 0 && /^(blob:|data:)/.test(img.src));
+          }),
+        { timeout: 10000 },
+      )
+      .toBe(true);
+
+    // Simulate GPU context loss: stage must smoothly switch to the crisp static forest backdrop (no flat solid background)
     await page.evaluate(() => {
       const el = document.querySelector<HTMLCanvasElement>('.ww-forest-canvas');
       if (!el) return;
       el.dispatchEvent(new Event('contextlost', { cancelable: true }));
       const ctx = el.getContext('2d');
       ctx?.clearRect(0, 0, el.width, el.height);
-      el.dispatchEvent(new Event('contextrestored'));
     });
+    await expect(page.locator('.ww-forest-stage')).toHaveAttribute('data-forest-mode', 'sleep');
+
+    // Simulate context restore: live canvas rebakes and seamlessly takes back over
+    await page.evaluate(() => {
+      const el = document.querySelector<HTMLCanvasElement>('.ww-forest-canvas');
+      el?.dispatchEvent(new Event('contextrestored'));
+    });
+    await expect(page.locator('.ww-forest-stage')).toHaveAttribute('data-forest-mode', 'live');
 
     await expect
       .poll(async () => {

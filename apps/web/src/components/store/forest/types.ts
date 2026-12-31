@@ -419,6 +419,10 @@ export interface ForestState {
 export interface ForestMountOptions {
   sensitivity?: number;
   seed?: number;
+  /** Optional static fallback <img> element rendered beneath the canvas for sleep/context-loss continuity. */
+  backdrop?: HTMLImageElement | null;
+  /** Milliseconds of inactivity before smoothly parking on the static forest snapshot (default 90000). */
+  idleSleepMs?: number;
 }
 
 export interface ForestEngineHandle {

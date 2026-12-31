@@ -25,6 +25,7 @@ export function ForestBackground({
   className = ""
 }: ForestBackgroundProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const backdropRef = useRef<HTMLImageElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<ForestEngineHandle | null>(null);
   const sensitivityRef = useRef(sensitivity);
@@ -42,7 +43,11 @@ export function ForestBackground({
     const mount = async () => {
       const { mountForestBackground } = await import("./forest/engine");
       if (cancelled) return;
-      const handle = mountForestBackground(canvas, stage, { sensitivity: sensitivityRef.current, seed });
+      const handle = mountForestBackground(canvas, stage, {
+        sensitivity: sensitivityRef.current,
+        seed,
+        backdrop: backdropRef.current
+      });
       engineRef.current = handle;
     };
 
@@ -75,7 +80,9 @@ export function ForestBackground({
   const stageClassName = className ? `ww-forest-stage ${modeClass} ${className}` : `ww-forest-stage ${modeClass}`;
 
   return (
-    <div ref={stageRef} className={stageClassName} aria-hidden="true">
+    <div ref={stageRef} className={stageClassName} data-forest-mode="live" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img ref={backdropRef} className="ww-forest-backdrop" alt="" decoding="async" />
       <canvas ref={canvasRef} className="ww-forest-canvas" />
     </div>
   );
