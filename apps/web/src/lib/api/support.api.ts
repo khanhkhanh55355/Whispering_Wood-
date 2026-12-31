@@ -2,7 +2,8 @@ import type * as S from '@/types/support.types';
 import { get, post, segment, uploadSignedMedia } from './client';
 export interface TicketHeaderTokens { guestOrderToken?: string | null; guestTicketToken?: string | null }
 export const supportApi = {
-  session: (body: S.LiveChatSessionRequest = {}, guestChatToken?: string | null) => post<S.LiveChatSession>('/support/live-chat/session', body, { guestChatToken, quiet: true }),
+  session: (body: S.LiveChatSessionRequest = {}, guestChatToken?: string | null, requireTurnstile = false) =>
+    post<S.LiveChatSession>('/support/live-chat/session', body, { guestChatToken, quiet: true, ...(requireTurnstile ? { antiBot: 'live_chat' } : {}) }),
   liveMessages: (token?: string | null, query?: Pick<S.MessageQuery, 'limit' | 'before'>) => get<S.SupportMessage[]>('/support/live-chat/messages', query, { guestChatToken: token, quiet: true }),
   sendLive: (body: S.SupportMessageRequest, token?: string | null) => post<S.SupportMessage>('/support/live-chat/messages', body, { guestChatToken: token, quiet: true }),
   createTicket: (body: S.CreateTicketRequest, guestOrderToken?: string | null) => post<S.CreatedTicket>('/support/tickets', body, { guestOrderToken, quiet: true }),

@@ -38,6 +38,15 @@ function customerRole(user?: User) {
 }
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+export async function hasActiveGuestLiveChat(token?: string): Promise<boolean> {
+  if (!token || !UUID_V4.test(token)) return false;
+  const existing = await prisma.supportConversation.findFirst({
+    where: { guestSessionToken: hashToken(token), userId: null, type: 'LIVE_CHAT' },
+    select: { id: true },
+  });
+  return Boolean(existing);
+}
+
 export async function openSession(
   input: z.infer<typeof sessionSchema>,
   user?: User,

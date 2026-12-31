@@ -196,7 +196,30 @@ test('sensitive public submissions wait for a fresh Turnstile challenge before s
  global.window = { dispatchEvent(event) { if (event.type === 'ww:turnstile') { actions.push(event.detail.action); event.detail.resolve('one-use-token'); } } };
  let sent;
  global.fetch = async (_url, init) => { sent = init; return json({ success: true, data: null }); };
-  try { await client.post('/auth/register', {}); assert.deepEqual(actions, ['register']); assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token'); }
+  try {
+    await client.post('/auth/register', {});
+    assert.deepEqual(actions, ['register']);
+    assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token');
+
+    const { supportApi } = load('src/lib/api/support.api.ts');
+    // Resuming guest or member chat does not eagerly prompt Turnstile.
+    await supportApi.session({}, 'existing-guest-token', false);
+    assert.deepEqual(actions, ['register']);
+    assert.equal(sent.headers.get('x-turnstile-token'), null);
+
+    // Brand-new guest chat explicitly requests Turnstile with live_chat action.
+    await supportApi.session({}, null, true);
+    assert.deepEqual(actions, ['register', 'live_chat']);
+    assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token');
+
+    // Adaptive fallback still retries live-chat session once if server returns TURNSTILE_REQUIRED.
+    let attempts = 0;
+    global.fetch = async (_url, init) => { sent = init; return ++attempts === 1 ? json({ success: false, error: { code: 'TURNSTILE_REQUIRED' } }, 403) : json({ success: true, data: { conversationId: 'c1', guestSessionToken: 't1', status: 'OPEN' } }); };
+    await supportApi.session({}, null, false);
+    assert.equal(attempts, 2);
+    assert.deepEqual(actions, ['register', 'live_chat', 'live_chat']);
+    assert.equal(sent.headers.get('x-turnstile-token'), 'one-use-token');
+  }
   finally { delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY; }
 });
 test('guest ticket access exchanges contact in POST body and forwards ticket tokens only via headers', async () => {

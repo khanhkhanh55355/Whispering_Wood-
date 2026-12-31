@@ -80,6 +80,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
+        {turnstileSiteKey && (
+          <>
+            <link rel="preconnect" href="https://challenges.cloudflare.com" crossOrigin="anonymous" />
+            <link rel="dns-prefetch" href="https://challenges.cloudflare.com" />
+          </>
+        )}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body><BoneyardRegistry /><AppProviders googleClientId={googleClientId}><TurnstilePrompt siteKey={turnstileSiteKey} />{children}<ErrorPopup /><ToastViewport /></AppProviders></body>

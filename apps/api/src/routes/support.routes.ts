@@ -1,8 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import * as controller from '../controllers/support.controller';
 import * as schema from '../validators/support.schema';
+import { hasActiveGuestLiveChat } from '../services/support.service';
+import { verifyTurnstile } from '../integrations/turnstile.adapter';
+import { AppError } from '../lib/errors';
 import { optionalAuth } from '../middlewares/auth.middleware';
-import { turnstile } from '../middlewares/turnstile.middleware';
 import { validate, asyncHandler } from '../middlewares/validate.middleware';
 import {
   chatRateLimit,
@@ -10,15 +12,27 @@ import {
   supportTicketRateLimit,
   mediaSignRateLimit,
   lookupRateLimit,
+  requestClientIp,
 } from '../middlewares/rateLimit.middleware';
 const contactLookupLimit: RequestHandler = (req, res, next) =>
   req.body?.contact ? lookupRateLimit(req, res, next) : next();
+const liveChatSessionTurnstile: RequestHandler = asyncHandler(async (req, res, next) => {
+  if (req.user) return next();
+  const guestToken = req.get('x-guest-chat-token');
+  if (guestToken) {
+    if (await hasActiveGuestLiveChat(guestToken)) return next();
+    throw new AppError(401, 'CHAT_SESSION_INVALID', 'Phiên chat không hợp lệ.');
+  }
+  await verifyTurnstile(req.get('x-turnstile-token'), requestClientIp(req), 'live_chat');
+  res.locals.turnstileVerified = { ...res.locals.turnstileVerified, live_chat: true };
+  next();
+});
 export const supportRouter = Router();
 supportRouter.use(optionalAuth);
 supportRouter.post(
   '/live-chat/session',
   supportSessionRateLimit,
-  turnstile('live_chat'),
+  liveChatSessionTurnstile,
   validate(schema.sessionSchema),
   asyncHandler(controller.session),
 );

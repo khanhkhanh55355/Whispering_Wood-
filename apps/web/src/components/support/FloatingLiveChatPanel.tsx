@@ -37,7 +37,8 @@ export function FloatingLiveChatPanel({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const committedRemaining = Math.max(0, 15 - chat.messages.reduce((total, message) => total + (message.attachments?.length ?? 0), 0));
   const remaining = Math.max(0, committedRemaining - attachments.files.length);
-  const canAttach = Boolean(chat.session) && !chat.busy && !attachments.uploading && remaining > 0 && attachments.files.length < 5;
+  const closed = chat.session?.status === 'CLOSED';
+  const canAttach = !closed && !chat.busy && !attachments.uploading && remaining > 0 && attachments.files.length < 5;
 
   useEffect(() => {
     attachments.clear();
@@ -54,7 +55,7 @@ export function FloatingLiveChatPanel({
 
   const submitMessage = async () => {
     const trimmed = body.trim();
-    if (!trimmed || !chat.session || attachments.uploading || chat.busy) return;
+    if (!trimmed || closed || attachments.uploading || chat.busy) return;
     if (await chat.send(trimmed, attachments.files.map(file => file.url))) {
       setBody('');
       attachments.clear();
@@ -85,7 +86,7 @@ export function FloatingLiveChatPanel({
                 {t('messenger')} ↗
               </a>
             )}
-            {!user && chat.session && (
+            {!user && !closed && (
               <button
                 type="button"
                 className="ww-chat-icon-btn"
@@ -117,7 +118,7 @@ export function FloatingLiveChatPanel({
           </div>
         )}
 
-        {!user && chat.session && contactOpen && (
+        {!user && !closed && contactOpen && (
           <form
             className="ww-chat-contact-bar"
             onSubmit={event => {
@@ -125,9 +126,11 @@ export function FloatingLiveChatPanel({
               const form = event.currentTarget;
               const email = String(new FormData(form).get('contact') ?? '').trim().toLowerCase();
               if (!email) return;
-              void chat.connect(false, email).then(() => {
-                setContactSaved(true);
-                setContactOpen(false);
+              void chat.connect(false, email).then(active => {
+                if (active) {
+                  setContactSaved(true);
+                  setContactOpen(false);
+                }
               });
             }}
           >
@@ -163,7 +166,7 @@ export function FloatingLiveChatPanel({
           <div className="ww-chat-welcome">
             <p className="ww-chat-intro">{t('chatIntro')}</p>
             <p className="ww-muted ww-chat-empty-note">{t('emptyChat')}</p>
-            {chat.session && chat.session.status !== 'CLOSED' && (
+            {!closed && (
               <div className="ww-chat-prompts" role="group" aria-label={t('chatQuickPromptsLabel')}>
                 {(['chatPromptAdvice', 'chatPromptOrderEta', 'chatPromptOrderCare'] as const).map(promptKey => {
                   const text = t(promptKey);
@@ -264,8 +267,13 @@ export function FloatingLiveChatPanel({
                 disabled={!canAttach}
                 onChange={event => {
                   const input = event.currentTarget;
-                  void attachments
-                    .upload(input.files, { conversationId: chat.session?.conversationId }, chat.session?.guestSessionToken, committedRemaining)
+                  const selected = input.files;
+                  if (!selected?.length) return;
+                  void (async () => {
+                    const active = await chat.ensureSession();
+                    if (!active) return;
+                    await attachments.upload(selected, { conversationId: active.conversationId }, active.guestSessionToken, committedRemaining);
+                  })()
                     .catch(chat.fail)
                     .finally(() => {
                       input.value = '';
@@ -298,14 +306,14 @@ export function FloatingLiveChatPanel({
                 required
                 maxLength={5000}
                 rows={1}
-                disabled={!chat.session}
+                disabled={closed}
               />
               <Button
                 type="submit"
                 className="ww-chat-send-btn"
                 aria-label={t('send')}
                 title={t('send')}
-                disabled={!chat.session || attachments.uploading}
+                disabled={closed || attachments.uploading}
                 state={chat.busy || attachments.uploading ? 'loading' : 'default'}
               >
                 <SendHorizontal size={16} aria-hidden="true" />

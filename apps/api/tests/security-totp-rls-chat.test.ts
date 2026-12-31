@@ -1,11 +1,11 @@
 import { cleanupAuditLogs } from './helpers/audit-cleanup';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { env } from '../src/config/env';
 import { prisma } from '../src/lib/prisma';
-import { hashPassword, hashToken } from '../src/lib/crypto';
+import { hashPassword, hashToken, signAccessToken } from '../src/lib/crypto';
 import {
   base32Decode,
   base32Encode,
@@ -339,6 +339,92 @@ describe('ERP TOTP 2FA, hashed guestSessionToken, and PostgreSQL RLS', () => {
     } finally {
       if (conversationId)
         await prisma.supportConversation.deleteMany({ where: { id: conversationId } });
+    }
+  });
+
+  it('requires Turnstile only for brand-new Guest live-chat sessions, skipping Member and valid Guest resume', async () => {
+    const app = createApp();
+    const prevSecret = env.TURNSTILE_SECRET_KEY;
+    const prevCors = env.CORS_ORIGIN;
+    const createdConvIds: string[] = [];
+    let memberId: string | undefined;
+    const siteverify = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ success: true, action: 'live_chat', hostname: 'localhost' }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          },
+        ),
+    );
+
+    try {
+      env.TURNSTILE_SECRET_KEY = 'turnstile-live-chat-test-secret';
+      env.CORS_ORIGIN = 'http://localhost:3000';
+      vi.stubGlobal('fetch', siteverify);
+
+      // 1. Fresh Guest without Turnstile is rejected (403 TURNSTILE_REQUIRED)
+      const blocked = await request(app).post('/api/v1/support/live-chat/session').send({});
+      expect(blocked.status).toBe(403);
+      expect(blocked.body.error.code).toBe('TURNSTILE_REQUIRED');
+      expect(siteverify).toHaveBeenCalledTimes(0);
+
+      // 2. Fresh Guest with valid Turnstile creates session (1 siteverify call)
+      const created = await request(app)
+        .post('/api/v1/support/live-chat/session')
+        .set('x-turnstile-token', 'valid-guest-token')
+        .send({});
+      expect(created.status).toBe(201);
+      expect(siteverify).toHaveBeenCalledTimes(1);
+      createdConvIds.push(created.body.data.conversationId);
+      const guestToken = created.body.data.guestSessionToken as string;
+
+      // 3. Resuming existing Guest session skips Turnstile completely
+      const resumed = await request(app)
+        .post('/api/v1/support/live-chat/session')
+        .set('x-guest-chat-token', guestToken)
+        .send({ guestContact: 'resume-ok@example.com' });
+      expect(resumed.status).toBe(201);
+      expect(resumed.body.data.conversationId).toBe(created.body.data.conversationId);
+      expect(siteverify).toHaveBeenCalledTimes(1);
+
+      // 4. Forged Guest UUID cannot bypass Turnstile or create a session
+      const forged = await request(app)
+        .post('/api/v1/support/live-chat/session')
+        .set('x-guest-chat-token', randomUUID())
+        .send({});
+      expect(forged.status).toBe(401);
+      expect(forged.body.error.code).toBe('CHAT_SESSION_INVALID');
+
+      // 5. Authenticated Member opens/resumes live chat without Turnstile
+      const member = await prisma.user.create({
+        data: {
+          email: `chat-member-${randomUUID().slice(0, 8)}@example.com`,
+          canonicalEmail: `chat-member-${randomUUID().slice(0, 8)}@example.com`,
+          passwordHash: await hashPassword('MemberPass123!'),
+          fullName: 'Chat Member',
+          role: 'MEMBER',
+          emailVerifiedAt: new Date(),
+        },
+      });
+      memberId = member.id;
+      const memberCookie = `accessToken=${signAccessToken(member)}`;
+      const memberChat = await request(app)
+        .post('/api/v1/support/live-chat/session')
+        .set('Origin', 'http://localhost:3000')
+        .set('Cookie', memberCookie)
+        .send({});
+      expect(memberChat.status).toBe(201);
+      createdConvIds.push(memberChat.body.data.conversationId);
+      expect(siteverify).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+      env.TURNSTILE_SECRET_KEY = prevSecret;
+      env.CORS_ORIGIN = prevCors;
+      if (createdConvIds.length)
+        await prisma.supportConversation.deleteMany({ where: { id: { in: createdConvIds } } });
+      if (memberId) await prisma.user.deleteMany({ where: { id: memberId } });
     }
   });
 
