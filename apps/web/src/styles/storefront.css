@@ -3557,13 +3557,24 @@ dialog.ww-drawer-backdrop::backdrop { background: transparent; }
   margin: 0;
 }
 .ww-news-hero > p.ww-muted {
-  max-width: 72ch;
+  max-width: none;
 }
 .ww-news-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
   padding-top: 6px;
+}
+.ww-news-filters .ww-filter-chip {
+  width: auto;
+  flex: 0 0 auto;
+  padding: 8px 14px;
+}
+.ww-news-filters .ww-filter-chip[data-active="true"],
+.ww-news-filters .ww-filter-chip[aria-selected="true"] {
+  background: var(--pill-gold-bg);
+  color: var(--accent-gold);
+  border-color: var(--accent-gold);
 }
 .ww-news-grid {
   display: grid;
