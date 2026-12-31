@@ -63,6 +63,15 @@ export function useConversation({
       initializedConversation.current = c.id;
     }
   }, [c.id, lastMessageId]);
+  useEffect(() => {
+    const element = messageList.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (stickToBottom.current) element.scrollTop = element.scrollHeight;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [c.id]);
   const handleScroll = () => {
     const element = messageList.current;
     if (!element) return;

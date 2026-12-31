@@ -36,11 +36,56 @@ export function ConversationHeader({
 >) {
   return (
     <div className="erp-conv-header">
-      <div className="erp-inbox-head">
-        <h2>
-          {c.ticketCode ?? copy("erp371")} · {c.displayName}
-        </h2>
-        <StatusBadge tone={ticketStatusTone(status)}>{label(status)}</StatusBadge>
+      <div className="erp-conv-top-row">
+        <div className="erp-conv-identity">
+          <h2>
+            {c.ticketCode ?? copy("erp371")} · {c.displayName}
+          </h2>
+          <StatusBadge tone={ticketStatusTone(status)}>{label(status)}</StatusBadge>
+        </div>
+
+        <div className="erp-actions erp-conv-controls">
+          <form
+            className="erp-actions erp-conv-status-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void form.run(async () => {
+                await staffApi.updateConversation(c.id, { status: statusDraft });
+                setStatus(statusDraft);
+                saved();
+              });
+            }}
+          >
+            <label className="erp-conv-status-label">
+              <span className="ww-muted">{copy("erp74")}</span>
+              <select
+                className="ww-input"
+                name="status"
+                value={statusDraft}
+                onChange={(e) => setStatusDraft(e.target.value as TicketStatus)}
+              >
+                {ticketStatuses.map((s) => (
+                  <option key={s} value={s}>
+                    {label(s)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button type="submit" disabled={form.busy}>
+              {copy("erp387")}
+            </Button>
+          </form>
+          {c.customer && (
+            <Button
+              type="button"
+              variant="secondary"
+              aria-expanded={edit}
+              onClick={() => setEdit(!edit)}
+            >
+              {copy("erp388")}
+            </Button>
+          )}
+        </div>
       </div>
 
       {(c.order || c.contextProduct) && (
@@ -81,49 +126,6 @@ export function ConversationHeader({
           )}
         </div>
       )}
-
-      <div className="erp-actions erp-conv-controls">
-        <form
-          className="erp-actions"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void form.run(async () => {
-              await staffApi.updateConversation(c.id, { status: statusDraft });
-              setStatus(statusDraft);
-              saved();
-            });
-          }}
-        >
-          <label>
-            {copy("erp74")}
-            <select
-              className="ww-input"
-              name="status"
-              value={statusDraft}
-              onChange={(e) => setStatusDraft(e.target.value as TicketStatus)}
-            >
-              {ticketStatuses.map((s) => (
-                <option key={s} value={s}>
-                  {label(s)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button type="submit" disabled={form.busy}>
-            {copy("erp387")}
-          </Button>
-        </form>
-        {c.customer && (
-          <Button
-            type="button"
-            variant="secondary"
-            aria-expanded={edit}
-            onClick={() => setEdit(!edit)}
-          >
-            {copy("erp388")}
-          </Button>
-        )}
-      </div>
     </div>
   );
 }

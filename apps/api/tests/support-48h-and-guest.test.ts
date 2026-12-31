@@ -1118,13 +1118,20 @@ describe('STAFF operations and support ownership (TC-10, TC-13, TC-14)', () => {
     const list = await request(app)
       .get('/api/v1/staff/products')
       .set(auth(staffId))
-      .query({ q: sku });
+      .query({ q: sku, limit: 5, isPublished: 'true' });
     expect(list.status).toBe(200);
     expect(list.body.data).toHaveLength(1);
     const variant = list.body.data[0].variants.find((v: { sku: string }) => v.sku === sku);
     expect(variant.price).toBe(750000);
     expect(variant.effectivePrice).toBe(690000);
     expect(variant.isOnSale).toBe(true);
+
+    const unpublished = await request(app)
+      .get('/api/v1/staff/products')
+      .set(auth(staffId))
+      .query({ q: sku, isPublished: 'false' });
+    expect(unpublished.status).toBe(200);
+    expect(unpublished.body.data).toHaveLength(0);
 
     const detail = await request(app).get(`/api/v1/staff/products/${productId}`).set(auth(staffId));
     expect(detail.status).toBe(200);

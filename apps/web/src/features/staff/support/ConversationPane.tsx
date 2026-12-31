@@ -47,9 +47,25 @@ export function Conversation({
     handleScroll,
     remaining,
   } = useConversation({ conversation: c, saved });
+  const submitReply = () => {
+    void form.run(async () => {
+      const trimmed = requireTrimmed(body, "Vui lòng nhập nội dung phản hồi.", 5000);
+      await staffApi.reply(c.id, { body: trimmed, attachments });
+      setBody("");
+      setAttachments([]);
+      stickToBottom.current = true;
+      messages.retry();
+      saved();
+      emitToast({ message: copy("erpToastReplySent"), tone: "celestial" });
+    });
+  };
   return (
-    <section className="erp-panel erp-form">
-      {context360.data?.isIdentityVerified === false && <p className="ww-error erp-panel" role="alert">{copy("guestIdentityWarning")}</p>}
+    <section className="erp-panel erp-conv-pane">
+      {context360.data?.isIdentityVerified === false && (
+        <p className="ww-error erp-conv-warning" role="alert">
+          {copy("guestIdentityWarning")}
+        </p>
+      )}
       <ConversationHeader
         c={c}
         saved={saved}
@@ -65,13 +81,17 @@ export function Conversation({
         form={form}
       />
 
-      {edit && c.customer && <CustomerAssist id={c.customer.id} />}
+      {edit && c.customer && (
+        <div className="erp-conv-assist-wrap">
+          <CustomerAssist id={c.customer.id} />
+        </div>
+      )}
 
       {context360.data && (
         <aside className="erp-customer-360" aria-label={copy("erpCustomer360")}>
-          <div className="erp-360-head">
-            <strong>{copy("erpCustomer360")}</strong>
+          <div className="erp-360-summary">
             <div className="erp-actions">
+              <strong>{copy("erpCustomer360")}</strong>
               {context360.data.customer ? (
                 <>
                   <StatusBadge
@@ -89,17 +109,17 @@ export function Conversation({
                 </span>
               )}
             </div>
-          </div>
-          <div className="erp-360-stats tabular-nums">
-            <span>
-              {copy("erpCustomerOrdersCount")}: <strong>{context360.data.totalOrders}</strong>
-            </span>
-            <span>
-              {copy("erpCustomerLtv")}:{" "}
-              <strong className="erp-money">
-                {context360.data.totalSpent.toLocaleString(locale)}đ
-              </strong>
-            </span>
+            <div className="erp-360-stats tabular-nums">
+              <span>
+                {copy("erpCustomerOrdersCount")}: <strong>{context360.data.totalOrders}</strong>
+              </span>
+              <span>
+                {copy("erpCustomerLtv")}:{" "}
+                <strong className="erp-money">
+                  {context360.data.totalSpent.toLocaleString(locale)}đ
+                </strong>
+              </span>
+            </div>
           </div>
           {context360.data.recentOrders.length > 0 && (
             <div className="erp-360-orders">
@@ -131,7 +151,6 @@ export function Conversation({
         </aside>
       )}
 
-      <p className="ww-muted">{c.type === "ORDER_TICKET" ? copy("erp376") : copy("erp377")}</p>
       <ErpState {...messages} />
       <div
         ref={messageList}
@@ -158,23 +177,13 @@ export function Conversation({
       </div>
       <ErpState error={form.error} />
       <form
-        className="erp-form"
+        className="erp-form erp-conv-composer"
         onSubmit={(e) => {
           e.preventDefault();
-          void form.run(async () => {
-            const trimmed = requireTrimmed(body, "Vui lòng nhập nội dung phản hồi.", 5000);
-            await staffApi.reply(c.id, { body: trimmed, attachments });
-            setBody("");
-            setAttachments([]);
-            stickToBottom.current = true;
-            messages.retry();
-            saved();
-            emitToast({ message: copy("erpToastReplySent"), tone: "celestial" });
-          });
+          submitReply();
         }}
       >
         <div className="erp-canned-bar">
-          <small className="ww-muted">{copy("erpCannedHint")}</small>
           <div className="erp-actions">
             {cannedList.map((tpl) => (
               <button
@@ -182,6 +191,7 @@ export function Conversation({
                 type="button"
                 className="erp-canned-chip"
                 disabled={status === "CLOSED"}
+                title={tpl.label}
                 onClick={() =>
                   setBody((prev) =>
                     prev && !prev.startsWith("/") ? `${prev}\n${tpl.text}` : tpl.text,
@@ -200,6 +210,9 @@ export function Conversation({
             >
               + {copy("erpInsertProduct")}
             </button>
+            <small className="ww-muted erp-conv-quota-note">
+              {c.type === "ORDER_TICKET" ? copy("erp376") : copy("erp377")}
+            </small>
           </div>
           {matchingCanned.length > 0 && (
             <div className="erp-canned-menu" role="listbox" aria-label={copy("erpCannedHint")}>
@@ -251,66 +264,81 @@ export function Conversation({
             </div>
           )}
         </div>
-        <label>
-          {copy("erp380")}
+        {attachments.length > 0 && (
+          <div className="erp-actions">
+            {attachments.map((url, i) => (
+              <div className="erp-actions" key={url}>
+                <a href={url} target="_blank" rel="noreferrer" className="ww-text-link">
+                  {copy("erp384")} {i + 1} ↗
+                </a>
+                <Button
+                  variant="secondary"
+                  disabled={form.busy}
+                  onClick={() => setAttachments((a) => a.filter((x) => x !== url))}
+                >
+                  {copy("erp385")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+        <label className="erp-conv-reply-field">
+          <span className="ww-muted">{copy("erp380")}</span>
           <textarea
-            className="ww-input"
+            className="ww-input erp-conv-textarea"
             value={body}
+            placeholder={copy("erpCannedHint")}
             onChange={(e) => setBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && status !== "CLOSED" && messages.data && !form.busy) {
+                e.preventDefault();
+                submitReply();
+              }
+            }}
             required
             maxLength={5000}
             disabled={status === "CLOSED"}
           />
         </label>
-        <label>
-          {copy("erp381")} {remaining} {copy("erp382")}
-          <input
-            type="file"
-            className="ww-input"
-            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
-            disabled={form.busy || remaining === 0 || status === "CLOSED" || !messages.data}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              void form.run(async () => {
-                if (file.size > (file.type.startsWith("image/") ? 10 : 50) * 1024 * 1024) throw new AppError("FILE_TOO_LARGE", copy("attachmentHint"));
-                if (remaining <= 0) throw new AppError("ATTACHMENT_LIMIT_REACHED", copy("erp383"));
-                const signature = (
-                  await supportApi.sign({
-                    conversationId: c.id,
-                    mimeType: file.type as MediaSignRequest["mimeType"],
-                    sizeBytes: file.size,
-                    purpose: "ticket",
-                  })
-                ).data;
-                const url = await uploadSignedMedia(signature, file);
-                setAttachments((a) => [...a, url]);
-              });
-              e.target.value = "";
-            }}
-          />
-        </label>
-        {attachments.map((url, i) => (
-          <div className="erp-actions" key={url}>
-            <a href={url} target="_blank" rel="noreferrer">
-              {copy("erp384")} {i + 1} ↗
-            </a>
-            <Button
-              variant="secondary"
-              disabled={form.busy}
-              onClick={() => setAttachments((a) => a.filter((x) => x !== url))}
-            >
-              {copy("erp385")}
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="submit"
-          state={form.busy ? "loading" : "default"}
-          disabled={status === "CLOSED" || !messages.data}
-        >
-          {copy("erp386")}
-        </Button>
+        <div className="erp-conv-composer-foot">
+          <label className="erp-conv-attach-label">
+            <span>
+              {copy("erp381")} {remaining} {copy("erp382")}
+            </span>
+            <input
+              type="file"
+              className="ww-input"
+              accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+              disabled={form.busy || remaining === 0 || status === "CLOSED" || !messages.data}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                void form.run(async () => {
+                  if (file.size > (file.type.startsWith("image/") ? 10 : 50) * 1024 * 1024) throw new AppError("FILE_TOO_LARGE", copy("attachmentHint"));
+                  if (remaining <= 0) throw new AppError("ATTACHMENT_LIMIT_REACHED", copy("erp383"));
+                  const signature = (
+                    await supportApi.sign({
+                      conversationId: c.id,
+                      mimeType: file.type as MediaSignRequest["mimeType"],
+                      sizeBytes: file.size,
+                      purpose: "ticket",
+                    })
+                  ).data;
+                  const url = await uploadSignedMedia(signature, file);
+                  setAttachments((a) => [...a, url]);
+                });
+                e.target.value = "";
+              }}
+            />
+          </label>
+          <Button
+            type="submit"
+            state={form.busy ? "loading" : "default"}
+            disabled={status === "CLOSED" || !messages.data}
+          >
+            {copy("erp386")}
+          </Button>
+        </div>
       </form>
     </section>
   );

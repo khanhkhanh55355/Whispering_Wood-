@@ -33,8 +33,7 @@ export const staffProductQuery = z.object({
   q: z.string().trim().max(255).optional(),
   category: z.string().trim().max(100).optional(),
   isPublished: z
-    .enum(['true', 'false'])
-    .transform((v) => v === 'true')
+    .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
     .optional(),
 });
 const text = z.string().trim().min(1).max(255);

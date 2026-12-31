@@ -146,11 +146,11 @@ export function SupportInbox() {
         loading={list.loading}
         fixture={<ErpInboxFixture />}
       >
-        <div className="erp-grid">
+        <div className="erp-support-workspace">
           <section className="erp-form erp-inbox-list">
             {filteredConversations.map((c) => (
               <button
-                className={`erp-panel text-left ${selected?.id === c.id ? "erp-selected" : ""}`}
+                className={`erp-panel erp-inbox-item text-left ${selected?.id === c.id ? "erp-selected" : ""}`}
                 key={c.id}
                 onClick={() => {
                   setSelectedId(c.id);
@@ -162,12 +162,13 @@ export function SupportInbox() {
                   <strong>{c.ticketCode ?? copy("erp371")}</strong>
                   <StatusBadge tone={ticketStatusTone(c.status)}>{label(c.status)}</StatusBadge>
                 </span>
-                <p>
-                  {c.displayName} · {c.subject ?? c.contextProduct?.titleVi}
+                <p className="erp-inbox-meta">
+                  {c.displayName}
+                  {(c.subject ?? c.contextProduct?.titleVi) ? ` · ${c.subject ?? c.contextProduct?.titleVi}` : ""}
                 </p>
-                <p>{c.lastMessage?.body}</p>
+                {c.lastMessage?.body && <p className="erp-inbox-preview">{c.lastMessage.body}</p>}
                 {c.type === "ORDER_TICKET" && (
-                  <p>
+                  <p className="erp-inbox-meta">
                     {c.order?.orderCode} ·{" "}
                     {c.isTicketWindowOpen ? copy("openTicketWindow") : copy("erp373")}
                   </p>
@@ -182,7 +183,7 @@ export function SupportInbox() {
           {selected ? (
             <Conversation key={selected.id} conversation={selected} saved={list.retry} />
           ) : (
-            <p className="erp-panel">{copy("erp375")}</p>
+            <p className="erp-panel erp-conv-empty">{copy("erp375")}</p>
           )}
         </div>
       </BoneSkeleton>

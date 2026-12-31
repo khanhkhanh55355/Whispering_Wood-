@@ -120,11 +120,11 @@
 .erp-topbar {
   display: flex;
   justify-content: flex-end;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
   align-items: center;
-  padding: 8px 24px;
-  min-height: 60px;
+  padding: 6px 20px;
+  min-height: 48px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -181,23 +181,31 @@
   color: var(--accent-gold);
 }
 .erp-main {
-  padding: 24px;
+  padding: 16px 20px;
   display: grid;
   align-content: start;
-  gap: 24px;
+  gap: 14px;
 }
 .erp-heading {
   border-bottom: 1px solid var(--border-subtle);
-  padding-bottom: 20px;
+  padding-bottom: 10px;
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px 16px;
   flex-wrap: wrap;
   align-items: center;
 }
 .erp-heading h1 {
-  font-size: clamp(26px, 3vw, 36px);
+  font-size: clamp(20px, 2.2vw, 26px);
   line-height: 1.2;
+}
+.erp-form > .erp-heading {
+  padding-bottom: 8px;
+}
+.erp-form > .erp-heading h2 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.25;
 }
 .erp-actions {
   display: flex;
@@ -207,38 +215,42 @@
 }
 .erp-filter-bar {
   align-items: flex-end;
-  gap: 12px;
+  gap: 8px 10px;
 }
 .erp-filter-bar > label {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 12px;
   color: var(--text-secondary);
 }
 .erp-filter-bar > label .ww-input {
-  font-size: 14px;
-  height: 44px;
+  font-size: 13.5px;
+  height: 38px;
+  min-height: 38px;
+  padding-block: 6px;
 }
 .erp-filter-bar > .ww-button {
-  height: 44px;
+  height: 38px;
+  min-height: 38px;
+  padding-block: 6px;
   align-self: flex-end;
 }
 .erp-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  padding: 20px;
+  padding: 14px 16px;
   min-width: 0;
 }
 .erp-panel h2 {
-  font-size: 22px;
-  margin-bottom: 16px;
+  font-size: 18px;
+  margin-bottom: 10px;
 }
 .erp-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 14px;
 }
 .erp-grid-start {
   align-items: start;
@@ -253,8 +265,8 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  padding: 18px 16px;
+  gap: 6px;
+  padding: 12px 14px;
   min-width: 0;
   border-right: 1px solid var(--border-subtle);
   color: inherit;
@@ -509,7 +521,7 @@
 .erp-table td,
 .erp-table th {
   text-align: left;
-  padding: 12px 16px;
+  padding: 8px 12px;
   border-bottom: 1px solid var(--border-subtle);
   vertical-align: top;
 }
@@ -533,15 +545,15 @@
 .erp-form {
   display: grid;
   align-content: start;
-  gap: 16px;
+  gap: 12px;
 }
 .erp-form label {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   min-width: 0;
 }
 .erp-form textarea {
-  min-height: 120px;
+  min-height: 84px;
 }
 .erp-form small {
   color: var(--text-secondary);
@@ -558,12 +570,14 @@
 }
 .erp-messages {
   display: grid;
-  gap: 16px;
-  max-height: 480px;
+  align-content: start;
+  gap: 10px;
+  max-height: 440px;
   overflow-y: auto;
+  padding-right: 4px;
 }
 .erp-messages article {
-  padding: 12px;
+  padding: 9px 12px;
   border: 1px solid var(--border-subtle);
   overflow-wrap: anywhere;
 }
@@ -652,8 +666,8 @@
 .erp-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  padding-bottom: 12px;
+  gap: 6px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .erp-tab {
@@ -661,8 +675,8 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  min-height: 44px;
-  padding: 6px 12px;
+  min-height: 36px;
+  padding: 4px 12px;
   border: 1px solid var(--border-subtle);
   border-radius: 0;
   background: var(--bg-surface);
@@ -906,20 +920,192 @@
   font-size: 16px;
   font-weight: 700;
 }
+.erp-support-workspace {
+  display: grid;
+  grid-template-columns: minmax(268px, 320px) minmax(0, 1fr);
+  gap: 14px;
+  height: calc(100dvh - 186px);
+  min-height: 480px;
+  align-items: stretch;
+}
 .erp-inbox-list {
   align-content: start;
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.erp-inbox-item {
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  cursor: pointer;
+}
+.erp-inbox-item .erp-inbox-head {
+  margin-bottom: 0;
+}
+.erp-inbox-meta {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.erp-inbox-preview {
+  margin: 0;
+  font-size: 13.5px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.erp-conv-empty {
+  align-self: start;
+}
+.erp-conv-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 14px;
+  overflow: hidden;
+}
+.erp-conv-pane .erp-messages {
+  flex: 1 1 0;
+  min-height: 150px;
+  max-height: none;
+}
+.erp-conv-warning {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+  font-size: 12.5px;
+  line-height: 1.35;
 }
 .erp-conv-header {
   display: grid;
-  gap: 12px;
-  padding-bottom: 14px;
+  gap: 6px;
+  padding-bottom: 8px;
   border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.erp-conv-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.erp-conv-identity {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+.erp-conv-identity h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.25;
 }
 .erp-conv-context {
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .erp-conv-controls {
+  justify-content: flex-end;
+  gap: 6px;
+}
+.erp-conv-status-form {
+  gap: 6px;
+}
+.erp-conv-status-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+.erp-conv-status-label .ww-input,
+.erp-conv-controls .ww-button {
+  min-height: 34px;
+  height: 34px;
+  padding-block: 4px;
+  font-size: 13px;
+}
+.erp-conv-status-label .ww-input {
+  width: auto;
+  max-width: 100%;
+}
+.erp-conv-assist-wrap {
+  max-height: 240px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.erp-conv-composer {
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+.erp-conv-quota-note {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+.erp-conv-reply-field {
+  display: grid;
+  gap: 3px;
+  font-size: 12px;
+}
+.erp-conv-textarea {
+  min-height: 54px !important;
+  max-height: 116px;
+  padding: 8px 10px;
+  resize: vertical;
+  line-height: 1.4;
+}
+.erp-conv-composer-foot {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.erp-conv-attach-label {
+  display: inline-flex !important;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.erp-conv-attach-label .ww-input {
+  width: min(220px, 100%);
+  max-width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.erp-conv-composer-foot > .ww-button {
+  min-height: 36px;
+  padding: 6px 16px;
+}
+@media (max-width: 1100px) {
+  .erp-support-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    min-height: 0;
+  }
+  .erp-inbox-list {
+    max-height: 280px;
+  }
+  .erp-conv-pane {
+    height: auto;
+    overflow: visible;
+  }
+  .erp-conv-pane .erp-messages {
+    flex: none;
+    max-height: 360px;
+  }
 }
 .erp-picker-list {
   display: grid;
@@ -1541,10 +1727,20 @@
 .erp-customer-360 {
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
-  padding: 12px 14px;
+  padding: 7px 10px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  font-size: 12.5px;
+  flex-shrink: 0;
+}
+
+.erp-360-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
 }
 
 .erp-360-head,
@@ -1553,32 +1749,34 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 12px;
 }
 
 .erp-360-orders ul {
   list-style: none;
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
+  max-height: 88px;
+  overflow-y: auto;
 }
 
 .erp-360-orders li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding-top: 6px;
+  gap: 6px 8px;
+  padding-top: 4px;
   border-top: 1px solid var(--border-subtle);
-  font-size: 0.9rem;
+  font-size: 0.84rem;
 }
 
 .erp-canned-bar {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .erp-canned-chip {
@@ -1606,10 +1804,16 @@
 .erp-product-picker {
   border: 1px solid var(--border-subtle);
   background: var(--bg-canvas);
-  padding: 8px;
+  padding: 6px 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.erp-canned-menu,
+.erp-product-picker-list {
+  max-height: 150px;
+  overflow-y: auto;
 }
 
 .erp-product-picker-list {
@@ -1706,7 +1910,7 @@
 }
 .erp-export-popover .ww-button { width: 100%; justify-content: flex-start; }
 @media (max-width: 899px) {
-  .erp-heading { padding-bottom: 12px; gap: 10px; }
+  .erp-heading { padding-bottom: 10px; gap: 10px; }
   .erp-tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1715,7 +1919,9 @@
     padding-bottom: 10px;
   }
   .erp-tabs::-webkit-scrollbar { display: none; }
-  .erp-tab { flex-shrink: 0; white-space: nowrap; }
+  .erp-tab { flex-shrink: 0; white-space: nowrap; min-height: 44px; }
+  .erp-filter-bar > label .ww-input,
+  .erp-filter-bar > .ww-button { height: 44px; min-height: 44px; }
   .erp-export-popover { right: auto; left: 0; }
 }
 .erp-totp-qr {
@@ -1963,8 +2169,8 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px 20px;
-  padding: 20px 24px;
+  gap: 10px 16px;
+  padding: 14px 20px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .erp-settings-head-copy {
@@ -2001,8 +2207,8 @@
 }
 .erp-settings-section {
   display: grid;
-  gap: 16px;
-  padding: 22px 24px;
+  gap: 12px;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--border-subtle);
 }
 .erp-settings-section-head {
@@ -2085,13 +2291,17 @@
   max-width: 520px;
 }
 .erp-settings-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px 16px;
-  padding: 18px 24px;
+  padding: 12px 20px;
   background: var(--bg-elevated);
+  border-top: 1px solid var(--border-subtle);
 }
 .erp-settings-feedback {
   flex: 1 1 240px;
