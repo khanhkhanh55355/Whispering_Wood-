@@ -128,6 +128,83 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-message time { display: block; margin-top: 4px; color: var(--text-muted); font-size: 11px; }
 .ww-message a { display: inline-flex; min-height: 36px; align-items: center; color: var(--accent-celestial); font-size: 12.5px; text-decoration: none; }
 .ww-message a:hover { color: var(--accent-gold); }
+.ww-msg-rich { display: grid; gap: 6px; }
+.ww-msg-rich p { margin: 0; }
+a.ww-chat-product-card,
+.ww-message a.ww-chat-product-card,
+.erp-messages a.ww-chat-product-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-height: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  text-decoration: none;
+  white-space: normal;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+.ww-message[data-sender="CUSTOMER"] a.ww-chat-product-card,
+.erp-messages article[data-sender="STAFF"] a.ww-chat-product-card {
+  background: var(--bg-canvas);
+}
+a.ww-chat-product-card:hover,
+.ww-message a.ww-chat-product-card:hover,
+.erp-messages a.ww-chat-product-card:hover {
+  border-color: var(--accent-gold);
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+.ww-chat-product-card-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--text-primary);
+}
+.ww-chat-product-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ww-chat-product-card-price {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-gold);
+}
+[data-theme="light"] .ww-chat-product-card-price {
+  color: var(--text-primary);
+}
+.ww-chat-product-card-cta {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+[data-theme="light"] .ww-chat-product-card-cta {
+  color: var(--text-secondary);
+}
+a.ww-chat-product-card:hover .ww-chat-product-card-cta {
+  color: var(--accent-gold);
+}
+a.ww-chat-inline-link,
+.ww-message a.ww-chat-inline-link,
+.erp-messages a.ww-chat-inline-link {
+  display: inline;
+  min-height: 0;
+  font-size: inherit;
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+[data-theme="light"] a.ww-chat-inline-link,
+[data-theme="light"] .ww-message a.ww-chat-inline-link,
+[data-theme="light"] .erp-messages a.ww-chat-inline-link {
+  color: var(--text-primary);
+}
 .ww-chat-composer { padding: 10px 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; background: var(--bg-surface); }
 .ww-chat-form { display: grid; gap: 8px; }
 .ww-chat-input-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 6px; }

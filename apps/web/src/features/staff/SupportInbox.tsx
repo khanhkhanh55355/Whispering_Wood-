@@ -19,6 +19,7 @@ import type { StaffConversation, SupportType, TicketStatus } from "@/types/suppo
 import { supportTypes } from "./support/cannedReplies";
 import { ticketStatuses } from "./support/cannedReplies";
 import { Conversation } from "./support/ConversationPane";
+import { summarizeSupportPreview } from "@/features/support/messageLinks";
 
 export function SupportInbox() {
   const { t: copy, label } = useLocale();
@@ -166,7 +167,9 @@ export function SupportInbox() {
                   {c.displayName}
                   {(c.subject ?? c.contextProduct?.titleVi) ? ` · ${c.subject ?? c.contextProduct?.titleVi}` : ""}
                 </p>
-                {c.lastMessage?.body && <p className="erp-inbox-preview">{c.lastMessage.body}</p>}
+                {c.lastMessage?.body && (
+                  <p className="erp-inbox-preview">{summarizeSupportPreview(c.lastMessage.body)}</p>
+                )}
                 {c.type === "ORDER_TICKET" && (
                   <p className="erp-inbox-meta">
                     {c.order?.orderCode} ·{" "}

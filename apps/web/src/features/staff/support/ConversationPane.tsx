@@ -11,6 +11,7 @@ import type { StaffConversation, MediaSignRequest } from "@/types/support.types"
 import { CustomerAssist } from "./CustomerAssistSidebar";
 import { useConversation } from "./useConversation";
 import { ConversationHeader } from "./ConversationHeader";
+import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 export function Conversation({
   conversation: c,
   saved,
@@ -166,7 +167,7 @@ export function Conversation({
                 timeZone: "Asia/Ho_Chi_Minh",
               })}
             </small>
-            <p>{m.body}</p>
+            <SupportMessageBody body={m.body} openInNewTab />
             {m.attachments?.map((url, i) => (
               <a key={url} href={url} target="_blank" rel="noreferrer">
                 {copy("erp379")} {i + 1} ↗{" "}

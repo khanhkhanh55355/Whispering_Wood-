@@ -285,3 +285,29 @@ test('pending payment storage separates active QR recovery from new checkout wit
   assert.equal(storage.isPendingOrderActive({ status: 'PAID', expiresAt: future }), false);
   assert.equal(storage.isPendingOrderActive({ status: 'CANCELLED_BY_USER', expiresAt: future }), false);
 });
+
+test('support message parser turns inserted product snippets into clickable cards without exposing raw slugs', () => {
+  const { parseSupportMessage, summarizeSupportPreview } = load('src/features/support/messageLinks.ts');
+  const blocks = parseSupportMessage('Monsoon Tarot (1.000.000đ) — /san-pham/monsoon-tarot\nđây nè em iu');
+  assert.deepEqual(blocks, [
+    { type: 'product', title: 'Monsoon Tarot', price: '1.000.000đ', href: '/san-pham/monsoon-tarot' },
+    { type: 'line', parts: [{ type: 'text', text: 'đây nè em iu' }] },
+  ]);
+  assert.equal(
+    summarizeSupportPreview('Monsoon Tarot (1.000.000đ) — /san-pham/monsoon-tarot\nđây nè em iu'),
+    'Monsoon Tarot · 1.000.000đ — đây nè em iu',
+  );
+
+  // Inline safe paths linkify cleanly while external/unsafe URLs remain plain text.
+  const inline = parseSupportMessage('Xem thử /combo/moon-combo hoặc javascript:alert(1) nhé');
+  assert.deepEqual(inline, [
+    {
+      type: 'line',
+      parts: [
+        { type: 'text', text: 'Xem thử ' },
+        { type: 'link', label: 'Moon Combo', href: '/combo/moon-combo' },
+        { type: 'text', text: ' hoặc javascript:alert(1) nhé' },
+      ],
+    },
+  ]);
+});

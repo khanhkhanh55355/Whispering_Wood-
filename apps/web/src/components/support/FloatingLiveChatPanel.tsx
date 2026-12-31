@@ -8,6 +8,7 @@ import { useAttachments } from '@/features/support/useAttachments';
 import { formatDate } from '@/lib/format';
 import { Honeypot } from "@/components/ui/Honeypot";
 import { Button } from '@/components/ui/Button';
+import { SupportMessageBody } from './SupportMessageBody';
 
 export interface FloatingLiveChatPanelProps {
   id: string;
@@ -191,7 +192,7 @@ export function FloatingLiveChatPanel({
         )}
         {chat.messages.map(message => (
           <article key={message.id} className="ww-message" data-sender={message.senderType}>
-            <p>{message.body}</p>
+            <SupportMessageBody body={message.body} />
             {message.attachments?.map((url, index) => (
               <a key={url} href={url} target="_blank" rel="noreferrer">
                 {t('attachment')} {index + 1} ↗
