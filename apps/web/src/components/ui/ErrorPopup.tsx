@@ -29,6 +29,8 @@ export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace
     INSUFFICIENT_STOCK: ['stockTitle', 'stockBody'], VOUCHER_EXCLUDED_SALE_ITEM: ['voucherTitle', 'voucherBody'],
     GUEST_ORDER_NOT_ALLOWED: ['guestTitle', 'guestBody'], ADDRESS_LIMIT_REACHED: ['addressTitle', 'addressBody'],
     NETWORK_ERROR: ['validationTitle', 'networkError'],
+    EMAIL_DELIVERY_FAILED: ['serverError', 'emailDeliveryFailed'],
+    EMAIL_NOT_CONFIGURED: ['serverError', 'emailDeliveryFailed'],
   };
   const copy = error ? mapping[error.code] : undefined;
   return <Modal open={!!error} title={t(copy?.[0] ?? 'validationTitle')} onClose={close} closeLabel={t('close')}>

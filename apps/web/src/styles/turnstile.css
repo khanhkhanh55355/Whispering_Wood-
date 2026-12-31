@@ -1,5 +1,6 @@
 .ww-turnstile { margin: auto; max-width: calc(100vw - 24px); padding: 24px; background: var(--bg-surface); color: var(--text-primary); border: 1px solid var(--border-subtle); font-family: inherit; }
 .ww-turnstile::backdrop { background: var(--surface-glass); backdrop-filter: blur(6px); }
+.ww-turnstile[data-interactive='true'] .ww-turnstile-slot { min-width: min(300px, calc(100vw - 72px)); min-height: 65px; }
 .ww-turnstile[data-interactive='false'] { position: fixed; inset: auto 0 0 auto; width: 300px; height: 65px; margin: 0; padding: 0; border: 0; overflow: hidden; opacity: 0; pointer-events: none; z-index: -1; }
 .ww-turnstile[data-interactive='false'] > h2,
 .ww-turnstile[data-interactive='false'] > button { display: none; }

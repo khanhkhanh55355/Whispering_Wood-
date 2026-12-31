@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { env } from '../config/env';
 import { AppError } from '../lib/errors';
+import { logger } from '../lib/logger';
 import type { EmailTemplate, EmailProvider } from './ports';
 export type { EmailTemplate } from './ports';
 const titles: Record<EmailTemplate, string> = {
@@ -97,6 +98,15 @@ export function emailText(
   const lines = emailTemplateBuilders[template](data);
   return `${titles[template]}\n\n${lines.filter(Boolean).join('\n\n')}\n\nWhispering Woods`;
 }
+function sanitizeProviderReason(message: unknown): string {
+  if (typeof message !== 'string') return '';
+  return message
+    .replace(/[^\s@<>()[\],;:"']+@[^\s@<>()[\],;:"']+\.[^\s@<>()[\],;:"']+/g, '[redacted-email]')
+    .replace(/[\r\n]+/g, ' ')
+    .trim()
+    .slice(0, 240);
+}
+
 async function deliverEmail(
   template: EmailTemplate,
   to: string,
@@ -126,19 +136,48 @@ async function deliverEmail(
     if (env.NODE_ENV !== 'test') console.info(JSON.stringify({ event: 'email_skipped', template }));
     return;
   }
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: env.RESEND_FROM_EMAIL,
-      to,
-      subject: `${String(data.title ?? titles[template])} — Whispering Woods`,
-      text: emailText(template, data),
-    }),
-    signal: AbortSignal.timeout(10000),
-  });
-  if (!response.ok)
+  let response: Response;
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: env.RESEND_FROM_EMAIL,
+        to,
+        subject: `${String(data.title ?? titles[template])} — Whispering Woods`,
+        text: emailText(template, data),
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+  } catch (err) {
+    const code = err instanceof Error && err.name === 'TimeoutError' ? 'TIMEOUT' : 'NETWORK_ERROR';
+    logger.error('email_delivery_failed', {
+      statusCode: 0,
+      errorCode: code,
+      cause: template,
+    });
     throw new AppError(502, 'EMAIL_DELIVERY_FAILED', 'Không gửi được email. Vui lòng thử lại.');
+  }
+  if (!response.ok) {
+    const payload = (await response.json().catch(() => null)) as {
+      name?: unknown;
+      message?: unknown;
+    } | null;
+    const errorCode =
+      typeof payload?.name === 'string' && payload.name.trim()
+        ? payload.name.trim().slice(0, 64)
+        : `HTTP_${response.status}`;
+    const reason = sanitizeProviderReason(payload?.message);
+    logger.error('email_delivery_failed', {
+      statusCode: response.status,
+      errorCode,
+      cause: reason ? `${template}: ${reason}` : template,
+    });
+    throw new AppError(502, 'EMAIL_DELIVERY_FAILED', 'Không gửi được email. Vui lòng thử lại.');
+  }
 }
 
 export const resendEmailProvider: EmailProvider = { send: deliverEmail };

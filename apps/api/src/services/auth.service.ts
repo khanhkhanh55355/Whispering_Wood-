@@ -102,9 +102,19 @@ export async function register(data: z.infer<typeof registerSchema>) {
       throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng.');
     throw e;
   }
-  await sendEmail('AUTH_VERIFY', user.email, {
-    link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/dang-nhap?verifyToken=${encodeURIComponent(token)}`,
-  });
+  try {
+    await sendEmail('AUTH_VERIFY', user.email, {
+      link: `${env.CORS_ORIGIN.split(',')[0]!.trim()}/dang-nhap?verifyToken=${encodeURIComponent(token)}`,
+    });
+  } catch (err) {
+    await prisma
+      .$transaction([
+        prisma.authToken.deleteMany({ where: { userId: user.id } }),
+        prisma.user.deleteMany({ where: { id: user.id, emailVerifiedAt: null } }),
+      ])
+      .catch(() => undefined);
+    throw err;
+  }
   return publicUser(user);
 }
 export type LoginPortal = 'storefront' | 'admin';

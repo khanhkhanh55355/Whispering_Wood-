@@ -32,7 +32,11 @@ export function TurnstilePrompt({ siteKey }: { siteKey?: string }) {
     const active = pending.current; pending.current = null;
     if (widget.current && window.turnstile) window.turnstile.remove(widget.current);
     widget.current = null;
-    if (dialog.current?.open) dialog.current.close();
+    const el = dialog.current;
+    if (el && document.activeElement instanceof HTMLElement && el.contains(document.activeElement)) {
+      document.activeElement.blur();
+    }
+    if (el?.open) el.close();
     setInteractive(false);
     setRequest(null);
     if (token) active?.resolve(token); else active?.reject(new Error('TURNSTILE_CANCELLED'));
@@ -85,10 +89,12 @@ export function TurnstilePrompt({ siteKey }: { siteKey?: string }) {
   useEffect(() => {
     if (!request) return;
     render();
-    const slowReveal = setTimeout(() => setInteractive(true), 8000);
-    const timeout = setTimeout(() => finish(), 120000);
-    return () => { clearTimeout(slowReveal); clearTimeout(timeout); };
-  }, [request, render, finish]);
+  }, [request, render]);
+  useEffect(() => {
+    if (!request) return;
+    const timeout = setTimeout(() => finish(), interactive ? 120000 : 30000);
+    return () => clearTimeout(timeout);
+  }, [request, interactive, finish]);
   const shouldLoadScript = Boolean(siteKey?.trim() || getTurnstileSiteKey() || request);
   return (
     <>
@@ -104,13 +110,12 @@ export function TurnstilePrompt({ siteKey }: { siteKey?: string }) {
         <dialog
           ref={dialog}
           data-interactive={interactive ? 'true' : 'false'}
-          aria-hidden={!interactive}
           className="ww-turnstile ww-stack"
           aria-labelledby="turnstile-title"
           onCancel={event => { event.preventDefault(); finish(); }}
         >
           <h2 id="turnstile-title">{t('turnstileTitle')}</h2>
-          <div ref={target} />
+          <div ref={target} className="ww-turnstile-slot" />
           <Button variant="secondary" onClick={() => finish()}>{t('close')}</Button>
         </dialog>
       )}

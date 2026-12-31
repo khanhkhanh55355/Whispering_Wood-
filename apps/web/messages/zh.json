@@ -48,6 +48,8 @@
     "authIntro": "查看订单，与店铺交流。",
     "networkError": "无法连接，请检查网络后重试。",
     "genericError": "暂时无法处理，请重试。",
+    "emailAlreadyExists": "该邮箱已注册，请直接登录或使用忘记密码功能。",
+    "emailDeliveryFailed": "当前无法发送邮件，请稍后重试或联系客服。",
     "loading": "加载中…",
     "chatIntro": "咨询牌组或订单，无需提供姓名和电话。",
     "message": "消息",

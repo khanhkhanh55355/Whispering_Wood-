@@ -48,6 +48,8 @@
     "authIntro": "Follow your orders and talk to the shop.",
     "networkError": "Unable to connect. Check your connection and retry.",
     "genericError": "Unable to process the request. Please retry.",
+    "emailAlreadyExists": "This email is already registered. Try signing in or resetting your password.",
+    "emailDeliveryFailed": "Unable to send the email right now. Please try again shortly or contact support.",
     "loading": "Loading...",
     "chatIntro": "Ask about a deck or order. No name or phone required.",
     "message": "Message",

@@ -48,6 +48,8 @@
     "authIntro": "Theo dõi đơn hàng và trò chuyện cùng shop.",
     "networkError": "Không kết nối được. Kiểm tra mạng rồi thử lại.",
     "genericError": "Chưa xử lý được yêu cầu. Vui lòng thử lại.",
+    "emailAlreadyExists": "Email này đã được đăng ký. Bạn có thể đăng nhập hoặc chọn Quên mật khẩu.",
+    "emailDeliveryFailed": "Không gửi được email lúc này. Vui lòng thử lại sau ít phút hoặc liên hệ hỗ trợ.",
     "loading": "Đang tải…",
     "chatIntro": "Bạn muốn hỏi về bộ bài hay đơn hàng? Không cần để lại tên hoặc số điện thoại.",
     "message": "Tin nhắn",
