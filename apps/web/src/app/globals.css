@@ -222,18 +222,17 @@ a.ww-chat-inline-link,
   overflow: hidden;
   min-width: 0;
 }
-a.ww-chat-media-image,
-.ww-message a.ww-chat-media-image,
-.erp-messages a.ww-chat-media-image {
+button.ww-chat-media-image {
   display: block;
+  width: 100%;
   min-height: 0;
   padding: 0;
+  border-radius: 0;
   line-height: 0;
+  cursor: zoom-in;
   transition: border-color 150ms ease;
 }
-a.ww-chat-media-image:hover,
-.ww-message a.ww-chat-media-image:hover,
-.erp-messages a.ww-chat-media-image:hover {
+button.ww-chat-media-image:hover {
   border-color: var(--accent-gold);
 }
 .ww-chat-media-image img {
@@ -257,27 +256,81 @@ a.ww-chat-media-image:hover,
   max-height: 240px;
   background: var(--card-media-bg);
 }
-a.ww-chat-media-open,
-.ww-message a.ww-chat-media-open,
-.erp-messages a.ww-chat-media-open {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  font-size: 11.5px;
-  text-decoration: none;
-}
-a.ww-chat-media-open:hover,
-.ww-message a.ww-chat-media-open:hover,
-.erp-messages a.ww-chat-media-open:hover {
-  color: var(--accent-gold);
-}
 .ww-chat-media-fallback {
   grid-column: 1 / -1;
+}
+.ww-chat-lightbox {
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  max-width: min(92vw, 960px);
+  max-height: 90dvh;
+  overflow: hidden;
+  font-family: inherit;
+}
+.ww-chat-lightbox::backdrop {
+  background: rgba(11, 16, 21, 0.82);
+  backdrop-filter: blur(6px);
+}
+.ww-chat-lightbox-frame {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: 90dvh;
+}
+.ww-chat-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+}
+.ww-chat-lightbox-caption {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.ww-chat-lightbox-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ww-chat-lightbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color 140ms ease, color 140ms ease;
+}
+.ww-chat-lightbox-btn:hover {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+.ww-chat-lightbox-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: linear-gradient(155deg, var(--card-media-bg), var(--card-media-bg-end));
+  overflow: auto;
+}
+.ww-chat-lightbox-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(90dvh - 78px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
 }
 .ww-chat-composer { padding: 10px 12px; border-top: 1px solid var(--border-subtle); display: grid; gap: 8px; background: var(--bg-surface); }
 .ww-chat-form { display: grid; gap: 8px; }
