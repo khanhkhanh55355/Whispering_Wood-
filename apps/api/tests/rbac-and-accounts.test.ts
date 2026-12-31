@@ -36,7 +36,8 @@ async function user(role: 'ADMIN' | 'STAFF' | 'MEMBER') {
 }
 describe('RBAC and accounts', () => {
   it('rejects malformed JSON without logging submitted credentials', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const malformed = await request(app)
         .post('/api/v1/auth/register')
@@ -44,13 +45,23 @@ describe('RBAC and accounts', () => {
         .send('{"password":"DoNotLogThis123",');
       expect(malformed.status).toBe(400);
       expect(malformed.body.error.code).toBe('VALIDATION_ERROR');
-      expect(JSON.stringify(logged.mock.calls)).not.toContain('DoNotLogThis123');
+      expect(errors).not.toHaveBeenCalled();
+      expect(warns).toHaveBeenCalledTimes(1);
+      expect(JSON.stringify(warns.mock.calls)).not.toContain('DoNotLogThis123');
+      expect(JSON.parse(String(warns.mock.calls[0]![0]))).toMatchObject({
+        level: 'warn',
+        event: 'request_failed',
+        path: '/api/v1/auth',
+        statusCode: 400,
+        errorCode: 'VALIDATION_ERROR',
+      });
     } finally {
-      logged.mockRestore();
+      errors.mockRestore();
+      warns.mockRestore();
     }
   });
   it('rejects oversized JSON with the standard 413 response', async () => {
-    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const oversized = await request(app)
         .post('/api/v1/auth/register')
@@ -58,7 +69,30 @@ describe('RBAC and accounts', () => {
       expect(oversized.status).toBe(413);
       expect(oversized.body.error.code).toBe('PAYLOAD_TOO_LARGE');
     } finally {
-      logged.mockRestore();
+      warns.mockRestore();
+    }
+  });
+  it('logs router-level 401 failures at warn level with safe static prefix only', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const warns = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const res = await request(app).get('/api/v1/admin/customers/secret-customer-id');
+      expect(res.status).toBe(401);
+      expect(errors).not.toHaveBeenCalled();
+      expect(warns).toHaveBeenCalledTimes(1);
+      const entry = JSON.parse(String(warns.mock.calls[0]![0]));
+      expect(entry).toMatchObject({
+        level: 'warn',
+        event: 'request_failed',
+        method: 'GET',
+        path: '/api/v1/admin',
+        statusCode: 401,
+        errorCode: 'AUTH_INVALID_CREDENTIALS',
+      });
+      expect(JSON.stringify(entry)).not.toContain('secret-customer-id');
+    } finally {
+      errors.mockRestore();
+      warns.mockRestore();
     }
   });
   it('keeps unexpected error messages and request secrets out of server logs', async () => {

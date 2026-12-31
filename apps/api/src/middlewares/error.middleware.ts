@@ -3,6 +3,26 @@ import { ZodError } from 'zod';
 import { AppError } from '../lib/errors';
 import { logger } from '../lib/logger';
 
+const SAFE_PATH_PREFIXES = [
+  '/api/v1/health',
+  '/api/v1/auth',
+  '/api/v1/me',
+  '/api/v1/admin',
+  '/api/v1/orders',
+  '/api/v1/webhooks',
+  '/api/v1/cart',
+  '/api/v1/support',
+  '/api/v1/staff',
+] as const;
+
+function resolveLogPath(req: Request): string {
+  if (req.route) return `${req.baseUrl}${req.route.path}`;
+  const matched = SAFE_PATH_PREFIXES.find(
+    (prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`),
+  );
+  return matched ?? '/unresolved';
+}
+
 export function errorMiddleware(
   err: unknown,
   req: Request,
@@ -18,7 +38,9 @@ export function errorMiddleware(
       err = new AppError(413, 'PAYLOAD_TOO_LARGE', 'Dữ liệu gửi lên vượt quá giới hạn cho phép.');
     }
   }
-  logger.error(req.path === '/api/v1/webhooks/sepay' ? 'sepay_request_failed' : 'request_failed', {
+  const statusCode = err instanceof AppError ? err.statusCode : err instanceof ZodError ? 400 : 500;
+  const log = statusCode >= 500 ? logger.error : logger.warn;
+  log(req.path === '/api/v1/webhooks/sepay' ? 'sepay_request_failed' : 'request_failed', {
     requestId: res.locals.requestId,
     cause:
       err instanceof AppError
@@ -29,8 +51,8 @@ export function errorMiddleware(
             ? 'database'
             : 'unexpected',
     method: req.method,
-    path: req.route ? `${req.baseUrl}${req.route.path}` : '/unresolved',
-    statusCode: err instanceof AppError ? err.statusCode : err instanceof ZodError ? 400 : 500,
+    path: resolveLogPath(req),
+    statusCode,
     errorCode:
       err instanceof AppError
         ? err.code
