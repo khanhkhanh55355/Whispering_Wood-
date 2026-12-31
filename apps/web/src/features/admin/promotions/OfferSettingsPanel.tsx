@@ -2,6 +2,7 @@
 import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
+import { emitToast } from "@/lib/toast";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
@@ -72,14 +73,23 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
           e.preventDefault();
           const d = new FormData(e.currentTarget);
           void form.run(async () => {
+            const rawCap = String(d.get("cap") ?? "").trim();
+            const nextCap = rawCap !== "" ? Number(rawCap) : null;
             await adminApi.updateSettings({
-              maxOrderDiscountPercent: d.get("cap") !== "" ? Number(d.get("cap")) : null,
+              maxOrderDiscountPercent: nextCap,
             });
+            const message =
+              nextCap !== null && nextCap > 0
+                ? copy("erpDiscountCapSaved").replace("{n}", String(nextCap))
+                : copy("erpDiscountCapDisabled");
+            form.setSuccess(message);
+            emitToast({ message, tone: "celestial" });
             saved();
           });
         }}
       >
         <Input
+          key={settings.updatedAt}
           label={copy("erp262")}
           name="cap"
           type="number"
@@ -88,7 +98,12 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
           step={1}
           defaultValue={settings.maxOrderDiscountPercent ?? ""}
         />
-        <Button type="submit" disabled={form.busy}>
+        {form.success && (
+          <p role="status" className="ww-success">
+            {form.success}
+          </p>
+        )}
+        <Button type="submit" state={form.busy ? "loading" : "default"}>
           {copy("erp263")}
         </Button>
       </form>
@@ -133,6 +148,9 @@ export function BirthdayForm({
         void form.run(async () => {
           if (!enabled) {
             await saved(null);
+            const message = copy("erpBirthdayOfferSaved").replace("{name}", name);
+            form.setSuccess(message);
+            emitToast({ message, tone: "celestial" });
             return;
           }
           const discountType = d.get("type") as "PERCENT" | "FIXED";
@@ -186,6 +204,9 @@ export function BirthdayForm({
             daysAfter,
             ...(showPerUserLimit ? { perUserLimit } : {}),
           });
+          const message = copy("erpBirthdayOfferSaved").replace("{name}", name);
+          form.setSuccess(message);
+          emitToast({ message, tone: "celestial" });
         });
       }}
     >
@@ -244,7 +265,11 @@ export function BirthdayForm({
         </>
       )}
       <ErpState error={form.error} />
-      {form.success && <p role="status">{form.success}</p>}
+      {form.success && (
+        <p role="status" className="ww-success">
+          {form.success}
+        </p>
+      )}
       <Button type="submit" state={form.busy ? "loading" : "default"}>
         {copy("erp269")} {name}
       </Button>

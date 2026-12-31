@@ -536,7 +536,7 @@
     "erp233": "The best discount code or birthday offer saves up to 5% of eligible full-price items, plus points worth up to 5% of that same full-price subtotal. Combined savings cannot exceed 10% or the shop limit. Sale items receive no extra discount and do not count toward the code minimum.",
     "erp234": "Discount code",
     "erp235": "Discount",
-    "erp236": "Full-price minimum",
+    "erp236": "Minimum full-price order",
     "erp237": "Uses",
     "erp238": "Enabled",
     "erp239": "Disabled",
@@ -546,7 +546,7 @@
     "erp243": "No discount codes yet.",
     "erp244": "New discount code",
     "erp245": "Discount code",
-    "erp246": "Full-price minimum (VND)",
+    "erp246": "Minimum full-price order (VND, excl. sale items)",
     "erp247": "Applies to",
     "erp248": "Category / product IDs, comma-separated (blank for all items)",
     "erp249": "Total uses (blank for unlimited)",
@@ -863,7 +863,7 @@
     "scope": "Applies to",
     "discountType": "Discount type",
     "value": "Value",
-    "minOrderValue": "Full-price minimum (VND)",
+    "minOrderValue": "Minimum full-price order (VND, excl. sale items)",
     "maxDiscount": "Maximum saving (required for percentage discounts)",
     "usageLimit": "Total uses (blank for unlimited)",
     "perUserLimit": "Uses per member",
@@ -1495,6 +1495,14 @@
     "erpNewsSecContent": "1. Article Content",
     "erpNewsSecDisplay": "2. Category & Cover Image",
     "erpNewsSecPromo": "3. Promotion & Call-to-Action",
-    "erpNewsSecSchedule": "4. Program Dates & Publishing Schedule"
+    "erpNewsSecSchedule": "4. Program Dates & Publishing Schedule",
+    "erpDiscountCapSaved": "Saved shop discount limit ({n}%).",
+    "erpDiscountCapDisabled": "Saved: extra shop offers disabled.",
+    "erpBirthdayOfferSaved": "Saved {name} offer settings.",
+    "voucherAppliedShort": "Code {code} applied (−{amount}).",
+    "voucherAndPointsAppliedShort": "Code {code} and points applied (−{amount}).",
+    "pointsAppliedShort": "Applied {points} points (−{amount}).",
+    "betterOfferAppliedShort": "A better offer was applied (−{amount}).",
+    "benefitsRemovedShort": "Selected offer removed."
   }
 }

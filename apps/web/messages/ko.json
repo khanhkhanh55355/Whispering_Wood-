@@ -536,7 +536,7 @@
     "erp233": "가장 유리한 할인 코드 또는 생일 혜택으로 적용 대상 정가 상품 소계의 최대 5%를 할인하고, 같은 정가 소계의 최대 5%까지 포인트를 사용할 수 있습니다. 합계는 10%와 매장 한도를 넘지 않습니다. 세일 상품은 추가 할인과 코드 최소 금액에서 제외됩니다.",
     "erp234": "할인 코드",
     "erp235": "할인액",
-    "erp236": "정가 상품 최소 금액",
+    "erp236": "최소 정가 주문액",
     "erp237": "사용 횟수",
     "erp238": "사용 중",
     "erp239": "해제됨",
@@ -546,7 +546,7 @@
     "erp243": "아직 할인 코드가 없습니다.",
     "erp244": "새 할인 코드",
     "erp245": "할인 코드",
-    "erp246": "정가 상품 최소 금액 (VND)",
+    "erp246": "최소 정가 주문액 (VND, 세일 상품 제외)",
     "erp247": "적용 범위",
     "erp248": "카테고리 / 상품 ID, 쉼표로 구분 (전체 적용 시 비워 두세요)",
     "erp249": "총 사용 횟수 (제한 없으면 비워 두세요)",
@@ -863,7 +863,7 @@
     "scope": "적용 범위",
     "discountType": "할인 방식",
     "value": "값",
-    "minOrderValue": "정가 상품 최소 금액 (VND)",
+    "minOrderValue": "최소 정가 주문액 (VND, 세일 상품 제외)",
     "maxDiscount": "최대 할인 금액 (비율 할인 시 필수)",
     "usageLimit": "총 사용 횟수 (제한 없으면 비워 두세요)",
     "perUserLimit": "회원당 사용 횟수",
@@ -1495,6 +1495,14 @@
     "erpNewsSecContent": "1. 게시글 내용",
     "erpNewsSecDisplay": "2. 분류 및 커버 이미지",
     "erpNewsSecPromo": "3. 프로모션 및 이동 버튼",
-    "erpNewsSecSchedule": "4. 진행 기간 및 게시 일정"
+    "erpNewsSecSchedule": "4. 진행 기간 및 게시 일정",
+    "erpDiscountCapSaved": "매장 할인 한도를 저장했습니다 ({n}%).",
+    "erpDiscountCapDisabled": "저장됨: 매장 추가 혜택이 해제되었습니다.",
+    "erpBirthdayOfferSaved": "{name} 혜택 설정을 저장했습니다.",
+    "voucherAppliedShort": "할인 코드 {code} 적용됨 (−{amount}).",
+    "voucherAndPointsAppliedShort": "할인 코드 {code} 및 포인트 적용됨 (−{amount}).",
+    "pointsAppliedShort": "{points} 포인트 적용됨 (−{amount}).",
+    "betterOfferAppliedShort": "더 유리한 혜택이 적용되었습니다 (−{amount}).",
+    "benefitsRemovedShort": "선택한 혜택이 해제되었습니다."
   }
 }

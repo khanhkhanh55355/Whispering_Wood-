@@ -536,7 +536,7 @@
     "erp233": "选择最优优惠码或生日优惠，最高为适用原价商品小计的5%，再叠加同一原价小计最高5%的积分抵扣。总优惠不超过10%及店铺上限。促销商品不享额外优惠，且不计入优惠码使用门槛。",
     "erp234": "优惠码",
     "erp235": "优惠额度",
-    "erp236": "原价商品门槛",
+    "erp236": "最低正价订单额",
     "erp237": "使用次数",
     "erp238": "已启用",
     "erp239": "已关闭",
@@ -546,7 +546,7 @@
     "erp243": "暂无优惠码。",
     "erp244": "新优惠码",
     "erp245": "优惠码",
-    "erp246": "原价商品门槛（越南盾）",
+    "erp246": "最低正价订单额（越南盾，不含促销商品）",
     "erp247": "适用范围",
     "erp248": "分类 / 商品编号，以逗号分隔（全部适用时留空）",
     "erp249": "总使用次数（不限则留空）",
@@ -863,7 +863,7 @@
     "scope": "适用范围",
     "discountType": "优惠方式",
     "value": "数值",
-    "minOrderValue": "原价商品门槛（越南盾）",
+    "minOrderValue": "最低正价订单额（越南盾，不含促销商品）",
     "maxDiscount": "最高优惠金额（百分比优惠必填）",
     "usageLimit": "总使用次数（不限则留空）",
     "perUserLimit": "每位会员使用次数",
@@ -1495,6 +1495,14 @@
     "erpNewsSecContent": "1. 文章内容",
     "erpNewsSecDisplay": "2. 分类与封面图",
     "erpNewsSecPromo": "3. 优惠与跳转按钮",
-    "erpNewsSecSchedule": "4. 活动时间与发布计划"
+    "erpNewsSecSchedule": "4. 活动时间与发布计划",
+    "erpDiscountCapSaved": "已保存店铺优惠上限（{n}%）。",
+    "erpDiscountCapDisabled": "已保存：已关闭店铺额外优惠。",
+    "erpBirthdayOfferSaved": "已保存{name}优惠设置。",
+    "voucherAppliedShort": "已应用优惠码 {code}（−{amount}）。",
+    "voucherAndPointsAppliedShort": "已应用优惠码 {code} 与积分（−{amount}）。",
+    "pointsAppliedShort": "已使用 {points} 积分（−{amount}）。",
+    "betterOfferAppliedShort": "已为订单应用更优优惠（−{amount}）。",
+    "benefitsRemovedShort": "已移除所选优惠。"
   }
 }

@@ -121,7 +121,6 @@ export function PromotionsPage() {
           <ErpState {...settings} />
           {settings.data && (
             <OfferSettings
-              key={settings.data.data.updatedAt}
               settings={settings.data.data}
               saved={settings.retry}
             />
