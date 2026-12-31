@@ -211,8 +211,14 @@ export function HeroSlideForm({
           <h5>{previewCopy.title}</h5>
           {previewCopy.description && <p className="ww-muted">{previewCopy.description}</p>}
           <div className="erp-hero-preview-ctas" aria-hidden="true">
-            <span className="erp-cta-pill erp-cta-primary">{copy("exploreDecks")} ↗</span>
-            <span className="erp-cta-pill">{copy("lookup")}</span>
+            <span className="erp-cta-pill erp-cta-primary">
+              {postId || /^\/tin-tuc(?:\/|$)/.test(linkUrl.trim())
+                ? copy("newsReadMore")
+                : linkUrl.trim()
+                  ? copy("newsExploreNow")
+                  : copy("exploreDecks")}{" "}
+              ↗
+            </span>
           </div>
         </div>
         <div data-theme="dark" className="ww-media-frame erp-hero-preview-media">

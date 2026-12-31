@@ -288,11 +288,9 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
 
   // 2. Hero CTAs updated to Khám phá -> /san-pham and Tra cứu đơn -> /tra-cuu-don
   const heroLinks = page.locator('.ww-hero .ww-actions a');
-  await expect(heroLinks).toHaveCount(2);
+  await expect(heroLinks).toHaveCount(1);
   await expect(heroLinks.nth(0)).toHaveText('Khám phá ↗');
   await expect(heroLinks.nth(0)).toHaveAttribute('href', '/san-pham');
-  await expect(heroLinks.nth(1)).toHaveText('Tra cứu đơn');
-  await expect(heroLinks.nth(1)).toHaveAttribute('href', '/tra-cuu-don');
 
   // 3. Header structure: Home, Products, News, Order Lookup, Search on left; brand + gold subtitle center; compact locale + icon cart right
   await expect(page.locator('.ww-nav > a, .ww-nav > .ww-nav-item > button')).toHaveCount(4);

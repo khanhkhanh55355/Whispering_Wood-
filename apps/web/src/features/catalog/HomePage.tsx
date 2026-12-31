@@ -212,23 +212,17 @@ export function HomePage({
                 </p>
                 <div className="ww-actions">
                   {activeSlide && slideLink ? (
-                    <>
-                      {slideLink.external ? (
-                        <a className="ww-button" href={slideLink.href} target="_blank" rel="noopener noreferrer">
-                          {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
-                        </a>
-                      ) : (
-                        <Link className="ww-button" href={slideLink.href}>
-                          {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
-                        </Link>
-                      )}
-                      <Link className="ww-button" data-variant="secondary" href="/san-pham">{t('exploreDecks')}</Link>
-                    </>
+                    slideLink.external ? (
+                      <a className="ww-button" href={slideLink.href} target="_blank" rel="noopener noreferrer">
+                        {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
+                      </a>
+                    ) : (
+                      <Link className="ww-button" href={slideLink.href}>
+                        {isNewsHeroBanner(activeSlide) ? t('newsReadMore') : t('newsExploreNow')} ↗
+                      </Link>
+                    )
                   ) : (
-                    <>
-                      <Link className="ww-button" href="/san-pham">{t('exploreDecks')} ↗</Link>
-                      <Link className="ww-button" data-variant="secondary" href="/tra-cuu-don">{t('lookup')}</Link>
-                    </>
+                    <Link className="ww-button" href="/san-pham">{t('exploreDecks')} ↗</Link>
                   )}
                 </div>
               </div>
@@ -305,7 +299,6 @@ export function HomePage({
         <ScrollReveal>
           <div className="ww-section-head">
             <div><h2>{t('categoryExplore')}</h2></div>
-            <Link className="ww-text-link" href="/san-pham">{t('viewAll')} ↗</Link>
           </div>
         </ScrollReveal>
         <div className="ww-portals">
