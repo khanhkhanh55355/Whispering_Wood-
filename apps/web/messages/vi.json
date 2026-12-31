@@ -1398,7 +1398,7 @@
     "newsTypePRE_ORDER": "Pre-order",
     "newsTypeRESTOCK": "Hàng về",
     "newsTypeNOTICE": "Thông báo",
-    "newsTypeNEWS": "Tin tức",
+    "newsTypeNEWS": "Khác",
     "newsStateUPCOMING": "Sắp diễn ra",
     "newsStateACTIVE": "Đang diễn ra",
     "newsStateENDED": "Đã kết thúc",
@@ -1491,6 +1491,10 @@
     "erpCtaSelectedCount": "Đã chọn",
     "erpCtaProductGroupHint": "Chọn 1 bộ bài để dẫn thẳng tới trang sản phẩm đó, hoặc chọn từ 2 bộ trở lên để mở danh sách lọc riêng nhóm này (tối đa 30 bộ).",
     "erpCtaSelectCombo": "Chọn Combo đích",
-    "erpCtaExternalUrl": "Link ngoài (bắt đầu bằng https://)"
+    "erpCtaExternalUrl": "Link ngoài (bắt đầu bằng https://)",
+    "erpNewsSecContent": "1. Nội dung bài viết",
+    "erpNewsSecDisplay": "2. Phân loại & Ảnh bìa",
+    "erpNewsSecPromo": "3. Ưu đãi & Nút chuyển hướng",
+    "erpNewsSecSchedule": "4. Thời gian chương trình & Lịch đăng"
   }
 }

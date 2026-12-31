@@ -1398,7 +1398,7 @@
     "newsTypePRE_ORDER": "예약 구매",
     "newsTypeRESTOCK": "재입고",
     "newsTypeNOTICE": "공지",
-    "newsTypeNEWS": "소식",
+    "newsTypeNEWS": "기타",
     "newsStateUPCOMING": "진행 예정",
     "newsStateACTIVE": "진행 중",
     "newsStateENDED": "종료됨",
@@ -1491,6 +1491,10 @@
     "erpCtaSelectedCount": "선택됨",
     "erpCtaProductGroupHint": "1개를 선택하면 해당 상품 페이지로, 2~30개를 선택하면 선택한 덱만 모아 보는 목록으로 이동합니다.",
     "erpCtaSelectCombo": "대상 콤보 선택",
-    "erpCtaExternalUrl": "외부 링크 (https:// 로 시작)"
+    "erpCtaExternalUrl": "외부 링크 (https:// 로 시작)",
+    "erpNewsSecContent": "1. 게시글 내용",
+    "erpNewsSecDisplay": "2. 분류 및 커버 이미지",
+    "erpNewsSecPromo": "3. 프로모션 및 이동 버튼",
+    "erpNewsSecSchedule": "4. 진행 기간 및 게시 일정"
   }
 }

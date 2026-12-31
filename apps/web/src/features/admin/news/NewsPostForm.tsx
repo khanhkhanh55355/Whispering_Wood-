@@ -262,55 +262,85 @@ export function NewsPostForm({
         )}
       </div>
 
-      <div className="erp-grid">
-        <label>
-          {copy('erpNewsType')}
-          <select
-            className="ww-input"
-            value={type}
-            onChange={(e) => setType(e.target.value as ShopPostType)}
-          >
-            {SHOP_POST_TYPES.map((item) => (
-              <option key={item} value={item}>
-                {copy(postTypeMessageKey(item))}
-              </option>
-            ))}
-          </select>
-        </label>
+      <section className="erp-section-group">
+        <h5 className="erp-section-title">{copy('erpNewsSecContent')}</h5>
+        <div className="erp-actions">
+          {ALL_LOCALES.map((loc) => (
+            <button
+              key={loc}
+              type="button"
+              className={`erp-tab${activeLocale === loc ? ' erp-selected' : ''}`}
+              aria-pressed={activeLocale === loc}
+              onClick={() => setActiveLocale(loc)}
+            >
+              {label(loc)}
+              {loc === 'vi' ? ' *' : translations[loc].title.trim() ? ' ✓' : ''}
+            </button>
+          ))}
+        </div>
+
+        <Input
+          label={`${copy('erpNewsPostTitle')} (${label(activeLocale)})`}
+          value={translations[activeLocale].title}
+          onChange={(e) => updateLocaleField('title', e.target.value)}
+          maxLength={255}
+          required={activeLocale === 'vi'}
+        />
 
         <label>
-          {copy('erpNewsStatus')}
-          <select
+          {`${copy('erpNewsExcerpt')} (${label(activeLocale)})`}
+          <textarea
             className="ww-input"
-            value={status}
-            onChange={(e) => setStatus(e.target.value as ShopPostStatus)}
-          >
-            {SHOP_POST_STATUSES.map((item) => (
-              <option key={item} value={item}>
-                {copy(postStatusMessageKey(item))}
-              </option>
-            ))}
-          </select>
+            rows={2}
+            maxLength={600}
+            value={translations[activeLocale].excerpt}
+            onChange={(e) => updateLocaleField('excerpt', e.target.value)}
+          />
         </label>
 
-        <label>
-          {copy('erpNewsVoucher')}
-          <select
-            className="ww-input"
-            value={voucherId}
-            onChange={(e) => setVoucherId(e.target.value)}
-          >
-            <option value="">{copy('erpNewsVoucherNone')}</option>
-            {activeVouchers.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.code} ({v.isActive ? copy('erp238') : copy('erp239')})
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+        <MarkdownEditorField
+          label={`${copy('erpNewsBody')} (${label(activeLocale)})`}
+          value={translations[activeLocale].bodyMarkdown}
+          onChange={(val) => updateLocaleField('bodyMarkdown', val)}
+          disabled={form.busy}
+          onError={(msg) => setEditorError(msg)}
+        />
+      </section>
 
-      <div className="erp-form">
+      <section className="erp-section-group">
+        <h5 className="erp-section-title">{copy('erpNewsSecDisplay')}</h5>
+        <div className="erp-grid">
+          <label>
+            {copy('erpNewsType')}
+            <select
+              className="ww-input"
+              value={type}
+              onChange={(e) => setType(e.target.value as ShopPostType)}
+            >
+              {SHOP_POST_TYPES.map((item) => (
+                <option key={item} value={item}>
+                  {copy(postTypeMessageKey(item))}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            {copy('erpNewsStatus')}
+            <select
+              className="ww-input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as ShopPostStatus)}
+            >
+              {SHOP_POST_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {copy(postStatusMessageKey(item))}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
         <label>
           {uploadingCover ? copy('uploadingImage') : copy('erpNewsCoverUpload')}
           <input
@@ -343,31 +373,27 @@ export function NewsPostForm({
             </div>
           </div>
         )}
-      </div>
+      </section>
 
-      <div className="erp-grid">
-        <Input
-          label={copy('erpNewsPublishedAt')}
-          type="datetime-local"
-          value={publishedAt}
-          onChange={(e) => setPublishedAt(e.target.value)}
-        />
-        <Input
-          label={copy('erpNewsStartsAt')}
-          type="datetime-local"
-          value={startsAt}
-          onChange={(e) => setStartsAt(e.target.value)}
-        />
-        <Input
-          label={copy('erpNewsEndsAt')}
-          type="datetime-local"
-          value={endsAt}
-          onChange={(e) => setEndsAt(e.target.value)}
-        />
-      </div>
-
-      <div className="erp-section-group">
+      <section className="erp-section-group">
+        <h5 className="erp-section-title">{copy('erpNewsSecPromo')}</h5>
         <div className="erp-grid">
+          <label>
+            {copy('erpNewsVoucher')}
+            <select
+              className="ww-input"
+              value={voucherId}
+              onChange={(e) => setVoucherId(e.target.value)}
+            >
+              <option value="">{copy('erpNewsVoucherNone')}</option>
+              {activeVouchers.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.code} ({v.isActive ? copy('erp238') : copy('erp239')})
+                </option>
+              ))}
+            </select>
+          </label>
+
           <label>
             {copy('erpNewsCtaDest')}
             <select
@@ -386,20 +412,20 @@ export function NewsPostForm({
               <option value="external">{copy('erpCtaOptExternal')}</option>
             </select>
           </label>
-
-          {ctaKind !== 'none' && (
-            <Input
-              label={copy('erpNewsCtaLabel')}
-              maxLength={120}
-              placeholder={copy('newsExploreNow')}
-              value={ctaLabel}
-              onChange={(e) => {
-                setCtaLabelTouched(true);
-                setCtaLabel(e.target.value);
-              }}
-            />
-          )}
         </div>
+
+        {ctaKind !== 'none' && (
+          <Input
+            label={copy('erpNewsCtaLabel')}
+            maxLength={120}
+            placeholder={copy('newsExploreNow')}
+            value={ctaLabel}
+            onChange={(e) => {
+              setCtaLabelTouched(true);
+              setCtaLabel(e.target.value);
+            }}
+          />
+        )}
 
         {ctaKind === 'product_group' && (
           <div className="erp-cta-group">
@@ -483,51 +509,31 @@ export function NewsPostForm({
             required
           />
         )}
-      </div>
+      </section>
 
-      <div className="erp-panel erp-form">
-        <div className="erp-actions">
-          {ALL_LOCALES.map((loc) => (
-            <button
-              key={loc}
-              type="button"
-              className={`erp-tab${activeLocale === loc ? ' erp-selected' : ''}`}
-              aria-pressed={activeLocale === loc}
-              onClick={() => setActiveLocale(loc)}
-            >
-              {label(loc)}
-              {loc === 'vi' ? ' *' : translations[loc].title.trim() ? ' ✓' : ''}
-            </button>
-          ))}
-        </div>
-
-        <Input
-          label={`${copy('erpNewsPostTitle')} (${label(activeLocale)})`}
-          value={translations[activeLocale].title}
-          onChange={(e) => updateLocaleField('title', e.target.value)}
-          maxLength={255}
-          required={activeLocale === 'vi'}
-        />
-
-        <label>
-          {`${copy('erpNewsExcerpt')} (${label(activeLocale)})`}
-          <textarea
-            className="ww-input"
-            rows={2}
-            maxLength={600}
-            value={translations[activeLocale].excerpt}
-            onChange={(e) => updateLocaleField('excerpt', e.target.value)}
+      <section className="erp-section-group">
+        <h5 className="erp-section-title">{copy('erpNewsSecSchedule')}</h5>
+        <div className="erp-grid">
+          <Input
+            label={copy('erpNewsStartsAt')}
+            type="datetime-local"
+            value={startsAt}
+            onChange={(e) => setStartsAt(e.target.value)}
           />
-        </label>
-
-        <MarkdownEditorField
-          label={`${copy('erpNewsBody')} (${label(activeLocale)})`}
-          value={translations[activeLocale].bodyMarkdown}
-          onChange={(val) => updateLocaleField('bodyMarkdown', val)}
-          disabled={form.busy}
-          onError={(msg) => setEditorError(msg)}
+          <Input
+            label={copy('erpNewsEndsAt')}
+            type="datetime-local"
+            value={endsAt}
+            onChange={(e) => setEndsAt(e.target.value)}
+          />
+        </div>
+        <Input
+          label={copy('erpNewsPublishedAt')}
+          type="datetime-local"
+          value={publishedAt}
+          onChange={(e) => setPublishedAt(e.target.value)}
         />
-      </div>
+      </section>
 
       {editorError && (
         <p className="ww-error" role="alert">

@@ -1398,7 +1398,7 @@
     "newsTypePRE_ORDER": "预售",
     "newsTypeRESTOCK": "补货通知",
     "newsTypeNOTICE": "店铺公告",
-    "newsTypeNEWS": "资讯",
+    "newsTypeNEWS": "其他",
     "newsStateUPCOMING": "即将开始",
     "newsStateACTIVE": "进行中",
     "newsStateENDED": "已结束",
@@ -1491,6 +1491,10 @@
     "erpCtaSelectedCount": "已选",
     "erpCtaProductGroupHint": "选择 1 副将直达该商品详情页；选择 2–30 副将打开该组商品的专属筛选列表。",
     "erpCtaSelectCombo": "选择目标组合",
-    "erpCtaExternalUrl": "外部链接（以 https:// 开头）"
+    "erpCtaExternalUrl": "外部链接（以 https:// 开头）",
+    "erpNewsSecContent": "1. 文章内容",
+    "erpNewsSecDisplay": "2. 分类与封面图",
+    "erpNewsSecPromo": "3. 优惠与跳转按钮",
+    "erpNewsSecSchedule": "4. 活动时间与发布计划"
   }
 }

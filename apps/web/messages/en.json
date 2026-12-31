@@ -1398,7 +1398,7 @@
     "newsTypePRE_ORDER": "Pre-order",
     "newsTypeRESTOCK": "Restock",
     "newsTypeNOTICE": "Notice",
-    "newsTypeNEWS": "News",
+    "newsTypeNEWS": "Other",
     "newsStateUPCOMING": "Upcoming",
     "newsStateACTIVE": "Active",
     "newsStateENDED": "Ended",
@@ -1491,6 +1491,10 @@
     "erpCtaSelectedCount": "Selected",
     "erpCtaProductGroupHint": "Pick 1 deck to link directly to its page, or 2–30 decks to open a curated collection view.",
     "erpCtaSelectCombo": "Select target Combo",
-    "erpCtaExternalUrl": "External link (starts with https://)"
+    "erpCtaExternalUrl": "External link (starts with https://)",
+    "erpNewsSecContent": "1. Article Content",
+    "erpNewsSecDisplay": "2. Category & Cover Image",
+    "erpNewsSecPromo": "3. Promotion & Call-to-Action",
+    "erpNewsSecSchedule": "4. Program Dates & Publishing Schedule"
   }
 }
