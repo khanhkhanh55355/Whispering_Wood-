@@ -186,13 +186,49 @@ export async function getAdminPost(id: string) {
   return adminPostView(post);
 }
 
+function slugifyVietnameseTitle(value: string): string {
+  const base = value
+    .replace(/[đĐ]/g, 'd')
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 180)
+    .replace(/-+$/, '');
+  return base || 'tin-tuc';
+}
+
+async function allocateUniquePostSlug(
+  tx: Prisma.TransactionClient,
+  requestedSlug: string | undefined,
+  viTitle: string,
+): Promise<string> {
+  if (requestedSlug) return requestedSlug;
+  const base = slugifyVietnameseTitle(viTitle);
+  const existing = await tx.shopPost.findMany({
+    where: { OR: [{ slug: base }, { slug: { startsWith: `${base}-` } }] },
+    select: { slug: true },
+  });
+  const taken = new Set(existing.map((row) => row.slug));
+  if (!taken.has(base)) return base;
+  for (let suffix = 2; ; suffix += 1) {
+    const tail = `-${suffix}`;
+    const candidate = `${base.slice(0, 200 - tail.length).replace(/-+$/, '')}${tail}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+}
+
 export async function createPost(actor: User, input: z.infer<typeof schema.postCreateSchema>) {
   return catalogWrite(async (tx) => {
+    await tx.$queryRaw`SELECT pg_advisory_xact_lock(5102026)::text`;
     if (input.voucherId) {
       const voucher = await tx.voucher.findUnique({ where: { id: input.voucherId } });
       if (!voucher) throw new AppError(404, 'VOUCHER_NOT_FOUND', 'Không tìm thấy mã ưu đãi.');
     }
-    const { translations, ...scalar } = input;
+    const { translations, slug: requestedSlug, ...scalar } = input;
+    const viTitle = translations.find((t) => t.locale === 'vi')?.title ?? 'tin-tuc';
+    const finalSlug = await allocateUniquePostSlug(tx, requestedSlug, viTitle);
     const publishedAt =
       scalar.status === 'PUBLISHED' && !scalar.publishedAt
         ? new Date()
@@ -200,6 +236,7 @@ export async function createPost(actor: User, input: z.infer<typeof schema.postC
     const created = await tx.shopPost.create({
       data: {
         ...scalar,
+        slug: finalSlug,
         publishedAt,
         authorId: actor.id,
         translations: {

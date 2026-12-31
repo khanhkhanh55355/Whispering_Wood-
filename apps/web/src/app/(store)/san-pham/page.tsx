@@ -42,6 +42,13 @@ function buildCatalogRequest(sp: RawSearchParams): { filters: CatalogFilters; se
       .flatMap((value) => value.split(','))
       .filter(Boolean);
   }
+  if (urlParams.has('slugs')) {
+    query.slugs = urlParams
+      .getAll('slugs')
+      .flatMap((value) => value.split(','))
+      .map((value) => value.trim())
+      .filter(Boolean);
+  }
 
   return {
     filters: { ...(query as CatalogFilters), locale: 'vi', limit, sort },

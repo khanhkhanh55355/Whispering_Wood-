@@ -54,6 +54,12 @@ export function CatalogPage({ initialData, initialSearch }: CatalogPageProps = {
       .getAll("tags")
       .flatMap((value) => value.split(","))
       .filter(Boolean);
+  if (params.has("slugs"))
+    query.slugs = params
+      .getAll("slugs")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean);
 
   const matchesInitial =
     locale === "vi" &&
@@ -141,6 +147,19 @@ export function CatalogPage({ initialData, initialSearch }: CatalogPageProps = {
     });
   if (params.get("tags"))
     activeChips.push({ key: "tags", text: `#${params.getAll("tags").join(", ")}` });
+  if (params.has("slugs")) {
+    const slugList = params
+      .getAll("slugs")
+      .flatMap((value) => value.split(","))
+      .map((value) => value.trim())
+      .filter(Boolean);
+    if (slugList.length) {
+      activeChips.push({
+        key: "slugs",
+        text: `${t("filterSelectedDecks")} (${slugList.length})`,
+      });
+    }
+  }
 
   const presets = [
     { key: "stockMode", value: "IN_STOCK", label: t("presetInStock") },

@@ -571,7 +571,7 @@ const postTranslationsArray = z
   .refine((rows) => rows.some((r) => r.locale === 'vi'), 'Bài viết bắt buộc có bản tiếng Việt.');
 const postFields = z
   .object({
-    slug,
+    slug: slug.optional(),
     type: shopPostTypeSchema.optional(),
     status: shopPostStatusSchema.optional(),
     coverImageUrl: cloudinaryUrl.nullable().optional(),

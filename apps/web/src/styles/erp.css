@@ -1838,8 +1838,11 @@
 .erp-news-filters {
   grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
 }
+.erp-news-cover-card {
+  max-width: 340px;
+}
 .erp-news-cover-preview {
-  max-width: 300px;
+  width: 100%;
   aspect-ratio: 16 / 10;
   border: 1px solid var(--border-subtle);
   overflow: hidden;
@@ -1850,6 +1853,37 @@
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.erp-cta-group {
+  display: grid;
+  gap: 10px;
+}
+.erp-cta-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.erp-cta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--accent-gold) 50%, var(--border-subtle));
+  background: var(--pill-gold-bg);
+  color: var(--accent-gold);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.erp-cta-chip:hover {
+  border-color: var(--accent-gold);
+}
+.erp-picker-check {
+  display: flex !important;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
 }
 .erp-md-editor {
   display: grid;

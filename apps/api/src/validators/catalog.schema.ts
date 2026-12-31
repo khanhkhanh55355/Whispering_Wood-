@@ -21,6 +21,22 @@ const tagsQuery = z
   .union([z.string(), z.array(z.string())])
   .transform((v) => (Array.isArray(v) ? v : v.split(',')).filter(Boolean))
   .pipe(z.array(z.string().min(1).max(100)).max(10));
+const slugsQuery = z
+  .union([z.string(), z.array(z.string())])
+  .transform((v) => [
+    ...new Set((Array.isArray(v) ? v : v.split(',')).map((s) => s.trim()).filter(Boolean)),
+  ])
+  .pipe(
+    z
+      .array(
+        z
+          .string()
+          .min(1)
+          .max(200)
+          .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
+      )
+      .max(30),
+  );
 const studioFilterSchema = z
   .string()
   .trim()
@@ -63,6 +79,7 @@ export const catalogQuery = catalogPagination
     system: z.enum(['RWS', 'THOTH', 'MARSEILLE', 'OTHER']).optional(),
     level: z.enum(['BEGINNER', 'INTERMEDIATE', 'COLLECTOR']).optional(),
     tags: tagsQuery.optional(),
+    slugs: slugsQuery.optional(),
     publisher: z.string().max(200).optional(),
     author: z.string().max(200).optional(),
     illustrator: z.string().max(200).optional(),

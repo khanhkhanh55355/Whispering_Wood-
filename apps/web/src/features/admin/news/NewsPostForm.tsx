@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { X } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import { adminApi } from '@/lib/api/admin.api';
 import { invalidateStoreConfig } from '@/features/catalog/useStoreConfig';
@@ -8,15 +9,7 @@ import { useAuthForm } from '@/features/staff/useErp';
 import { ErpState } from '@/components/admin/ErpUi';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import {
-  CLOUDINARY_URL_PATTERN,
-  SLUG_PATTERN,
-  failValidation,
-  isValidCloudinaryUrl,
-  isValidLinkUrl,
-  isValidSlug,
-  toSlug,
-} from '@/lib/validation';
+import { HTTPS_URL_PATTERN, failValidation } from '@/lib/validation';
 import {
   SHOP_POST_STATUSES,
   SHOP_POST_TYPES,
@@ -34,6 +27,13 @@ import type {
 import type { Locale } from '@/types/common.types';
 import { uploadScopedImage } from '../media/uploadScopedImage';
 import { MarkdownEditorField } from './MarkdownToolbar';
+import {
+  STATIC_CTA_PRESETS,
+  buildCtaUrl,
+  defaultCtaButtonKey,
+  parseCtaDestination,
+  type NewsCtaKind,
+} from './ctaPresets';
 
 const ALL_LOCALES: readonly Locale[] = ['vi', 'en', 'zh', 'ko'];
 
@@ -78,18 +78,22 @@ export function NewsPostForm({
 }) {
   const { t: copy, label } = useLocale();
   const current = post === 'new' ? undefined : post;
-  const slugLocked = Boolean(current && current.status !== 'DRAFT');
   const form = useAuthForm();
   const vouchers = useAdminResource(() => adminApi.list('vouchers', { limit: 100 }), 'news-vouchers');
 
-  const [slug, setSlug] = useState(current?.slug ?? '');
-  const [slugTouched, setSlugTouched] = useState(Boolean(current));
+  const initialCta = useMemo(() => parseCtaDestination(current?.ctaUrl), [current?.ctaUrl]);
+
   const [type, setType] = useState<ShopPostType>(current?.type ?? 'NEWS');
   const [status, setStatus] = useState<ShopPostStatus>(current?.status ?? 'DRAFT');
   const [coverImageUrl, setCoverImageUrl] = useState(current?.coverImageUrl ?? '');
   const [voucherId, setVoucherId] = useState(current?.voucherId ?? '');
+  const [ctaKind, setCtaKind] = useState<NewsCtaKind>(initialCta.kind);
+  const [ctaProductSlugs, setCtaProductSlugs] = useState<string[]>(initialCta.productSlugs);
+  const [ctaComboSlug, setCtaComboSlug] = useState(initialCta.comboSlug);
+  const [ctaExternalUrl, setCtaExternalUrl] = useState(initialCta.externalUrl);
   const [ctaLabel, setCtaLabel] = useState(current?.ctaLabel ?? '');
-  const [ctaUrl, setCtaUrl] = useState(current?.ctaUrl ?? '');
+  const [ctaLabelTouched, setCtaLabelTouched] = useState(Boolean(current?.ctaLabel));
+  const [productSearch, setProductSearch] = useState('');
   const [publishedAt, setPublishedAt] = useState(isoToLocalDateTimeInput(current?.publishedAt));
   const [startsAt, setStartsAt] = useState(isoToLocalDateTimeInput(current?.startsAt));
   const [endsAt, setEndsAt] = useState(isoToLocalDateTimeInput(current?.endsAt));
@@ -101,14 +105,66 @@ export function NewsPostForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editorError, setEditorError] = useState<string | null>(null);
 
+  const productsRes = useAdminResource(
+    () => adminApi.list('products', { limit: 100 }),
+    'news-cta-products',
+    ctaKind === 'product_group',
+  );
+  const combosRes = useAdminResource(
+    () => adminApi.list('combos', { limit: 100 }),
+    'news-cta-combos',
+    ctaKind === 'combo_item',
+  );
+
+  const allProducts = useMemo(
+    () => (productsRes.data?.data ?? []).filter((p) => p.isPublished),
+    [productsRes.data],
+  );
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return allProducts;
+    return allProducts.filter(
+      (p) =>
+        p.titleVi.toLowerCase().includes(q) ||
+        p.titleEn.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q),
+    );
+  }, [allProducts, productSearch]);
+  const productTitleBySlug = useMemo(
+    () => new Map(allProducts.map((p) => [p.slug, p.titleVi])),
+    [allProducts],
+  );
+  const publishedCombos = useMemo(
+    () => (combosRes.data?.data ?? []).filter((c) => c.isPublished),
+    [combosRes.data],
+  );
+
   const updateLocaleField = (field: keyof DraftLocaleContent, value: string) => {
     setTranslations((prev) => ({
       ...prev,
       [activeLocale]: { ...prev[activeLocale], [field]: value },
     }));
-    if (activeLocale === 'vi' && field === 'title' && !slugTouched && !slugLocked) {
-      setSlug(toSlug(value));
+  };
+
+  const handleCtaKindChange = (nextKind: NewsCtaKind) => {
+    setCtaKind(nextKind);
+    if (nextKind === 'none') {
+      setCtaLabel('');
+      setCtaLabelTouched(false);
+      return;
     }
+    if (!ctaLabelTouched || !ctaLabel.trim()) {
+      const key = defaultCtaButtonKey(nextKind);
+      if (key) setCtaLabel(copy(key));
+    }
+  };
+
+  const toggleProductSlug = (slug: string) => {
+    setCtaProductSlugs((prev) => {
+      if (prev.includes(slug)) return prev.filter((item) => item !== slug);
+      if (prev.length >= 30) return prev;
+      return [...prev, slug];
+    });
   };
 
   const handleCoverUpload = (file?: File) => {
@@ -131,18 +187,12 @@ export function NewsPostForm({
         e.preventDefault();
         setEditorError(null);
         void form.run(async () => {
-          const cleanSlug = slug.trim();
-          if (!isValidSlug(cleanSlug)) {
-            failValidation('Slug chỉ gồm chữ thường a-z, số 0-9 và dấu gạch ngang.');
-          }
-          const cleanCover = coverImageUrl.trim() || null;
-          if (cleanCover && !isValidCloudinaryUrl(cleanCover)) {
-            failValidation('Ảnh bìa phải là URL HTTPS từ res.cloudinary.com.');
-          }
-          const cleanCtaUrl = ctaUrl.trim() || null;
-          if (cleanCtaUrl && !isValidLinkUrl(cleanCtaUrl)) {
-            failValidation('Đường dẫn nút phải bắt đầu bằng / hoặc https://.');
-          }
+          const resolvedCtaUrl = buildCtaUrl({
+            kind: ctaKind,
+            productSlugs: ctaProductSlugs,
+            comboSlug: ctaComboSlug,
+            externalUrl: ctaExternalUrl,
+          });
           const isoPublishedAt = localDateTimeInputToIso(publishedAt);
           const isoStartsAt = localDateTimeInputToIso(startsAt);
           const isoEndsAt = localDateTimeInputToIso(endsAt);
@@ -174,12 +224,11 @@ export function NewsPostForm({
           }
 
           const payload: ShopPostInput = {
-            slug: cleanSlug,
             type,
             status,
-            coverImageUrl: cleanCover,
-            ctaLabel: ctaLabel.trim() || null,
-            ctaUrl: cleanCtaUrl,
+            coverImageUrl: coverImageUrl.trim() || null,
+            ctaLabel: resolvedCtaUrl ? ctaLabel.trim() || null : null,
+            ctaUrl: resolvedCtaUrl,
             voucherId: voucherId || null,
             publishedAt: isoPublishedAt,
             startsAt: isoStartsAt,
@@ -188,8 +237,7 @@ export function NewsPostForm({
           };
 
           if (current) {
-            const { slug: nextSlug, ...rest } = payload;
-            await adminApi.updatePost(current.id, slugLocked ? rest : { ...rest, slug: nextSlug });
+            await adminApi.updatePost(current.id, payload);
           } else {
             await adminApi.createPost(payload);
           }
@@ -199,7 +247,10 @@ export function NewsPostForm({
       }}
     >
       <div className="erp-heading">
-        <h4>{current ? copy('erpNewsEdit') : copy('erpNewsNew')}</h4>
+        <div>
+          <h4>{current ? copy('erpNewsEdit') : copy('erpNewsNew')}</h4>
+          {current && <small className="ww-muted">/tin-tuc/{current.slug}</small>}
+        </div>
         {current && current.status === 'PUBLISHED' && onPromoteToHero && (
           <Button
             type="button"
@@ -212,23 +263,6 @@ export function NewsPostForm({
       </div>
 
       <div className="erp-grid">
-        <div>
-          <Input
-            label={copy('erpNewsSlug')}
-            name="postSlug"
-            value={slug}
-            onChange={(e) => {
-              setSlugTouched(true);
-              setSlug(e.target.value);
-            }}
-            pattern={SLUG_PATTERN}
-            maxLength={200}
-            readOnly={slugLocked}
-            required
-          />
-          {slugLocked && <small className="ww-muted">{copy('erpNewsSlugLockedHint')}</small>}
-        </div>
-
         <label>
           {copy('erpNewsType')}
           <select
@@ -258,38 +292,55 @@ export function NewsPostForm({
             ))}
           </select>
         </label>
+
+        <label>
+          {copy('erpNewsVoucher')}
+          <select
+            className="ww-input"
+            value={voucherId}
+            onChange={(e) => setVoucherId(e.target.value)}
+          >
+            <option value="">{copy('erpNewsVoucherNone')}</option>
+            {activeVouchers.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.code} ({v.isActive ? copy('erp238') : copy('erp239')})
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
-      <div className="erp-grid">
-        <div className="erp-form">
-          <Input
-            label={copy('erpNewsCoverUrl')}
-            type="url"
-            pattern={CLOUDINARY_URL_PATTERN}
-            maxLength={2000}
-            placeholder="https://res.cloudinary.com/..."
-            value={coverImageUrl}
-            onChange={(e) => setCoverImageUrl(e.target.value)}
+      <div className="erp-form">
+        <label>
+          {uploadingCover ? copy('uploadingImage') : copy('erpNewsCoverUpload')}
+          <input
+            type="file"
+            className="ww-input"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={form.busy || uploadingCover}
+            onChange={(e) => {
+              handleCoverUpload(e.target.files?.[0]);
+              e.target.value = '';
+            }}
           />
-          <label>
-            {uploadingCover ? copy('uploadingImage') : copy('erpNewsCoverUpload')}
-            <input
-              type="file"
-              className="ww-input"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={form.busy || uploadingCover}
-              onChange={(e) => {
-                handleCoverUpload(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </label>
-        </div>
+        </label>
 
         {coverImageUrl.trim() && (
-          <div data-theme="dark" className="ww-media-frame erp-news-cover-preview">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={coverImageUrl.trim()} alt={translations.vi.title || slug} />
+          <div className="erp-media-card erp-panel erp-news-cover-card">
+            <div data-theme="dark" className="ww-media-frame erp-news-cover-preview">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={coverImageUrl.trim()} alt={translations.vi.title || copy('erpNewsNew')} />
+            </div>
+            <div className="erp-actions">
+              <Button
+                type="button"
+                variant="secondary"
+                disabled={form.busy || uploadingCover}
+                onClick={() => setCoverImageUrl('')}
+              >
+                {copy('erp200')}
+              </Button>
+            </div>
           </div>
         )}
       </div>
@@ -315,36 +366,123 @@ export function NewsPostForm({
         />
       </div>
 
-      <div className="erp-grid">
-        <label>
-          {copy('erpNewsVoucher')}
-          <select
-            className="ww-input"
-            value={voucherId}
-            onChange={(e) => setVoucherId(e.target.value)}
-          >
-            <option value="">{copy('erpNewsVoucherNone')}</option>
-            {activeVouchers.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.code} ({v.isActive ? copy('erp238') : copy('erp239')})
-              </option>
-            ))}
-          </select>
-        </label>
-        <Input
-          label={copy('erpNewsCtaLabel')}
-          maxLength={120}
-          placeholder={copy('newsExploreNow')}
-          value={ctaLabel}
-          onChange={(e) => setCtaLabel(e.target.value)}
-        />
-        <Input
-          label={copy('erpNewsCtaUrl')}
-          maxLength={2000}
-          placeholder="/san-pham?onSale=true"
-          value={ctaUrl}
-          onChange={(e) => setCtaUrl(e.target.value)}
-        />
+      <div className="erp-section-group">
+        <div className="erp-grid">
+          <label>
+            {copy('erpNewsCtaDest')}
+            <select
+              className="ww-input"
+              value={ctaKind}
+              onChange={(e) => handleCtaKindChange(e.target.value as NewsCtaKind)}
+            >
+              <option value="none">{copy('erpCtaOptNone')}</option>
+              {STATIC_CTA_PRESETS.map((preset) => (
+                <option key={preset.kind} value={preset.kind}>
+                  {copy(preset.labelKey)}
+                </option>
+              ))}
+              <option value="product_group">{copy('erpCtaOptProductGroup')}</option>
+              <option value="combo_item">{copy('erpCtaOptComboItem')}</option>
+              <option value="external">{copy('erpCtaOptExternal')}</option>
+            </select>
+          </label>
+
+          {ctaKind !== 'none' && (
+            <Input
+              label={copy('erpNewsCtaLabel')}
+              maxLength={120}
+              placeholder={copy('newsExploreNow')}
+              value={ctaLabel}
+              onChange={(e) => {
+                setCtaLabelTouched(true);
+                setCtaLabel(e.target.value);
+              }}
+            />
+          )}
+        </div>
+
+        {ctaKind === 'product_group' && (
+          <div className="erp-cta-group">
+            <small className="ww-muted">{copy('erpCtaProductGroupHint')}</small>
+            <input
+              type="search"
+              className="ww-input"
+              placeholder={copy('erpCtaSearchProducts')}
+              value={productSearch}
+              onChange={(e) => setProductSearch(e.target.value)}
+            />
+            {ctaProductSlugs.length > 0 && (
+              <div className="erp-cta-chips">
+                <span className="ww-muted tabular-nums">
+                  {copy('erpCtaSelectedCount')}: {ctaProductSlugs.length}/30
+                </span>
+                {ctaProductSlugs.map((slug) => (
+                  <button
+                    key={slug}
+                    type="button"
+                    className="erp-cta-chip"
+                    onClick={() => toggleProductSlug(slug)}
+                  >
+                    <span>{productTitleBySlug.get(slug) ?? slug}</span>
+                    <X size={13} aria-hidden="true" />
+                  </button>
+                ))}
+              </div>
+            )}
+            <ErpState loading={productsRes.loading} error={productsRes.error} retry={productsRes.retry} />
+            {productsRes.data && (
+              <div className="erp-picker-list" role="group" aria-label={copy('erpCtaOptProductGroup')}>
+                {filteredProducts.map((p) => {
+                  const checked = ctaProductSlugs.includes(p.slug);
+                  return (
+                    <label key={p.id} className="erp-picker-item erp-picker-check">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!checked && ctaProductSlugs.length >= 30}
+                        onChange={() => toggleProductSlug(p.slug)}
+                      />
+                      <span>{p.titleVi}</span>
+                    </label>
+                  );
+                })}
+                {!filteredProducts.length && <p className="ww-muted">{copy('erp243')}</p>}
+              </div>
+            )}
+          </div>
+        )}
+
+        {ctaKind === 'combo_item' && (
+          <label>
+            {copy('erpCtaSelectCombo')}
+            <select
+              className="ww-input"
+              value={ctaComboSlug}
+              onChange={(e) => setCtaComboSlug(e.target.value)}
+              required
+            >
+              <option value="">—</option>
+              {publishedCombos.map((combo) => (
+                <option key={combo.id} value={combo.slug}>
+                  {combo.titleVi}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+
+        {ctaKind === 'external' && (
+          <Input
+            label={copy('erpCtaExternalUrl')}
+            type="url"
+            pattern={HTTPS_URL_PATTERN}
+            maxLength={2000}
+            placeholder="https://..."
+            value={ctaExternalUrl}
+            onChange={(e) => setCtaExternalUrl(e.target.value)}
+            required
+          />
+        )}
       </div>
 
       <div className="erp-panel erp-form">

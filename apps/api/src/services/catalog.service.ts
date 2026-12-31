@@ -155,6 +155,7 @@ async function loadProducts(query: z.infer<typeof catalogQuery>) {
     filters.push(
       Prisma.sql`EXISTS(SELECT 1 FROM "ProductTag" pt JOIN "Tag" t ON t.id=pt."tagId" WHERE pt."productId"=p.id AND t.slug=${tag})`,
     );
+  if (query.slugs?.length) filters.push(Prisma.sql`p.slug IN (${Prisma.join(query.slugs)})`);
   if (query.collectorHighlight !== undefined)
     filters.push(Prisma.sql`p."isCollectorHighlight"=${query.collectorHighlight}`);
   if (query.collectorHighlight)

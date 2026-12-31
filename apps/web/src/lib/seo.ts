@@ -164,6 +164,7 @@ const FACET_FILTER_KEYS = [
   'originCountry',
   'isOwnBrand',
   'tags',
+  'slugs',
   'publisher',
   'author',
   'illustrator',

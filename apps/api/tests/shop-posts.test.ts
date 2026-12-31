@@ -429,4 +429,106 @@ describe('shop posts & hero banner schedule', () => {
       (cfgAfterDel.body.data.banners as { id: string }[]).some((b) => b.id === activeBannerId),
     ).toBe(false);
   });
+
+  it('auto-generates unique slugs from Vietnamese titles and filters products by curated slugs group', async () => {
+    const title = `Ưu đãi Đêm Rừng ${suffix}`;
+    const first = await request(app)
+      .post('/api/v1/admin/posts')
+      .set(auth(admin))
+      .send({
+        type: 'SALE',
+        status: 'PUBLISHED',
+        translations: [{ locale: 'vi', title, bodyMarkdown: 'Nội dung 1' }],
+      });
+    expect(first.status).toBe(201);
+    postIds.push(first.body.data.id);
+    expect(first.body.data.slug).toBe(`uu-dai-dem-rung-${suffix}`);
+
+    const second = await request(app)
+      .post('/api/v1/admin/posts')
+      .set(auth(admin))
+      .send({
+        type: 'SALE',
+        status: 'DRAFT',
+        translations: [{ locale: 'vi', title, bodyMarkdown: 'Nội dung 2' }],
+      });
+    expect(second.status).toBe(201);
+    postIds.push(second.body.data.id);
+    expect(second.body.data.slug).toBe(`uu-dai-dem-rung-${suffix}-2`);
+
+    // Filter products by slugs group
+    const cat = await prisma.category.upsert({
+      where: { code: 'TAROT' },
+      create: { code: 'TAROT', slug: 'tarot' },
+      update: {},
+    });
+    const [p1, p2, p3] = await Promise.all([
+      prisma.product.create({
+        data: {
+          categoryId: cat.id,
+          slug: `curated-a-${suffix}`,
+          titleVi: 'Curated A',
+          titleEn: 'Curated A',
+          isPublished: true,
+          variants: {
+            create: {
+              sku: `CUR-A-${suffix}`,
+              slug: 'std',
+              nameVi: 'Standard',
+              price: 500000,
+              stockQuantity: 5,
+            },
+          },
+        },
+      }),
+      prisma.product.create({
+        data: {
+          categoryId: cat.id,
+          slug: `curated-b-${suffix}`,
+          titleVi: 'Curated B',
+          titleEn: 'Curated B',
+          isPublished: true,
+          variants: {
+            create: {
+              sku: `CUR-B-${suffix}`,
+              slug: 'std',
+              nameVi: 'Standard',
+              price: 500000,
+              stockQuantity: 5,
+            },
+          },
+        },
+      }),
+      prisma.product.create({
+        data: {
+          categoryId: cat.id,
+          slug: `curated-c-${suffix}`,
+          titleVi: 'Curated C',
+          titleEn: 'Curated C',
+          isPublished: true,
+          variants: {
+            create: {
+              sku: `CUR-C-${suffix}`,
+              slug: 'std',
+              nameVi: 'Standard',
+              price: 500000,
+              stockQuantity: 5,
+            },
+          },
+        },
+      }),
+    ]);
+    try {
+      const grouped = await request(app).get(
+        `/api/v1/products?slugs=curated-a-${suffix},curated-b-${suffix}`,
+      );
+      expect(grouped.status).toBe(200);
+      const returnedSlugs = (grouped.body.data as { slug: string }[])
+        .map((item) => item.slug)
+        .sort();
+      expect(returnedSlugs).toEqual([`curated-a-${suffix}`, `curated-b-${suffix}`]);
+    } finally {
+      await prisma.product.deleteMany({ where: { id: { in: [p1.id, p2.id, p3.id] } } });
+    }
+  });
 });

@@ -42,7 +42,7 @@ export interface ReviewInput { rating: number; comment: string; mediaUrls?: stri
 export interface ReviewSubmission extends PublicReview { isVisible: boolean }
 export interface ProductDetailQuery { locale?: Locale; reviewPage?: number; reviewLimit?: number }
 export interface CatalogFilters {
-  studio?: string; collectorHighlight?: boolean;
+  studio?: string; collectorHighlight?: boolean; slugs?: string[];
   q?: string; category?: string; originCountry?: OriginCountry; isOwnBrand?: boolean; onSale?: boolean; hasEdgeFinish?: boolean; system?: TarotSystem; level?: SkillLevel; tags?: string[];
   publisher?: string; author?: string; illustrator?: string; stockMode?: StockMode; minPrice?: Vnd; maxPrice?: Vnd;
   sort?: 'newest' | 'bestselling' | 'price_asc' | 'price_desc' | 'collector_order'; locale?: Locale; page?: number; limit?: number;
@@ -99,7 +99,7 @@ export interface AdminShopPost {
 }
 export interface ShopPostTranslationInput { locale: Locale; title: string; excerpt?: string | null; bodyMarkdown: string }
 export interface ShopPostInput {
-  slug: string; type?: ShopPostType; status?: ShopPostStatus;
+  slug?: string; type?: ShopPostType; status?: ShopPostStatus;
   coverImageUrl?: string | null; ctaLabel?: string | null; ctaUrl?: string | null;
   voucherId?: string | null; publishedAt?: ISODate | null; startsAt?: ISODate | null; endsAt?: ISODate | null;
   translations: ShopPostTranslationInput[];

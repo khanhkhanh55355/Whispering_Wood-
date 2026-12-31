@@ -198,3 +198,47 @@ test('catalogApi and adminApi hit the Shop News endpoints cleanly', async () => 
   assert.equal(calls[3].method, 'POST');
   assert.equal(calls[3].body.slug, 'tin-moi');
 });
+
+test('ctaPresets parses and builds presets, single/multi product groups, combos, and external links', () => {
+  const cta = load('src/features/admin/news/ctaPresets.ts');
+  assert.deepEqual(cta.parseCtaDestination(null), {
+    kind: 'none',
+    productSlugs: [],
+    comboSlug: '',
+    externalUrl: '',
+  });
+  assert.equal(cta.parseCtaDestination('/san-pham?onSale=true').kind, 'on_sale');
+  assert.deepEqual(cta.parseCtaDestination('/san-pham/rider-waite'), {
+    kind: 'product_group',
+    productSlugs: ['rider-waite'],
+    comboSlug: '',
+    externalUrl: '',
+  });
+  assert.deepEqual(cta.parseCtaDestination('/san-pham?slugs=deck-a,deck-b,deck-a'), {
+    kind: 'product_group',
+    productSlugs: ['deck-a', 'deck-b'],
+    comboSlug: '',
+    externalUrl: '',
+  });
+  assert.deepEqual(cta.parseCtaDestination('/combo/new-moon-kit'), {
+    kind: 'combo_item',
+    productSlugs: [],
+    comboSlug: 'new-moon-kit',
+    externalUrl: '',
+  });
+  assert.equal(cta.buildCtaUrl({ kind: 'on_sale', productSlugs: [], comboSlug: '', externalUrl: '' }), '/san-pham?onSale=true');
+  assert.equal(
+    cta.buildCtaUrl({ kind: 'product_group', productSlugs: ['deck-a'], comboSlug: '', externalUrl: '' }),
+    '/san-pham/deck-a',
+  );
+  assert.equal(
+    cta.buildCtaUrl({ kind: 'product_group', productSlugs: ['deck-a', 'deck-b'], comboSlug: '', externalUrl: '' }),
+    '/san-pham?slugs=deck-a,deck-b',
+  );
+  assert.throws(() =>
+    cta.buildCtaUrl({ kind: 'product_group', productSlugs: [], comboSlug: '', externalUrl: '' }),
+  );
+  assert.throws(() =>
+    cta.buildCtaUrl({ kind: 'external', productSlugs: [], comboSlug: '', externalUrl: 'http://insecure.test' }),
+  );
+});
