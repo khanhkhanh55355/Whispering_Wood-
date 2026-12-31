@@ -70,15 +70,14 @@ export function StoreFooter({
               <a href={SHOP_PHONE_HREF} className="tabular-nums">
                 {SHOP_PHONE_DISPLAY}
               </a>
-              <span className="ww-footer-inline-dot" aria-hidden="true">
-                ·
-              </span>
-              <span>{t("footerLegalHours")}</span>
             </span>
             <span className="ww-footer-sep" aria-hidden="true">
               {" · "}
             </span>
-            <span className="ww-footer-contact-piece">
+            <span className="ww-footer-contact-piece">{t("footerLegalHours")}</span>
+          </p>
+          <p className="ww-footer-contact-line">
+            <span className="ww-footer-contact-piece ww-footer-email-piece">
               Email: <a href={`mailto:${SHOP_EMAIL}`}>{SHOP_EMAIL}</a>
             </span>
             <span className="ww-footer-sep" aria-hidden="true">
@@ -95,7 +94,10 @@ export function StoreFooter({
             </span>
           </p>
         </address>
-        <p className="ww-footer-meta">© 2026 WHISPERING WOODS · {t("disclaimer")}</p>
+        <div className="ww-footer-meta">
+          <p className="ww-footer-copyright">© 2026 WHISPERING WOODS</p>
+          <p className="ww-footer-disclaimer">{t("disclaimer")}</p>
+        </div>
       </div>
     </footer>
   );

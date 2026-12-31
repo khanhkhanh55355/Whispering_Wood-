@@ -176,7 +176,7 @@ test('locale parity, Vietnamese fallback, integer money and Vietnam timezone', (
 test('password byte limit and return URL reject unsafe inputs', () => {
   const { validPassword, safeNext } = load('src/features/account/useAuthForm.ts');
   assert.equal(validPassword('Password123'), true); assert.equal(validPassword('password123'), false); assert.equal(validPassword('Aa1' + '界'.repeat(24)), false);
-  assert.equal(safeNext('//evil.test'), '/tai-khoan'); assert.equal(safeNext('/\\evil.test'), '/tai-khoan'); assert.equal(safeNext('/thanh-toan?ok=1'), '/thanh-toan?ok=1');
+  assert.equal(safeNext(null), '/'); assert.equal(safeNext('//evil.test'), '/'); assert.equal(safeNext('/\\evil.test'), '/'); assert.equal(safeNext('/thanh-toan?ok=1'), '/thanh-toan?ok=1');
 });
 
 test('basket merging preserves variant/combo identity, price snapshot and quantity limits', () => {
@@ -316,4 +316,51 @@ test('support message parser turns inserted product snippets into clickable card
       ],
     },
   ]);
+});
+
+test('member order status groups cover all backend statuses cleanly and filter without backend changes', async () => {
+  const mod = load('src/features/account/memberOrderStatus.ts');
+  const allStatuses = ['PENDING_PAYMENT', 'PENDING_RECONCILE', 'PAID', 'CONFIRMED', 'WAITING_RESTOCK', 'PACKING', 'SHIPPING', 'COMPLETED', 'CANCELLED_EXPIRED', 'CANCELLED_BY_USER', 'CANCELLED_BY_ADMIN', 'REFUNDED'];
+  const grouped = mod.MEMBER_ORDER_STATUS_GROUPS.flatMap(g => g.statuses);
+  assert.equal(mod.MEMBER_ORDER_STATUS_GROUPS.length, 5);
+  assert.deepEqual([...grouped].sort(), [...allStatuses].sort());
+  assert.equal(mod.resolveMemberStatusGroup('processing'), 'processing');
+  assert.equal(mod.resolveMemberStatusGroup('WAITING_RESTOCK'), 'processing');
+  assert.equal(mod.resolveMemberStatusGroup('PENDING_RECONCILE'), 'pending');
+  assert.equal(mod.resolveMemberStatusGroup('REFUNDED'), 'cancelled');
+  assert.equal(mod.resolveMemberStatusGroup('invalid'), undefined);
+  assert.equal(mod.memberOrderStatusLabelKey('PACKING'), 'memberStatusProcessing');
+  assert.equal(mod.memberOrderStatusLabelKey('CANCELLED_BY_ADMIN'), 'memberStatusCancelledShort');
+  assert.equal(mod.memberOrderStatusLabelKey('REFUNDED'), 'REFUNDED');
+  assert.equal(mod.memberOrderStatusDetailKey('PACKING'), 'PACKING');
+  assert.equal(mod.memberOrderStatusDetailKey('WAITING_RESTOCK'), 'WAITING_RESTOCK');
+  assert.equal(mod.memberOrderStatusDetailKey('PENDING_RECONCILE'), 'PENDING_RECONCILE');
+  assert.equal(mod.memberOrderStatusDetailKey('CANCELLED_EXPIRED'), 'CANCELLED_EXPIRED');
+  assert.equal(mod.memberOrderStatusDetailKey('PENDING_PAYMENT'), null);
+  assert.equal(mod.memberOrderStatusDetailKey('SHIPPING'), null);
+  assert.equal(mod.memberOrderStatusDetailKey('COMPLETED'), null);
+  assert.equal(mod.memberOrderStatusDetailKey('REFUNDED'), null);
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const urls = [];
+  global.fetch = async (url) => {
+    urls.push(String(url));
+    return json({
+      success: true,
+      data: [
+        { id: '1', status: 'PAID', items: [] },
+        { id: '2', status: 'PACKING', items: [] },
+        { id: '3', status: 'SHIPPING', items: [] },
+        { id: '4', status: 'CANCELLED_EXPIRED', items: [] },
+      ],
+      meta: { page: 1, limit: 100, total: 4 },
+    });
+  };
+  const processing = await mod.fetchMemberOrdersByGroup('processing', 1, 12);
+  assert.deepEqual(processing.data.map(o => o.id), ['1', '2']);
+  assert.equal(processing.meta.total, 2);
+  assert.equal(urls.length, 1);
+  assert.match(urls[0], /limit=100/);
+  const shipping = await mod.fetchMemberOrdersByGroup('shipping', 1, 12);
+  assert.match(urls[1], /status=SHIPPING/);
+  assert.equal(shipping.data.length, 4);
 });

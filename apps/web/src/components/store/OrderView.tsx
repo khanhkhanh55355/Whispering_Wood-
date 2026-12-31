@@ -10,6 +10,12 @@ import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
 import { OrderSupportTicketModal } from '@/components/support/OrderSupportTicketModal';
 import { forgetPendingPayment } from '@/features/checkout/pendingPaymentStorage';
+import {
+  MEMBER_ORDER_PROGRESS_STEPS,
+  memberOrderStatusDetailKey,
+  memberOrderStatusGroup,
+  memberOrderStatusLabelKey,
+} from '@/features/account/memberOrderStatus';
 
 export function OrderView({ order, refresh }: { order: OrderDetail; refresh?: () => void }) {
   const { t, locale, errorText } = useLocale();
@@ -24,17 +30,27 @@ export function OrderView({ order, refresh }: { order: OrderDetail; refresh?: ()
   }, []);
 
   const openWindow = isTicketWindowOpen(order, now);
+  const currentGroup = memberOrderStatusGroup(order.status);
+  const statusDetailKey = memberOrderStatusDetailKey(order.status);
 
   return (
     <section className="ww-panel ww-stack">
       <h2 className="tabular-nums">{order.orderCode}</h2>
-      <p className="ww-price">
-        {t(order.status)} · {order.paymentStatus && t(order.paymentStatus)}
-      </p>
+      <div className="ww-order-status-summary">
+        <p className="ww-price">
+          {t(memberOrderStatusLabelKey(order.status))}
+          {order.paymentStatus && ` · ${t(order.paymentStatus)}`}
+        </p>
+        {statusDetailKey && (
+          <p className="ww-muted ww-order-status-note">
+            {t('orderStatusDetailNote')}: {t(statusDetailKey)}
+          </p>
+        )}
+      </div>
       <ol className="ww-order-progress">
-        {(['PENDING_PAYMENT', 'PAID', 'PACKING', 'SHIPPING', 'COMPLETED'] as const).map(status => (
-          <li key={status} aria-current={order.status === status ? 'step' : undefined}>
-            {t(status)}
+        {MEMBER_ORDER_PROGRESS_STEPS.map(step => (
+          <li key={step.key} aria-current={currentGroup === step.key ? 'step' : undefined}>
+            {t(step.labelKey)}
           </li>
         ))}
       </ol>

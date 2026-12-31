@@ -4,6 +4,13 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { usePathname, useSearchParams, useRouter } from 'next/navigation';
 import { useAccount, useLocale } from './AppProviders';
 import { useAuthForm } from './useAuthForm';
+import {
+  MEMBER_ORDER_STATUS_GROUPS,
+  fetchMemberOrdersByGroup,
+  memberOrderStatusDetailKey,
+  memberOrderStatusLabelKey,
+  resolveMemberStatusGroup,
+} from './memberOrderStatus';
 import { useResource } from '@/features/catalog/useResource';
 import { PLACEHOLDER_COVER_URL, buildMediaLookup, buildOwnedCollection, computeTierProgress } from '@/features/catalog/luxuryHelpers';
 import { authApi } from '@/lib/api/auth.api';
@@ -336,20 +343,31 @@ export function OrdersPage() {
   const { t, locale } = useLocale();
   const params = useSearchParams();
   const router = useRouter();
-  const status = params.get('status') as OrderStatus || undefined;
+  const statusGroup = resolveMemberStatusGroup(params.get('status'));
   const page = Number(params.get('page')) || 1;
   const isMember = user?.role === 'MEMBER';
-  const orders = useResource(() => authApi.orders({ page, limit: 12, status }), `my-orders:${user?.id}:${status}:${page}`, isMember);
+  const orders = useResource(
+    () => fetchMemberOrdersByGroup(statusGroup, page, 12),
+    `my-orders:${user?.id}:${statusGroup ?? 'all'}:${page}`,
+    isMember,
+  );
   const mediaLookup = useAccountMediaLookup(isMember, locale);
 
   return (
     <AccountFrame title={t('orderHistory')}>
       <label className="ww-field">
         {t('status')}
-        <select className="ww-input" value={status ?? ''} onChange={event => router.push(`/tai-khoan/don-hang?status=${event.target.value}`)}>
+        <select
+          className="ww-input"
+          value={statusGroup ?? ''}
+          onChange={event => {
+            const next = event.target.value;
+            router.push(next ? `/tai-khoan/don-hang?status=${next}` : '/tai-khoan/don-hang');
+          }}
+        >
           <option value="">{t('all')}</option>
-          {orderStatuses.map(value => (
-            <option key={value} value={value}>{t(value)}</option>
+          {MEMBER_ORDER_STATUS_GROUPS.map(group => (
+            <option key={group.key} value={group.key}>{t(group.labelKey)}</option>
           ))}
         </select>
       </label>
@@ -358,6 +376,7 @@ export function OrdersPage() {
         {orders.data?.data.map(order => {
           const previewItems = order.items.slice(0, 3);
           const extraCount = Math.max(0, order.items.length - previewItems.length);
+          const statusDetailKey = memberOrderStatusDetailKey(order.status);
           return (
             <article className="ww-panel ww-cart-line" key={order.id}>
               <div className="ww-order-row-main">
@@ -379,7 +398,12 @@ export function OrdersPage() {
                 )}
                 <div>
                   <Link className="ww-text-link tabular-nums" href={`/tai-khoan/don-hang/${order.orderCode}`}>{order.orderCode} ↗</Link>
-                  <p>{formatDate(order.createdAt, locale)} · {t(order.status)}</p>
+                  <p>{formatDate(order.createdAt, locale)} · {t(memberOrderStatusLabelKey(order.status))}</p>
+                  {statusDetailKey && (
+                    <p className="ww-muted ww-order-status-note">
+                      {t('orderStatusDetailNote')}: {t(statusDetailKey)}
+                    </p>
+                  )}
                   {order.expectedEtaText && <p className="ww-muted">{order.expectedEtaText}</p>}
                 </div>
               </div>
@@ -393,9 +417,9 @@ export function OrdersPage() {
       </div>
       {(orders.data?.meta?.total ?? 0) > 12 && (
         <div className="ww-pagination">
-          <Button disabled={page <= 1} onClick={() => router.push(`/tai-khoan/don-hang?page=${page - 1}&status=${status ?? ''}`)}>{t('previous')}</Button>
+          <Button disabled={page <= 1} onClick={() => router.push(`/tai-khoan/don-hang?page=${page - 1}${statusGroup ? `&status=${statusGroup}` : ''}`)}>{t('previous')}</Button>
           <span>{page}</span>
-          <Button disabled={page * 12 >= (orders.data?.meta?.total ?? 0)} onClick={() => router.push(`/tai-khoan/don-hang?page=${page + 1}&status=${status ?? ''}`)}>{t('next')}</Button>
+          <Button disabled={page * 12 >= (orders.data?.meta?.total ?? 0)} onClick={() => router.push(`/tai-khoan/don-hang?page=${page + 1}${statusGroup ? `&status=${statusGroup}` : ''}`)}>{t('next')}</Button>
         </div>
       )}
     </AccountFrame>
@@ -420,5 +444,5 @@ export function PointsPage() {
 export function SupportPage() {
   const { t, label, errorText } = useLocale(); const form = useAuthForm(); const attachments = useAttachments(); const [code, setCode] = useState(''); const [revision, setRevision] = useState(0); const { user } = useAccount();
   const messages = useResource(async () => { let batch = (await supportApi.ticketMessages(code, { limit: 100 })).data; let all = batch; while (batch.length === 100) { batch = (await supportApi.ticketMessages(code, { limit: 100, before: batch[0].id })).data; all = [...batch, ...all]; } return all; }, `ticket:${user?.id}:${code}:${revision}`, !!code && user?.role === 'MEMBER');
-  return <AccountFrame title={t('support')}><section className="ww-panel ww-stack"><p>{t('supportAccountHint')}</p><Link className="ww-text-link" href="/tai-khoan/don-hang">{t('orderHistory')} ↗</Link><Button variant="secondary" onClick={() => window.dispatchEvent(new Event('ww:open-chat'))}>{t('support')}</Button><form className="ww-actions" onSubmit={event => { event.preventDefault(); const trimmed = String(new FormData(event.currentTarget).get('ticketCode')).trim(); if (!trimmed) return; attachments.clear(); setCode(trimmed); }}><Input label={t('ticketCode')} name="ticketCode" required maxLength={255} /><Button type="submit">{t('openTicket')}</Button></form></section>{code && <section className="ww-panel ww-stack"><StoreStates loading={messages.loading} error={messages.error} retry={messages.retry} /><Button variant="secondary" onClick={() => setRevision(n => n + 1)}>{t('refresh')}</Button>{messages.data?.map(message => <article className="ww-message" key={message.id}><p>{label(message.senderType)} · {message.body}</p>{message.attachments?.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer">{t('attachment')} {i + 1}</a>)}</article>)}{messages.data && <form className="ww-stack" onSubmit={event => { event.preventDefault(); const element = event.currentTarget; void form.run(async () => { const body = requireTrimmed(new FormData(element).get('body'), 'Vui lòng nhập nội dung tin nhắn.', 5000); await supportApi.sendTicket(code, { body, attachments: attachments.files.map(file => file.url) }); attachments.clear(); setRevision(n => n + 1); element.reset(); }); }}><label className="ww-field">{t('message')}<textarea className="ww-input" name="body" rows={3} required maxLength={5000} /></label><Input label={t('attachment')} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={!messages.data?.[0]?.conversationId || attachments.uploading || attachments.files.length >= 5 || messages.data.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0) + attachments.files.length >= 10} onChange={event => { const input = event.currentTarget; void form.run(async () => { await attachments.upload(input.files, { conversationId: messages.data![0].conversationId }, undefined, Math.min(5, Math.max(0, 10 - messages.data!.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0)))); input.value = ''; }); }} />{attachments.files.map(file => <Button variant="secondary" key={file.url} onClick={() => attachments.remove(file.url)}>{t('removeFile')} · {file.name}</Button>)}<Button type="submit" disabled={attachments.uploading} state={form.busy ? 'loading' : 'default'}>{t('sendReply')}</Button>{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}</form>}</section>}</AccountFrame>;
+  return <AccountFrame title={t('support')}><section className="ww-panel ww-stack"><p>{t('supportAccountHint')}</p><Link className="ww-text-link" href="/tai-khoan/don-hang">{t('orderHistory')} ↗</Link><Button variant="secondary" onClick={() => window.dispatchEvent(new Event('ww:open-chat'))}>{t('support')}</Button><form className="ww-inline-form" onSubmit={event => { event.preventDefault(); const trimmed = String(new FormData(event.currentTarget).get('ticketCode')).trim(); if (!trimmed) return; attachments.clear(); setCode(trimmed); }}><Input label={t('ticketCode')} name="ticketCode" required maxLength={255} /><Button type="submit">{t('openTicket')}</Button></form></section>{code && <section className="ww-panel ww-stack"><StoreStates loading={messages.loading} error={messages.error} retry={messages.retry} /><Button variant="secondary" onClick={() => setRevision(n => n + 1)}>{t('refresh')}</Button>{messages.data?.map(message => <article className="ww-message" key={message.id}><p>{label(message.senderType)} · {message.body}</p>{message.attachments?.map((url, i) => <a key={url} href={url} target="_blank" rel="noreferrer">{t('attachment')} {i + 1}</a>)}</article>)}{messages.data && <form className="ww-stack" onSubmit={event => { event.preventDefault(); const element = event.currentTarget; void form.run(async () => { const body = requireTrimmed(new FormData(element).get('body'), 'Vui lòng nhập nội dung tin nhắn.', 5000); await supportApi.sendTicket(code, { body, attachments: attachments.files.map(file => file.url) }); attachments.clear(); setRevision(n => n + 1); element.reset(); }); }}><label className="ww-field">{t('message')}<textarea className="ww-input" name="body" rows={3} required maxLength={5000} /></label><Input label={t('attachment')} type="file" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" disabled={!messages.data?.[0]?.conversationId || attachments.uploading || attachments.files.length >= 5 || messages.data.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0) + attachments.files.length >= 10} onChange={event => { const input = event.currentTarget; void form.run(async () => { await attachments.upload(input.files, { conversationId: messages.data![0].conversationId }, undefined, Math.min(5, Math.max(0, 10 - messages.data!.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0)))); input.value = ''; }); }} />{attachments.files.map(file => <Button variant="secondary" key={file.url} onClick={() => attachments.remove(file.url)}>{t('removeFile')} · {file.name}</Button>)}<Button type="submit" disabled={attachments.uploading} state={form.busy ? 'loading' : 'default'}>{t('sendReply')}</Button>{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}</form>}</section>}</AccountFrame>;
 }

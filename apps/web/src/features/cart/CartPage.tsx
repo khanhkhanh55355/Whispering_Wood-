@@ -124,7 +124,7 @@ export function CartPage() {
                           </span>
                         )}
                         <div>
-                          <p className="ww-eyebrow">0{index + 1} {item.comboId ? ' / COMBO' : ''}</p>
+                          {item.comboId && <p className="ww-eyebrow">COMBO</p>}
                           {lines.map((line, i) => (
                             <p key={i}>{line.productTitle} · {line.variantName}{item.comboId ? ` × ${line.quantity}` : ''}</p>
                           ))}

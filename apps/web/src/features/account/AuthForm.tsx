@@ -170,6 +170,6 @@ function ChangePasswordForm() {
   return <form className="ww-stack" onSubmit={event => { event.preventDefault(); const data = new FormData(event.currentTarget); void form.run(async () => {
     const password = String(data.get('newPassword')); if (!validPassword(password)) throw new AppError('VALIDATION_ERROR', t('passwordInvalid'));
     const session = (await authApi.changePassword({ currentPassword: String(data.get('currentPassword')), password })).data;
-    acceptSession(session); router.replace('/tai-khoan');
+    acceptSession(session); router.replace('/');
   }); }}><p>{t('changeRequired')}</p><Input label={t('currentPassword')} name="currentPassword" type="password" autoComplete="current-password" required maxLength={72} /><Input label={t('resetTitle')} name="newPassword" type="password" autoComplete="new-password" required maxLength={72} hint={t('passwordHint')} />{form.error && <p role="alert" className="ww-error">{errorText(form.error)}</p>}<Button type="submit" state={form.busy ? 'loading' : 'default'}>{t('changePassword')}</Button></form>;
 }

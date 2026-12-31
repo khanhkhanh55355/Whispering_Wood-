@@ -226,7 +226,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
                         </span>
                       )}
                       <div className="ww-drawer-line-info">
-                        <p className="ww-eyebrow">0{idx + 1}{item.comboId ? ' / COMBO' : ''}</p>
+                        {item.comboId && <p className="ww-eyebrow">COMBO</p>}
                         {lines.length ? (
                           lines.map((l, i) => (
                             <p key={i} className="ww-drawer-line-title">

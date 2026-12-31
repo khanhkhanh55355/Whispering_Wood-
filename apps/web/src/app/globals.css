@@ -71,6 +71,15 @@ a, button { -webkit-tap-highlight-color: var(--pill-celestial-bg); }
 .ww-modal-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 20px; }
 .ww-modal-heading h2 { font-size: 28px; line-height: 1.1; }
 .ww-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.ww-actions:has(> .ww-field) { align-items: flex-end; }
+.ww-inline-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 12px; margin-top: 0; }
+.ww-inline-form > .ww-field { min-width: 0; }
+.ww-inline-form .ww-input,
+.ww-inline-form > .ww-button { height: 44px; min-height: 44px; padding-block: 0; }
+@media (max-width: 479px) {
+  .ww-inline-form { grid-template-columns: minmax(0, 1fr); }
+  .ww-inline-form > .ww-button { width: 100%; }
+}
 .ww-stack { display: grid; gap: 20px; }
 .ww-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 0; font-size: 12px; }
 .ww-auth { width: min(100% - 32px, 1080px); margin: 64px auto; display: grid; gap: 40px; align-items: start; }

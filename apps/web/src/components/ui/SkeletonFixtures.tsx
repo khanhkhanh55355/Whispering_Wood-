@@ -90,7 +90,6 @@ export function CartFixture() {
         {[1, 2].map(idx => (
           <article className="ww-cart-line ww-panel" key={idx}>
             <div>
-              <p className="ww-eyebrow">0{idx}</p>
               <p>Whispering Woods Tarot · Bản tiêu chuẩn</p>
             </div>
             <div style={{ width: 96, height: 44 }} />

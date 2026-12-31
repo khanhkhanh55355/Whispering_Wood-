@@ -233,9 +233,14 @@ export function StoreHeader({
               <>
                 <Link
                   href={user.role === "MEMBER" ? "/tai-khoan" : "/admin"}
+                  className="ww-header-icon ww-account-badge"
+                  aria-label={t("account")}
+                  title={t("account")}
                   data-active={pathname.startsWith("/tai-khoan") ? "true" : undefined}
                 >
-                  {t("account")}
+                  <span className="ww-account-badge-frame" aria-hidden="true">
+                    <UserRound size={16} strokeWidth={1.75} />
+                  </span>
                 </Link>
                 <button
                   type="button"

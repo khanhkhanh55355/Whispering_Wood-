@@ -31,7 +31,7 @@ export function BackInStockForm({ variantId }: { variantId: string }) {
         </p>
       ) : (
         <form
-          className="ww-actions"
+          className="ww-inline-form"
           onSubmit={(event) => {
             event.preventDefault();
             if (new FormData(event.currentTarget).get("website")) return;

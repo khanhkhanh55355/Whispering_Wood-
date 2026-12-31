@@ -18,4 +18,4 @@ export function useAuthForm() {
 export function validPassword(password: string) {
   return password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && new TextEncoder().encode(password).length <= 72;
 }
-export function safeNext(value: string | null) { return value?.startsWith('/') && !value.startsWith('//') && !/[\\\r\n]/.test(value) ? value : '/tai-khoan'; }
+export function safeNext(value: string | null) { return value?.startsWith('/') && !value.startsWith('//') && !/[\\\r\n]/.test(value) ? value : '/'; }
