@@ -184,7 +184,15 @@ export function SupportInbox() {
             {list.data && <Pager page={page} onPage={setPage} total={list.data.meta?.total ?? 0} />}
           </section>
           {selected ? (
-            <Conversation key={selected.id} conversation={selected} saved={list.retry} />
+            <Conversation
+              key={selected.id}
+              conversation={selected}
+              saved={list.retry}
+              onClose={() => {
+                setSelectedId(null);
+                setSelectedCache(null);
+              }}
+            />
           ) : (
             <p className="erp-panel erp-conv-empty">{copy("erp375")}</p>
           )}

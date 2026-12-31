@@ -15,9 +15,11 @@ import { SupportMessageBody } from "@/components/support/SupportMessageBody";
 export function Conversation({
   conversation: c,
   saved,
+  onClose,
 }: {
   conversation: StaffConversation;
   saved: () => void;
+  onClose?: () => void;
 }) {
   const {
     copy,
@@ -80,6 +82,7 @@ export function Conversation({
         edit={edit}
         setEdit={setEdit}
         form={form}
+        onClose={onClose}
       />
 
       {edit && c.customer && (

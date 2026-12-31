@@ -1036,6 +1036,26 @@
   width: auto;
   max-width: 100%;
 }
+.erp-conv-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.erp-conv-close-btn:hover {
+  background: var(--bg-elevated);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
 .erp-conv-assist-wrap {
   max-height: 240px;
   overflow-y: auto;
@@ -1922,6 +1942,7 @@
   .erp-tab { flex-shrink: 0; white-space: nowrap; min-height: 44px; }
   .erp-filter-bar > label .ww-input,
   .erp-filter-bar > .ww-button { height: 44px; min-height: 44px; }
+  .erp-conv-close-btn { width: 44px; height: 44px; }
   .erp-export-popover { right: auto; left: 0; }
 }
 .erp-totp-qr {

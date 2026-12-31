@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { X } from "lucide-react";
 import { staffApi } from "@/lib/api/staff.api";
 import { StatusBadge, orderStatusTone, ticketStatusTone } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
@@ -19,6 +20,7 @@ export function ConversationHeader({
   edit,
   setEdit,
   form,
+  onClose,
 }: Pick<
   ConversationContext,
   | "c"
@@ -33,7 +35,7 @@ export function ConversationHeader({
   | "edit"
   | "setEdit"
   | "form"
->) {
+> & { onClose?: () => void }) {
   return (
     <div className="erp-conv-header">
       <div className="erp-conv-top-row">
@@ -84,6 +86,17 @@ export function ConversationHeader({
             >
               {copy("erp388")}
             </Button>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              className="erp-conv-close-btn"
+              aria-label={copy("close")}
+              title={copy("close")}
+              onClick={onClose}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
           )}
         </div>
       </div>
