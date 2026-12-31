@@ -14,6 +14,7 @@ import {
   saveFile,
 } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
+import { DatePickerInput } from "@/components/ui/DatePickerInput";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
@@ -76,21 +77,19 @@ export function ReconciliationPage() {
     <>
       <ErpHeading title={copy("erp270")}>
         <div className="erp-actions">
-          <input
-            type="date"
-            className="ww-input"
+          <DatePickerInput
+            mode="date"
             aria-label={copy("erpDateFrom")}
             value={periodFrom}
             max={periodTo || undefined}
-            onChange={(e) => setPeriodFrom(e.target.value)}
+            onValueChange={setPeriodFrom}
           />
-          <input
-            type="date"
-            className="ww-input"
+          <DatePickerInput
+            mode="date"
             aria-label={copy("erpDateTo")}
             value={periodTo}
             min={periodFrom || undefined}
-            onChange={(e) => setPeriodTo(e.target.value)}
+            onValueChange={setPeriodTo}
           />
           <Button variant="secondary" state={exportingPeriod ? "loading" : "default"} onClick={handleExportPeriod}>
             {copy("erpExportPeriodCsv")}

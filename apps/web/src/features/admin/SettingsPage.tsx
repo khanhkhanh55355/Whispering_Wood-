@@ -10,6 +10,7 @@ import { useAuthForm } from "@/features/staff/useErp";
 import { ErpHeading, ErpState, ErpTabs, Pager } from "@/components/admin/ErpUi";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
+import { DatePickerInput } from "@/components/ui/DatePickerInput";
 import { Input } from "@/components/ui/Input";
 import { emitToast } from "@/lib/toast";
 import { HTTPS_URL_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, toSlug } from "@/lib/validation";
@@ -251,12 +252,11 @@ function StoreSettingsForm({
         <div className="ww-field">
           <label htmlFor="erp-store-holiday-picker">{copy("erp304")}</label>
           <div className="erp-settings-holiday-bar">
-            <input
+            <DatePickerInput
               id="erp-store-holiday-picker"
-              type="date"
-              className="ww-input tabular-nums"
+              mode="date"
               value={holidayDraft}
-              onChange={(e) => setHolidayDraft(e.target.value)}
+              onValueChange={setHolidayDraft}
             />
             <Button
               type="button"

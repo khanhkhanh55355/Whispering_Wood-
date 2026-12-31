@@ -1,6 +1,7 @@
 "use client";
 import { ErpHeading } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
+import { DatePickerInput } from "@/components/ui/DatePickerInput";
 import type { OrderStatus } from "@/types/orders.types";
 import { statuses } from "./orderFilters";
 import type { OrdersPageContext } from "./useOrdersPage";
@@ -97,26 +98,26 @@ export function OrderFiltersBar({
             onChange={(e) => updateParams({ q: e.target.value || null })}
           />
         </label>
-        <label>
-          {copy("erpDateFrom")}
-          <input
-            type="date"
-            className="ww-input"
+        <div className="ww-field">
+          <label htmlFor="erp-orders-date-from">{copy("erpDateFrom")}</label>
+          <DatePickerInput
+            id="erp-orders-date-from"
+            mode="date"
             value={from}
             max={to || undefined}
-            onChange={(e) => updateParams({ from: e.target.value || null })}
+            onValueChange={(next) => updateParams({ from: next || null })}
           />
-        </label>
-        <label>
-          {copy("erpDateTo")}
-          <input
-            type="date"
-            className="ww-input"
+        </div>
+        <div className="ww-field">
+          <label htmlFor="erp-orders-date-to">{copy("erpDateTo")}</label>
+          <DatePickerInput
+            id="erp-orders-date-to"
+            mode="date"
             value={to}
             min={from || undefined}
-            onChange={(e) => updateParams({ to: e.target.value || null })}
+            onValueChange={(next) => updateParams({ to: next || null })}
           />
-        </label>
+        </div>
         <Button variant="secondary" onClick={resource.retry}>
           {copy("erp334")}
         </Button>

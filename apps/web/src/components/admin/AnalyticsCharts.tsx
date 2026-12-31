@@ -10,6 +10,7 @@ import { emitToast } from '@/lib/toast';
 import type { AdminAnalytics, AnalyticsQuery, AnalyticsSummary } from '@/types/admin.types';
 import type { MessageKey } from '@/lib/i18n';
 import { Button } from '@/components/ui/Button';
+import { DatePickerInput } from '@/components/ui/DatePickerInput';
 import { BoneSkeleton } from '@/components/ui/BoneSkeleton';
 import { ErpAnalyticsFixture } from '@/components/ui/SkeletonFixtures';
 import { ErpState, saveFile } from './ErpUi';
@@ -176,34 +177,34 @@ export function AnalyticsCharts() {
           syncUrl(nextQuery);
         }}
       >
-        <label>
-          {t(key('from'))}
-          <input
-            type="date"
-            className="ww-input"
+        <div className="ww-field">
+          <label htmlFor="analytics-date-from">{t(key('from'))}</label>
+          <DatePickerInput
+            id="analytics-date-from"
+            mode="date"
             aria-label={t(key('from'))}
             value={fromInput}
             max={toInput || undefined}
-            onChange={event => {
-              setFromInput(event.target.value);
+            onValueChange={next => {
+              setFromInput(next);
               setRangeError('');
             }}
           />
-        </label>
-        <label>
-          {t(key('to'))}
-          <input
-            type="date"
-            className="ww-input"
+        </div>
+        <div className="ww-field">
+          <label htmlFor="analytics-date-to">{t(key('to'))}</label>
+          <DatePickerInput
+            id="analytics-date-to"
+            mode="date"
             aria-label={t(key('to'))}
             value={toInput}
             min={fromInput || undefined}
-            onChange={event => {
-              setToInput(event.target.value);
+            onValueChange={next => {
+              setToInput(next);
               setRangeError('');
             }}
           />
-        </label>
+        </div>
         <Button type="submit" variant="secondary">
           {t(key('applyRange'))}
         </Button>

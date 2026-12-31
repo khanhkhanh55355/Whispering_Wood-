@@ -1533,6 +1533,18 @@
     "memberStatusCompleted": "Completed",
     "memberStatusCancelled": "Cancelled / Refunded",
     "memberStatusCancelledShort": "Cancelled",
-    "orderStatusDetailNote": "Status detail"
+    "orderStatusDetailNote": "Status detail",
+    "dateOpenCalendar": "Open calendar",
+    "datePrevMonth": "Previous month",
+    "dateNextMonth": "Next month",
+    "dateMonthLabel": "Month",
+    "dateYearLabel": "Year",
+    "dateToday": "Today",
+    "dateClear": "Clear",
+    "dateDone": "Done",
+    "dateTimeLabel": "Time",
+    "dateInvalidFormat": "Please enter a valid date (dd/mm/yyyy).",
+    "dateTimeInvalidFormat": "Please enter a valid date and time (dd/mm/yyyy hh:mm).",
+    "dateOutOfRange": "Selected date is outside the allowed range."
   }
 }

@@ -1533,6 +1533,18 @@
     "memberStatusCompleted": "완료됨",
     "memberStatusCancelled": "취소 / 환불",
     "memberStatusCancelledShort": "취소됨",
-    "orderStatusDetailNote": "상세 상태"
+    "orderStatusDetailNote": "상세 상태",
+    "dateOpenCalendar": "달력 열기",
+    "datePrevMonth": "이전 달",
+    "dateNextMonth": "다음 달",
+    "dateMonthLabel": "월",
+    "dateYearLabel": "연도",
+    "dateToday": "오늘",
+    "dateClear": "지우기",
+    "dateDone": "완료",
+    "dateTimeLabel": "시간",
+    "dateInvalidFormat": "올바른 날짜(dd/mm/yyyy)를 입력해 주세요.",
+    "dateTimeInvalidFormat": "올바른 날짜와 시간(dd/mm/yyyy hh:mm)을 입력해 주세요.",
+    "dateOutOfRange": "선택한 날짜가 허용 범위를 벗어났습니다."
   }
 }

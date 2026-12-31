@@ -1533,6 +1533,18 @@
     "memberStatusCompleted": "已完成",
     "memberStatusCancelled": "已取消 / 已退款",
     "memberStatusCancelledShort": "已取消",
-    "orderStatusDetailNote": "状态详情"
+    "orderStatusDetailNote": "状态详情",
+    "dateOpenCalendar": "打开日历",
+    "datePrevMonth": "上个月",
+    "dateNextMonth": "下个月",
+    "dateMonthLabel": "月份",
+    "dateYearLabel": "年份",
+    "dateToday": "今天",
+    "dateClear": "清除",
+    "dateDone": "完成",
+    "dateTimeLabel": "时间",
+    "dateInvalidFormat": "请输入有效日期（dd/mm/yyyy）。",
+    "dateTimeInvalidFormat": "请输入有效日期和时间（dd/mm/yyyy hh:mm）。",
+    "dateOutOfRange": "所选日期超出允许范围。"
   }
 }

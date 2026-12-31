@@ -686,3 +686,236 @@ input::file-selector-button:hover { border-color: var(--accent-gold); }
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   Noctra Woods Unified Date & DateTime Picker (0px geometry · Token-only)
+   ========================================================================== */
+.ww-date-wrap {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+.ww-date-control {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  width: 100%;
+}
+.ww-date-input {
+  padding-right: 44px;
+}
+.ww-date-trigger {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 42px;
+  min-width: 42px;
+  min-height: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-left: 1px solid var(--border-subtle);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
+}
+.ww-date-trigger:hover:not(:disabled),
+.ww-date-wrap[data-open="true"] .ww-date-trigger {
+  color: var(--accent-gold);
+  background: var(--bg-hover);
+  border-left-color: var(--accent-gold);
+}
+.ww-date-trigger:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.ww-date-error {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.ww-date-popover {
+  z-index: 90;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: var(--card-shadow);
+  animation: ww-pop-in 150ms var(--ease-editorial) both;
+}
+.ww-date-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.ww-date-selects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+.ww-date-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
+}
+.ww-date-nav:hover {
+  color: var(--accent-gold);
+  background: var(--bg-hover);
+}
+.ww-date-select {
+  height: 34px;
+  min-width: 0;
+  padding: 0 6px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+}
+.ww-date-select option {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+}
+.ww-date-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+}
+.ww-date-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.ww-date-day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+.ww-date-day:hover:not(:disabled) {
+  background: var(--bg-hover);
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+}
+.ww-date-day[data-outside="true"] {
+  color: var(--text-muted);
+  opacity: 0.6;
+}
+.ww-date-day[data-today="true"] {
+  border-color: var(--accent-celestial);
+  color: var(--accent-celestial);
+}
+.ww-date-day[data-selected="true"] {
+  background: var(--cta-bg);
+  border-color: var(--accent-gold);
+  color: var(--cta-text);
+  font-weight: 700;
+  opacity: 1;
+}
+.ww-date-day[data-selected="true"]:hover:not(:disabled) {
+  background: var(--cta-hover);
+  color: var(--cta-text);
+}
+.ww-date-day:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
+}
+.ww-date-time {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+}
+.ww-date-time-label {
+  color: var(--text-secondary);
+}
+.ww-date-time-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ww-date-time-controls .ww-date-select {
+  height: 30px;
+  padding: 0 4px;
+  font-size: 12.5px;
+}
+.ww-date-time-presets {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ww-date-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+.ww-date-foot-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ww-date-foot-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
+  padding: 4px 10px;
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+}
+.ww-date-foot-btn:hover:not(:disabled) {
+  border-color: var(--accent-gold);
+  color: var(--accent-gold);
+  background: var(--bg-hover);
+}
+.ww-date-foot-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.ww-date-foot-primary {
+  background: var(--cta-bg);
+  color: var(--cta-text);
+  border-color: var(--accent-gold);
+  font-weight: 600;
+}
+.ww-date-foot-primary:hover:not(:disabled) {
+  background: var(--cta-hover);
+  color: var(--cta-text);
+}

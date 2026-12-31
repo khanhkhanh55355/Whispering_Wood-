@@ -1533,6 +1533,18 @@
     "memberStatusCompleted": "Đã hoàn thành",
     "memberStatusCancelled": "Đã hủy / Hoàn tiền",
     "memberStatusCancelledShort": "Đã hủy",
-    "orderStatusDetailNote": "Chi tiết trạng thái"
+    "orderStatusDetailNote": "Chi tiết trạng thái",
+    "dateOpenCalendar": "Mở lịch chọn ngày",
+    "datePrevMonth": "Tháng trước",
+    "dateNextMonth": "Tháng sau",
+    "dateMonthLabel": "Tháng",
+    "dateYearLabel": "Năm",
+    "dateToday": "Hôm nay",
+    "dateClear": "Xóa",
+    "dateDone": "Xong",
+    "dateTimeLabel": "Giờ",
+    "dateInvalidFormat": "Vui lòng nhập ngày hợp lệ theo định dạng dd/mm/yyyy.",
+    "dateTimeInvalidFormat": "Vui lòng nhập ngày giờ hợp lệ (dd/mm/yyyy hh:mm).",
+    "dateOutOfRange": "Ngày đã chọn nằm ngoài phạm vi cho phép."
   }
 }
