@@ -22,7 +22,7 @@ export interface ProductVariant {
 }
 export interface CatalogVariant extends ProductVariant { stockMode: StockMode; isOnSale: boolean; effectivePrice: Vnd }
 export interface ProductMedia { id: string; productId: string; variantId: string | null; mediaType: 'IMAGE' | 'VIDEO'; url: string; publicId: string; role: 'COVER' | 'SAMPLE_CARD' | 'FLIP_VIDEO' | 'GALLERY'; sortOrder: number }
-export interface Tag { id: string; slug: string; nameVi: string; nameEn: string | null; nameZh: string | null; nameKo: string | null }
+export interface Tag { id: string; slug: string; nameVi: string; nameEn: string | null }
 export interface CatalogTag extends Tag { name: string }
 export interface Product {
   studioId: string | null; studio: Studio | null; isCollectorHighlight: boolean; collectorBadge: CollectorBadge | null; collectorSortOrder: number;
@@ -37,7 +37,12 @@ export interface ProductDetail extends Product { reviews: PublicReview[]; review
 export interface WishlistProduct extends Product { addedAt: ISODate }
 export interface BackInStockRequest { email: string; locale?: Locale }
 export interface BackInStockResponse { id: string; variantId: string; email: string; subscribed: true }
-export interface AdminReview extends PublicReview { productId: string; userId: string | null; isVisible: boolean }
+export interface AdminReview extends PublicReview {
+  productId: string;
+  userId: string | null;
+  isVisible: boolean;
+  product?: { id: string; slug: string; titleVi: string; titleEn: string } | null;
+}
 export interface ReviewInput { rating: number; comment: string; mediaUrls?: string[] }
 export interface ReviewSubmission extends PublicReview { isVisible: boolean }
 export interface ProductDetailQuery { locale?: Locale; reviewPage?: number; reviewLimit?: number }
@@ -61,7 +66,7 @@ export interface Combo {
 }
 export interface ComboInput { slug: string; titleVi: string; titleEn?: string | null; description?: string | null; comboPrice: Vnd; coverUrl?: string | null; isPublished?: boolean; items: { variantId: string; quantity: number }[] }
 export interface BannerLocaleContent { title?: string; description?: string }
-export type BannerTranslations = Partial<Record<'en' | 'zh' | 'ko', BannerLocaleContent>>;
+export type BannerTranslations = Partial<Record<'en', BannerLocaleContent>>;
 export interface Banner {
   id: string; title: string; description: string | null; translations: BannerTranslations | null;
   imageUrl: string; mobileUrl: string | null; linkUrl: string | null; postId: string | null;
@@ -118,7 +123,7 @@ export interface StudioCertificateInput {
   translations?: BannerTranslations | null; imageUrl: string; issuedDate?: string | null; sortOrder?: number; isActive?: boolean;
 }
 export type StudioCertificatePatchInput = Partial<StudioCertificateInput>;
-export type TagInput = Pick<Tag, 'slug' | 'nameVi'> & Partial<Pick<Tag, 'nameEn' | 'nameZh' | 'nameKo'>>;
+export type TagInput = Pick<Tag, 'slug' | 'nameVi'> & Partial<Pick<Tag, 'nameEn'>>;
 export interface PolicyTranslation { id: string; policyPageId: string; locale: Locale; title: string; bodyMarkdown: string }
 export interface PolicyPage { id: string; slug: string; updatedAt: ISODate; translations: PolicyTranslation[] }
 export interface PublicPolicy { id: string; slug: string; title: string; bodyMarkdown: string; contentLocale: Locale; updatedAt: ISODate }

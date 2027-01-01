@@ -11,7 +11,7 @@ type Resources = { studios: C.Studio; products: AdminProduct; combos: C.Combo; v
 function accounts(group: 'customers' | 'staff') {
   const path = `/admin/${group}`;
   return {
-    list: (query?: PageQuery) => get<A.UserProfile[]>(path, query),
+    list: (query?: AdminTypes.AdminAccountsQuery) => get<A.UserProfile[]>(path, query),
     detail: (id: string) => get<A.UserProfile>(`${path}/${segment(id)}`),
     create: (body: A.AdminCreateAccountRequest) => post<A.UserProfile>(path, body),
     update: (id: string, body: A.AdminUpdateAccountRequest) => patch<A.UserProfile>(`${path}/${segment(id)}`, body),
@@ -28,8 +28,8 @@ export const adminApi = {
   cancel: (id: string, body: A.ReasonRequest) => post<O.Order>(`/admin/orders/${segment(id)}/cancel`, body),
   refund: (id: string, body: O.RefundRequest) => post<O.RefundRecord>(`/admin/orders/${segment(id)}/refund`, body),
   unmatched: (query?: PageQuery) => get<O.UnmatchedPayment[]>('/admin/sepay/unmatched', query),
-  paymentJournal: (query?: PageQuery) => get<O.PaymentJournalEntry[]>('/admin/sepay/transactions', query),
-  refundJournal: (query?: PageQuery) => get<O.RefundJournalEntry[]>('/admin/refunds', query),
+  paymentJournal: (query?: AdminTypes.AdminJournalQuery) => get<O.PaymentJournalEntry[]>('/admin/sepay/transactions', query),
+  refundJournal: (query?: AdminTypes.AdminJournalQuery) => get<O.RefundJournalEntry[]>('/admin/refunds', query),
   orderFinance: (id: string) => get<O.OrderFinance>(`/admin/orders/${segment(id)}/finance`),
   matchPayment: (body: O.ManualMatchRequest) => post<O.Order>('/admin/sepay/unmatched', body),
   customers: {
@@ -83,11 +83,12 @@ export const adminApi = {
   createPost: (body: C.ShopPostInput) => post<C.AdminShopPost>('/admin/posts', body),
   updatePost: (id: string, body: C.ShopPostPatchInput) => patch<C.AdminShopPost>(`/admin/posts/${segment(id)}`, body),
   deletePost: (id: string) => remove(`/admin/posts/${segment(id)}`),
+  reviews: (query?: AdminTypes.AdminReviewsQuery) => get<C.AdminReview[]>('/admin/reviews', query),
   moderateReview: (id: string, isVisible: boolean) => patch<C.AdminReview>(`/admin/reviews/${segment(id)}`, { isVisible }),
   deleteReview: (id: string) => remove(`/admin/reviews/${segment(id)}`),
   settings: () => get<C.StoreSetting>('/admin/settings'),
   updateSettings: (body: C.SettingsInput) => put<C.StoreSetting>('/admin/settings', body),
-  auditLogs: (query?: PageQuery) => get<C.AuditLog[]>('/admin/audit-logs', query),
+  auditLogs: (query?: AdminTypes.AdminAuditLogsQuery) => get<C.AuditLog[]>('/admin/audit-logs', query),
   adjustInventory: (body: C.InventoryAdjustment) => post<C.ProductVariant>('/admin/inventory/adjust', body),
   importInventory: (file: Blob, dryRun = true, dryRunSnapshotHash?: string) => {
     const isCsv = file.type === 'text/csv' || ('name' in file && typeof (file as File).name === 'string' && (file as File).name.toLowerCase().endsWith('.csv'));

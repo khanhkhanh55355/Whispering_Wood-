@@ -12,16 +12,22 @@ import type { BirthdayOffer, BirthdayShopOffer, StoreSetting } from "@/types/cat
 
 export function DiscountFields({
   offer,
+  warnPercentOver5 = false,
 }: {
   offer?: {
     discountType: string;
     discountValue: number;
     maxDiscount?: number | null;
   };
+  warnPercentOver5?: boolean;
 }) {
   const { t: copy } = useLocale();
   const [discountType, setDiscountType] = useState(offer?.discountType ?? "PERCENT");
+  const [discountVal, setDiscountVal] = useState(
+    offer?.discountValue !== undefined ? String(offer.discountValue) : "",
+  );
   const isPercent = discountType === "PERCENT";
+  const showCapWarning = warnPercentOver5 && isPercent && Number(discountVal) > 5;
   return (
     <>
       <label>
@@ -43,9 +49,11 @@ export function DiscountFields({
         min={1}
         max={isPercent ? 100 : MAX_INT}
         step={1}
-        defaultValue={offer?.discountValue}
+        value={discountVal}
+        onChange={(e) => setDiscountVal(e.target.value)}
         required
       />
+      {showCapWarning && <p className="ww-notice">{copy("erpVoucherCapWarning")}</p>}
       <Input
         label={copy("erp260")}
         name="max"
@@ -61,8 +69,20 @@ export function DiscountFields({
 }
 
 export function OfferSettings({ settings, saved }: { settings: StoreSetting; saved: () => void }) {
-  const { t: copy } = useLocale();
+  const { t: copy, locale } = useLocale();
   const form = useAuthForm();
+  const [capDraft, setCapDraft] = useState(
+    settings.maxOrderDiscountPercent !== null && settings.maxOrderDiscountPercent !== undefined
+      ? String(settings.maxOrderDiscountPercent)
+      : "",
+  );
+  const sampleSubtotal = 1_000_000;
+  const parsedCap = capDraft.trim() === "" ? null : Number(capDraft);
+  const effectivePct =
+    parsedCap !== null && Number.isFinite(parsedCap) && parsedCap >= 0
+      ? Math.min(10, parsedCap)
+      : 0;
+  const effectiveAmount = Math.floor((sampleSubtotal * effectivePct) / 100);
   return (
     <section className="erp-form">
       <h2 className="text-2xl">{copy("erp261")}</h2>
@@ -71,9 +91,8 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
         className="erp-panel erp-form"
         onSubmit={(e) => {
           e.preventDefault();
-          const d = new FormData(e.currentTarget);
           void form.run(async () => {
-            const rawCap = String(d.get("cap") ?? "").trim();
+            const rawCap = capDraft.trim();
             const nextCap = rawCap !== "" ? Number(rawCap) : null;
             await adminApi.updateSettings({
               maxOrderDiscountPercent: nextCap,
@@ -96,8 +115,34 @@ export function OfferSettings({ settings, saved }: { settings: StoreSetting; sav
           min={0}
           max={99}
           step={1}
-          defaultValue={settings.maxOrderDiscountPercent ?? ""}
+          value={capDraft}
+          onChange={(e) => setCapDraft(e.target.value)}
         />
+        <div className="erp-panel erp-offer-preview">
+          <h3 className="erp-section-title">{copy("erpOfferPreviewTitle")}</h3>
+          <dl className="erp-summary-list tabular-nums">
+            <div>
+              <dt>{copy("erpOfferPreviewVoucherCap")}</dt>
+              <dd>≤ 5% (50.000đ)</dd>
+            </div>
+            <div>
+              <dt>{copy("erpOfferPreviewPointsCap")}</dt>
+              <dd>≤ 5% (50.000đ)</dd>
+            </div>
+            <div>
+              <dt>{copy("erpOfferPreviewAdminCap")}</dt>
+              <dd>
+                {parsedCap !== null && Number.isFinite(parsedCap) ? `${parsedCap}%` : copy("erp239")}
+              </dd>
+            </div>
+            <div className="erp-summary-total">
+              <dt>{copy("erpOfferPreviewEffective")}</dt>
+              <dd className="erp-money">
+                {effectivePct}% ({effectiveAmount.toLocaleString(locale)}đ)
+              </dd>
+            </div>
+          </dl>
+        </div>
         {form.success && (
           <p role="status" className="ww-success">
             {form.success}

@@ -1,4 +1,5 @@
 "use client";
+import { useEffect, useState } from "react";
 import { ErpHeading } from "@/components/admin/ErpUi";
 import { Button } from "@/components/ui/Button";
 import { DatePickerInput } from "@/components/ui/DatePickerInput";
@@ -10,6 +11,7 @@ export function OrderFiltersBar({
   label,
   status,
   q,
+  overdueEta,
   from,
   to,
   selectedIds,
@@ -42,6 +44,20 @@ export function OrderFiltersBar({
   | "handleExportCsv"
   | "savedViews"
 >) {
+  const [qDraft, setQDraft] = useState(q);
+  useEffect(() => {
+    setQDraft(q);
+  }, [q]);
+  useEffect(() => {
+    if (qDraft === q) return;
+    const timer = window.setTimeout(() => {
+      updateParams({ q: qDraft.trim() || null });
+    }, 240);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qDraft]);
+  const hasFilters = Boolean(status || q || overdueEta || from || to);
+
   return (
     <>
       <ErpHeading title={copy("erp331")}>
@@ -94,8 +110,8 @@ export function OrderFiltersBar({
             className="ww-input"
             placeholder={copy("erp30")}
             maxLength={255}
-            value={q}
-            onChange={(e) => updateParams({ q: e.target.value || null })}
+            value={qDraft}
+            onChange={(e) => setQDraft(e.target.value)}
           />
         </label>
         <div className="ww-field">
@@ -121,6 +137,18 @@ export function OrderFiltersBar({
         <Button variant="secondary" onClick={resource.retry}>
           {copy("erp334")}
         </Button>
+        {hasFilters && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setQDraft("");
+              updateParams({ status: null, q: null, overdueEta: null, from: null, to: null });
+            }}
+          >
+            {copy("erpInvClearFilters")}
+          </Button>
+        )}
       </div>
       {!admin && selectedIds.size > 0 && (
         <div

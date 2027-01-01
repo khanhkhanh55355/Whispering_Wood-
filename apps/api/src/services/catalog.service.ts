@@ -60,14 +60,7 @@ export function productView(product: ProductWithRelations, locale: Locale = 'vi'
       .map((v) => ({ ...v, stockMode: stockMode(v), ...variantPrice(v) })),
     tags: product.tags.map(({ tag }) => ({
       ...tag,
-      name:
-        (locale === 'en'
-          ? tag.nameEn
-          : locale === 'zh'
-            ? tag.nameZh
-            : locale === 'ko'
-              ? tag.nameKo
-              : tag.nameVi) || tag.nameVi,
+      name: (locale === 'en' ? tag.nameEn : tag.nameVi) || tag.nameVi,
     })),
   };
 }

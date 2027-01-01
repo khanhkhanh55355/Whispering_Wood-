@@ -1,5 +1,5 @@
 import type { Locale, Vnd } from '@/types/common.types';
-const intlLocale: Record<Locale, string> = { vi: 'vi-VN', en: 'en-GB', zh: 'zh-CN', ko: 'ko-KR' };
+const intlLocale: Record<Locale, string> = { vi: 'vi-VN', en: 'en-GB' };
 /** Render monetary output inside an element with className="tabular-nums". */
 export function formatMoney(value: Vnd, locale: Locale = 'vi') {
   if (!Number.isSafeInteger(value)) throw new RangeError('VNĐ phải là số nguyên an toàn.');

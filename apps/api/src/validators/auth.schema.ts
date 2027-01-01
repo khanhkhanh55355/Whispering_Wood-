@@ -17,7 +17,7 @@ export const phoneSchema = z
   .string()
   .trim()
   .regex(/^0[35789][0-9]{8}$/);
-export const localeSchema = z.enum(['vi', 'en', 'zh', 'ko']);
+export const localeSchema = z.enum(['vi', 'en']);
 const text = z.string().trim().min(1).max(255);
 const MIN_BIRTHDAY = new Date('1900-01-01T00:00:00.000Z');
 const birthday = z

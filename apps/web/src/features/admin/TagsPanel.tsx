@@ -31,7 +31,13 @@ export function TagsPanel() {
   const [editing, setEditing] = useState<Tag | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [search, setSearch] = useState("");
   const list = useResource(allTags, `admin-tags:${revision}`);
+  const filteredTags = (list.data ?? []).filter((tag) => {
+    const term = search.trim().toLowerCase();
+    if (!term) return true;
+    return `${tag.nameVi} ${tag.slug}`.toLowerCase().includes(term);
+  });
 
   const resetForm = () => {
     setEditing(null);
@@ -60,6 +66,19 @@ export function TagsPanel() {
         )}
       </div>
 
+      <div className="erp-actions erp-filter-bar">
+        <label className="erp-filter-search">
+          {t("erp29")}
+          <input
+            type="search"
+            className="ww-input"
+            placeholder={t("erpTagSearchPlaceholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </label>
+      </div>
+
       <ErpState loading={list.loading} error={list.error} retry={list.retry} />
 
       {list.data && (
@@ -72,7 +91,7 @@ export function TagsPanel() {
               </tr>
             </thead>
             <tbody>
-              {list.data.map((tag) => (
+              {filteredTags.map((tag) => (
                 <tr key={tag.id}>
                   <td>{tag.nameVi}</td>
                   <td>
@@ -91,7 +110,7 @@ export function TagsPanel() {
               ))}
             </tbody>
           </table>
-          {!list.data.length && <p className="erp-panel">{t("erpTagsEmpty")}</p>}
+          {!filteredTags.length && <p className="erp-panel">{t("erpTagsEmpty")}</p>}
         </div>
       )}
 
@@ -115,8 +134,6 @@ export function TagsPanel() {
               slug,
               nameVi,
               nameEn: null,
-              nameZh: null,
-              nameKo: null,
             };
             if (editing) await adminApi.updateTag(editing.id, body);
             else await adminApi.createTag(body);

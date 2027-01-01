@@ -103,7 +103,7 @@ test('concurrent GETs coalesce, resolved reads refresh and mutations isolate pen
 
 test('checkout and lookup errors retain their distinct recovery messages in every locale', () => {
   const { errorText, translate } = load('src/lib/i18n.ts');
-  for (const locale of ['vi','en','zh','ko']) {
+  for (const locale of ['vi','en']) {
     for (const [code,key] of [['DISCOUNT_LIMIT_NOT_CONFIGURED','discountUnavailable'], ['INSUFFICIENT_POINTS','pointsInsufficient'], ['VOUCHER_INVALID_OR_EXPIRED','voucherInvalid'], ['ORDER_LOOKUP_NOT_FOUND','orderLookupNotFound']]) {
       assert.equal(errorText(locale, new client.AppError(code,'server message',400)), translate(locale,key));
       assert.notEqual(errorText(locale, new client.AppError(code,'server message',400)), translate(locale,'voucherBody'));
@@ -162,14 +162,14 @@ test('ticket window keeps the original completion deadline through refund and fa
 });
 test('locale parity, Vietnamese fallback, integer money and Vietnam timezone', () => {
   const { getDictionary, resolveLocale, localizedContent, localeCodes } = load('src/lib/i18n.ts'); const base = Object.keys(getDictionary('vi').ui).sort();
-  for (const locale of ['vi', 'en', 'zh', 'ko']) { const dict = getDictionary(locale); assert.deepEqual(Object.keys(dict.ui).sort(), base); assert.ok(Object.values(dict.ui).every(value => value && !value.includes('??'))); }
-  assert.deepEqual(localeCodes, { vi: 'VN', en: 'EN', zh: 'ZH', ko: 'KO' });
+  for (const locale of ['vi', 'en']) { const dict = getDictionary(locale); assert.deepEqual(Object.keys(dict.ui).sort(), base); assert.ok(Object.values(dict.ui).every(value => value && !value.includes('??'))); }
+  assert.deepEqual(localeCodes, { vi: 'VN', en: 'EN' });
   const { resolveCategoryItem, resolveCategoryMessageKey } = load('src/features/catalog/categoryNav.ts');
   assert.equal(resolveCategoryItem('oracle')?.code, 'ORACLE');
   assert.equal(resolveCategoryItem('ACCESSORY')?.slug, 'phu-kien');
   assert.equal(resolveCategoryMessageKey('phu-kien'), 'ACCESSORY');
   assert.equal(resolveCategoryMessageKey('unknown'), null);
-  assert.equal(resolveLocale('ja'), 'vi'); assert.equal(localizedContent({ vi: 'Gốc' }, 'ko'), 'Gốc');
+  assert.equal(resolveLocale('ja'), 'vi'); assert.equal(localizedContent({ vi: 'Gốc' }, 'en'), 'Gốc');
   const { formatMoney, formatDate } = load('src/lib/format.ts'); assert.match(formatMoney(3000000000), /VNĐ$/); assert.throws(() => formatMoney(1.5), RangeError); assert.throws(() => formatMoney(NaN), RangeError);
   assert.match(formatDate('2026-12-01T20:00:00Z', 'en'), /2 Dec 2026/);
 });

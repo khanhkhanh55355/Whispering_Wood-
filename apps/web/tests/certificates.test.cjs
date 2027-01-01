@@ -105,13 +105,12 @@ test('activeCertificates filters inactive records and sorts by sortOrder ascendi
   assert.deepEqual(certs.activeCertificates(undefined), []);
 });
 
-test('resolveCertificateText and formatCertificateDate handle all 4 locales cleanly', () => {
+test('resolveCertificateText and formatCertificateDate handle both locales cleanly', () => {
   const cert = {
     title: 'Chứng nhận chính thức',
     description: 'Ủy quyền phân phối tại Việt Nam',
     translations: {
       en: { title: 'Official Certificate', description: 'Authorized in Vietnam' },
-      zh: { title: '官方合作证书' },
     },
   };
   assert.deepEqual(certs.resolveCertificateText(cert, 'vi'), {
@@ -121,14 +120,6 @@ test('resolveCertificateText and formatCertificateDate handle all 4 locales clea
   assert.deepEqual(certs.resolveCertificateText(cert, 'en'), {
     title: 'Official Certificate',
     description: 'Authorized in Vietnam',
-  });
-  assert.deepEqual(certs.resolveCertificateText(cert, 'zh'), {
-    title: '官方合作证书',
-    description: 'Ủy quyền phân phối tại Việt Nam',
-  });
-  assert.deepEqual(certs.resolveCertificateText(cert, 'ko'), {
-    title: 'Chứng nhận chính thức',
-    description: 'Ủy quyền phân phối tại Việt Nam',
   });
 
   assert.equal(certs.extractIsoDatePart('2026-05-15T00:00:00.000Z'), '2026-05-15');
@@ -154,8 +145,8 @@ test('computeWatermarkLayout scales landscape and portrait images cleanly and lo
   assert.equal(small.height, 700);
 });
 
-test('certificate i18n keys stay synchronized across vi, en, zh, ko', () => {
-  const locales = ['vi', 'en', 'zh', 'ko'];
+test('certificate i18n keys stay synchronized across vi and en', () => {
+  const locales = ['vi', 'en'];
   const dicts = Object.fromEntries(
     locales.map((loc) => [
       loc,

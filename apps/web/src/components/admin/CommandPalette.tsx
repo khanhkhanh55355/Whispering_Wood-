@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { Plus, Search, X } from "lucide-react";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
 import { adminApi } from "@/lib/api/admin.api";
 import { staffApi } from "@/lib/api/staff.api";
@@ -17,6 +17,11 @@ interface CmdProduct {
   sku?: string;
 }
 
+interface CmdEntry {
+  key: string;
+  href: string;
+}
+
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t: copy, locale } = useLocale();
   const { user } = useAccount();
@@ -26,21 +31,31 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [products, setProducts] = useState<CmdProduct[]>([]);
   const [customers, setCustomers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
 
   const isAdmin = user?.role === "ADMIN";
 
   const pages = useMemo(() => {
     const all = [
-      { label: copy("erp8"), href: "/admin", adminOnly: false },
-      { label: copy("erp9"), href: "/admin/don-hang", adminOnly: false },
-      { label: copy("erp10"), href: "/admin/ho-tro", adminOnly: false },
-      { label: copy("erp11"), href: "/admin/san-pham", adminOnly: false },
-      { label: copy("erp12"), href: "/admin/khuyen-mai", adminOnly: true },
-      { label: copy("erp13"), href: "/admin/doi-soat", adminOnly: true },
-      { label: copy("erpAccountsNav"), href: "/admin/tai-khoan", adminOnly: true },
-      { label: copy("erp14"), href: "/admin/cai-dat", adminOnly: true },
+      { label: copy("erp8"), href: "/admin", adminOnly: false, staffOnly: false },
+      { label: copy("erp9"), href: "/admin/don-hang", adminOnly: false, staffOnly: false },
+      { label: copy("erp10"), href: "/admin/ho-tro", adminOnly: false, staffOnly: true },
+      { label: copy("erp11"), href: "/admin/san-pham", adminOnly: false, staffOnly: false },
+      { label: copy("erp12"), href: "/admin/khuyen-mai", adminOnly: true, staffOnly: false },
+      { label: copy("erp13"), href: "/admin/doi-soat", adminOnly: true, staffOnly: false },
+      { label: copy("erpAccountsNav"), href: "/admin/tai-khoan", adminOnly: true, staffOnly: false },
+      { label: copy("erp14"), href: "/admin/cai-dat", adminOnly: true, staffOnly: false },
     ];
-    return all.filter((item) => isAdmin || !item.adminOnly);
+    return all.filter((item) => (isAdmin ? !item.staffOnly : !item.adminOnly));
+  }, [copy, isAdmin]);
+
+  const quickActions = useMemo(() => {
+    if (!isAdmin) return [];
+    return [
+      { label: copy("erpCmdNewProduct"), href: "/admin/san-pham?edit=new" },
+      { label: copy("erpCmdNewVoucher"), href: "/admin/khuyen-mai?new=1" },
+      { label: copy("erpCmdOpenReconcile"), href: "/admin/doi-soat" },
+    ];
   }, [copy, isAdmin]);
 
   useEffect(() => {
@@ -49,6 +64,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       setOrders([]);
       setProducts([]);
       setCustomers([]);
+      setActiveIndex(0);
       return;
     }
     const onKey = (e: KeyboardEvent) => {
@@ -61,6 +77,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => {
     if (!open || !user) return;
     const term = query.trim();
+    setActiveIndex(0);
     if (term.length < 2) {
       setOrders([]);
       setProducts([]);
@@ -71,7 +88,6 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     let active = true;
     setLoading(true);
     const timer = window.setTimeout(() => {
-      const lower = term.toLowerCase();
       const tasks: Promise<void>[] = [
         (isAdmin ? adminApi.orders({ q: term, limit: 5 }) : staffApi.orders({ q: term, limit: 5 }))
           .then((res) => {
@@ -96,13 +112,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               if (active) setProducts([]);
             }),
           adminApi.customers
-            .list({ limit: 50 })
+            .list({ q: term, limit: 5 })
             .then((res) => {
-              if (!active) return;
-              const matched = res.data
-                .filter((u) => [u.fullName, u.email, u.phone ?? ""].join(" ").toLowerCase().includes(lower))
-                .slice(0, 5);
-              setCustomers(matched);
+              if (active) setCustomers(res.data.slice(0, 5));
             })
             .catch(() => {
               if (active) setCustomers([]);
@@ -131,11 +143,39 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     };
   }, [open, query, user, isAdmin]);
 
+  const lower = query.trim().toLowerCase();
+  const filteredPages = useMemo(
+    () => (lower ? pages.filter((p) => p.label.toLowerCase().includes(lower) || p.href.includes(lower)) : pages),
+    [lower, pages],
+  );
+  const filteredActions = useMemo(
+    () => (lower ? quickActions.filter((a) => a.label.toLowerCase().includes(lower)) : quickActions),
+    [lower, quickActions],
+  );
+
+  const flatEntries = useMemo<CmdEntry[]>(() => {
+    const list: CmdEntry[] = [];
+    for (const a of filteredActions) list.push({ key: `act:${a.href}`, href: a.href });
+    for (const p of filteredPages) list.push({ key: `page:${p.href}`, href: p.href });
+    for (const o of orders) list.push({ key: `ord:${o.id}`, href: `/admin/don-hang?q=${encodeURIComponent(o.orderCode)}` });
+    for (const p of products) {
+      list.push({
+        key: `prod:${p.id}`,
+        href: isAdmin
+          ? `/admin/san-pham?edit=${encodeURIComponent(p.id)}`
+          : `/admin/san-pham?q=${encodeURIComponent(p.sku ?? p.titleVi)}`,
+      });
+    }
+    for (const u of customers) {
+      list.push({ key: `cust:${u.id}`, href: `/admin/tai-khoan?q=${encodeURIComponent(u.email)}` });
+    }
+    return list;
+  }, [filteredActions, filteredPages, orders, products, customers, isAdmin]);
+
   if (!open) return null;
 
-  const lower = query.trim().toLowerCase();
-  const filteredPages = lower ? pages.filter((p) => p.label.toLowerCase().includes(lower) || p.href.includes(lower)) : pages;
-  const hasAny = filteredPages.length > 0 || orders.length > 0 || products.length > 0 || customers.length > 0;
+  const hasAny = flatEntries.length > 0;
+  const indexByKey = new Map(flatEntries.map((entry, idx) => [entry.key, idx]));
 
   const go = (href: string) => {
     onClose();
@@ -153,6 +193,20 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             className="erp-cmd-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (!flatEntries.length) return;
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                setActiveIndex((prev) => (prev + 1) % flatEntries.length);
+              } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                setActiveIndex((prev) => (prev - 1 + flatEntries.length) % flatEntries.length);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const target = flatEntries[activeIndex] ?? flatEntries[0];
+                if (target) go(target.href);
+              }
+            }}
             placeholder={copy("erpCmdPlaceholder")}
             aria-label={copy("erpCmdOpen")}
           />
@@ -164,68 +218,126 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         <div className="erp-cmd-results">
           {loading && <p className="ww-muted erp-cmd-note">{copy("loading")}</p>}
 
+          {filteredActions.length > 0 && (
+            <div className="erp-cmd-group">
+              <p className="erp-cmd-group-title">{copy("erpCmdQuickActions")}</p>
+              {filteredActions.map((a) => {
+                const idx = indexByKey.get(`act:${a.href}`) ?? -1;
+                return (
+                  <button
+                    key={a.href}
+                    type="button"
+                    className="erp-cmd-item"
+                    data-active={idx === activeIndex ? "true" : undefined}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(a.href)}
+                  >
+                    <span className="erp-actions">
+                      <Plus size={14} aria-hidden="true" />
+                      <span>{a.label}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {filteredPages.length > 0 && (
             <div className="erp-cmd-group">
               <p className="erp-cmd-group-title">{copy("erpCmdPages")}</p>
-              {filteredPages.map((p) => (
-                <button key={p.href} type="button" className="erp-cmd-item" onClick={() => go(p.href)}>
-                  <span>{p.label}</span>
-                </button>
-              ))}
+              {filteredPages.map((p) => {
+                const idx = indexByKey.get(`page:${p.href}`) ?? -1;
+                return (
+                  <button
+                    key={p.href}
+                    type="button"
+                    className="erp-cmd-item"
+                    data-active={idx === activeIndex ? "true" : undefined}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(p.href)}
+                  >
+                    <span>{p.label}</span>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {orders.length > 0 && (
             <div className="erp-cmd-group">
               <p className="erp-cmd-group-title">{copy("erpCmdOrders")}</p>
-              {orders.map((o) => (
-                <button
-                  key={o.id}
-                  type="button"
-                  className="erp-cmd-item"
-                  onClick={() => go(`/admin/don-hang?q=${encodeURIComponent(o.orderCode)}`)}
-                >
-                  <span className="tabular-nums">
-                    <strong>{o.orderCode}</strong> · {o.customerName}
-                  </span>
-                  <small className="erp-money">{o.finalAmount.toLocaleString(locale)}đ</small>
-                </button>
-              ))}
+              {orders.map((o) => {
+                const idx = indexByKey.get(`ord:${o.id}`) ?? -1;
+                return (
+                  <button
+                    key={o.id}
+                    type="button"
+                    className="erp-cmd-item"
+                    data-active={idx === activeIndex ? "true" : undefined}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(`/admin/don-hang?q=${encodeURIComponent(o.orderCode)}`)}
+                  >
+                    <span className="tabular-nums">
+                      <strong>{o.orderCode}</strong> · {o.customerName}
+                    </span>
+                    <small className="erp-money">{o.finalAmount.toLocaleString(locale)}đ</small>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {products.length > 0 && (
             <div className="erp-cmd-group">
               <p className="erp-cmd-group-title">{copy("erpCmdProducts")}</p>
-              {products.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  className="erp-cmd-item"
-                  onClick={() =>
-                    go(isAdmin ? `/admin/san-pham?edit=${encodeURIComponent(p.id)}` : "/admin/san-pham")
-                  }
-                >
-                  <span>{locale === "vi" ? p.titleVi : p.titleEn || p.titleVi}</span>
-                  {p.sku && <small className="ww-muted tabular-nums">{p.sku}</small>}
-                </button>
-              ))}
+              {products.map((p) => {
+                const idx = indexByKey.get(`prod:${p.id}`) ?? -1;
+                const href = isAdmin
+                  ? `/admin/san-pham?edit=${encodeURIComponent(p.id)}`
+                  : `/admin/san-pham?q=${encodeURIComponent(p.sku ?? p.titleVi)}`;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className="erp-cmd-item"
+                    data-active={idx === activeIndex ? "true" : undefined}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(href)}
+                  >
+                    <span>{locale === "vi" ? p.titleVi : p.titleEn || p.titleVi}</span>
+                    {p.sku && <small className="ww-muted tabular-nums">{p.sku}</small>}
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {customers.length > 0 && (
             <div className="erp-cmd-group">
               <p className="erp-cmd-group-title">{copy("erpCmdCustomers")}</p>
-              {customers.map((u) => (
-                <button key={u.id} type="button" className="erp-cmd-item" onClick={() => go("/admin/tai-khoan")}>
-                  <span>{u.fullName}</span>
-                  <small className="ww-muted">{u.email}</small>
-                </button>
-              ))}
+              {customers.map((u) => {
+                const idx = indexByKey.get(`cust:${u.id}`) ?? -1;
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    className="erp-cmd-item"
+                    data-active={idx === activeIndex ? "true" : undefined}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => go(`/admin/tai-khoan?q=${encodeURIComponent(u.email)}`)}
+                  >
+                    <span>{u.fullName}</span>
+                    <small className="ww-muted">{u.email}</small>
+                  </button>
+                );
+              })}
             </div>
           )}
 
           {!loading && !hasAny && <p className="ww-muted erp-cmd-note">{copy("erpCmdEmpty")}</p>}
+        </div>
+        <div className="erp-cmd-foot">
+          <small className="ww-muted">{copy("erpCmdKeyHint")}</small>
         </div>
       </div>
     </div>

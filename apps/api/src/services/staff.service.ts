@@ -473,15 +473,37 @@ export async function delayEta(id: string, input: z.infer<typeof etaSchema>, act
 }
 export async function inventory(query: z.infer<typeof staffInventoryQuery>) {
   const now = new Date();
-  const where: Prisma.ProductVariantWhereInput = query.q
-    ? {
-        OR: [
-          { sku: { contains: query.q, mode: 'insensitive' } },
-          { nameVi: { contains: query.q, mode: 'insensitive' } },
-          { product: { titleVi: { contains: query.q, mode: 'insensitive' } } },
-        ],
-      }
-    : {};
+  const andConditions: Prisma.ProductVariantWhereInput[] = [];
+  if (query.q) {
+    andConditions.push({
+      OR: [
+        { sku: { contains: query.q, mode: 'insensitive' } },
+        { nameVi: { contains: query.q, mode: 'insensitive' } },
+        { product: { titleVi: { contains: query.q, mode: 'insensitive' } } },
+        { product: { titleEn: { contains: query.q, mode: 'insensitive' } } },
+      ],
+    });
+  }
+  if (query.stockMode === 'IN_STOCK') {
+    andConditions.push({ isActive: true, isPreOrder: false, stockQuantity: { gt: 0 } });
+  } else if (query.stockMode === 'PRE_ORDER') {
+    andConditions.push({ isActive: true, isPreOrder: true });
+  } else if (query.stockMode === 'ORDER') {
+    andConditions.push({
+      isActive: true,
+      isPreOrder: false,
+      stockQuantity: { lte: 0 },
+      allowOrder: true,
+    });
+  } else if (query.stockMode === 'OUT_OF_STOCK') {
+    andConditions.push({
+      OR: [
+        { isActive: false },
+        { isPreOrder: false, stockQuantity: { lte: 0 }, allowOrder: false },
+      ],
+    });
+  }
+  const where: Prisma.ProductVariantWhereInput = andConditions.length ? { AND: andConditions } : {};
   const [rows, total] = await prisma.$transaction([
     prisma.productVariant.findMany({
       where,
@@ -495,12 +517,27 @@ export async function inventory(query: z.infer<typeof staffInventoryQuery>) {
         saleStartAt: true,
         saleEndAt: true,
         stockQuantity: true,
+        lowStockThreshold: true,
         allowOrder: true,
         isPreOrder: true,
         isActive: true,
         etaText: true,
         etaDate: true,
-        product: { select: { id: true, titleVi: true, titleEn: true } },
+        product: {
+          select: {
+            id: true,
+            slug: true,
+            titleVi: true,
+            titleEn: true,
+            isPublished: true,
+            media: {
+              where: { mediaType: 'IMAGE' },
+              orderBy: { sortOrder: 'asc' },
+              take: 3,
+              select: { url: true, role: true },
+            },
+          },
+        },
       },
       orderBy: { sku: 'asc' },
       skip: (query.page - 1) * query.limit,
@@ -509,7 +546,23 @@ export async function inventory(query: z.infer<typeof staffInventoryQuery>) {
     prisma.productVariant.count({ where }),
   ]);
   return {
-    data: rows.map((row) => ({ ...row, ...variantPrice(row, now), stockMode: stockMode(row) })),
+    data: rows.map((row) => {
+      const cover =
+        row.product.media.find((m) => m.role === 'COVER')?.url ?? row.product.media[0]?.url ?? null;
+      return {
+        ...row,
+        product: {
+          id: row.product.id,
+          slug: row.product.slug,
+          titleVi: row.product.titleVi,
+          titleEn: row.product.titleEn,
+          isPublished: row.product.isPublished,
+          coverUrl: cover,
+        },
+        ...variantPrice(row, now),
+        stockMode: stockMode(row),
+      };
+    }),
     meta: { page: query.page, limit: query.limit, total },
   };
 }

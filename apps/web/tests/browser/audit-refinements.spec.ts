@@ -41,7 +41,7 @@ async function fixture(page: Page, options: { member?: boolean; staff?: boolean;
 for (const submit of ['button', 'Enter'] as const) {
   test(`header search submits a trimmed query using ${submit} in every locale`, async ({ page }) => {
     await fixture(page);
-    for (const locale of ['vi', 'en', 'zh', 'ko']) {
+    for (const locale of ['vi', 'en']) {
       await page.goto('/');
       await page.locator('header select').selectOption(locale);
       await page.locator('[aria-controls="store-search"]').click();

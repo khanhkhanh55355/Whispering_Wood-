@@ -17,7 +17,7 @@ type MockBanner = {
   id: string;
   title: string;
   description: string | null;
-  translations: Partial<Record<'en' | 'zh' | 'ko', { title?: string; description?: string }>> | null;
+  translations: Partial<Record<'en', { title?: string; description?: string }>> | null;
   imageUrl: string;
   mobileUrl: string | null;
   linkUrl: string | null;
@@ -131,14 +131,13 @@ test('Storefront Hero carousel switches slides, translates with Vietnamese fallb
   await expect(page.locator('.ww-hero h1')).toHaveText('Bộ Sưu Tập Trăng Khuyết');
   await expect(page.locator('.ww-hero-image')).toHaveAttribute('src', bannerImageB);
 
-  // Switch back to slide 1 and test English translation + Korean fallback to Vietnamese
+  // Switch back to slide 1 and test English translation + switch back to Vietnamese
   await page.getByRole('button', { name: 'Slide 1', exact: true }).click();
   await page.locator('header select').selectOption('en');
   await expect(page.locator('.ww-hero h1')).toHaveText('Moonlit Whispering Woods');
   await expect(page.locator('.ww-hero .ww-hero-desc')).toHaveText('Explore authentic Tarot editions beneath moonlight.');
-  await page.locator('header select').selectOption('ko');
-  await expect(page.locator('.ww-hero h1')).toHaveText('Rừng Đêm Ánh Trăng');
   await page.locator('header select').selectOption('vi');
+  await expect(page.locator('.ww-hero h1')).toHaveText('Rừng Đêm Ánh Trăng');
 
   // Category archways: TAROT has photo + scrim, ORACLE falls back to SVG icon
   const tarotPortal = page.locator('.ww-portal').nth(0);

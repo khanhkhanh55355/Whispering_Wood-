@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { ExternalLink } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import { adminApi } from '@/lib/api/admin.api';
 import { useAdminResource } from '../useAdmin';
@@ -117,6 +118,7 @@ export function NewsEditor({
                 <tr>
                   <th>{copy('erpNewsPostTitle')}</th>
                   <th>{copy('erpNewsType')}</th>
+                  <th>{copy('erpNewsLocalesCol')}</th>
                   <th>{copy('erp74')}</th>
                   <th>{copy('newsPublishedAt')}</th>
                   <th>{copy('erp75')}</th>
@@ -126,6 +128,8 @@ export function NewsEditor({
                 {rows.map((post) => {
                   const viTitle =
                     post.translations.find((t) => t.locale === 'vi')?.title ?? post.slug;
+                  const hasVi = post.translations.some((t) => t.locale === 'vi' && t.title.trim());
+                  const hasEn = post.translations.some((t) => t.locale === 'en' && t.title.trim());
                   return (
                     <tr key={post.id}>
                       <td>
@@ -147,6 +151,12 @@ export function NewsEditor({
                       </td>
                       <td>{copy(postTypeMessageKey(post.type))}</td>
                       <td>
+                        <div className="erp-actions">
+                          <StatusBadge tone={hasVi ? 'celestial' : 'neutral'}>VI</StatusBadge>
+                          <StatusBadge tone={hasEn ? 'celestial' : 'neutral'}>EN</StatusBadge>
+                        </div>
+                      </td>
+                      <td>
                         <StatusBadge tone={postStatusTone(post.status)}>
                           {copy(postStatusMessageKey(post.status))}
                         </StatusBadge>
@@ -163,12 +173,25 @@ export function NewsEditor({
                             {copy('erp187')}
                           </Button>
                           {post.status === 'PUBLISHED' && (
-                            <Button
-                              variant="secondary"
-                              onClick={() => onPromoteToHero(post.id)}
-                            >
-                              {copy('erpNewsSendToHero')}
-                            </Button>
+                            <>
+                              <Button
+                                variant="secondary"
+                                onClick={() => onPromoteToHero(post.id)}
+                              >
+                                {copy('erpNewsSendToHero')}
+                              </Button>
+                              <a
+                                className="ww-button erp-icon-link"
+                                data-variant="secondary"
+                                href={`/tin-tuc/${post.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={copy('erpNewsViewLive')}
+                                aria-label={`${copy('erpNewsViewLive')}: ${viTitle}`}
+                              >
+                                <ExternalLink size={13} aria-hidden="true" />
+                              </a>
+                            </>
                           )}
                         </div>
                       </td>

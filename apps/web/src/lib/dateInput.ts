@@ -372,10 +372,6 @@ export function weekdayShortLabels(locale: Locale): readonly string[] {
   switch (locale) {
     case 'vi':
       return ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-    case 'zh':
-      return ['一', '二', '三', '四', '五', '六', '日'];
-    case 'ko':
-      return ['월', '화', '수', '목', '금', '토', '일'];
     case 'en':
     default:
       return ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
@@ -385,12 +381,6 @@ export function weekdayShortLabels(locale: Locale): readonly string[] {
 export function monthShortLabels(locale: Locale): readonly string[] {
   if (locale === 'vi') {
     return Array.from({ length: 12 }, (_, idx) => `Thg ${idx + 1}`);
-  }
-  if (locale === 'zh') {
-    return Array.from({ length: 12 }, (_, idx) => `${idx + 1}月`);
-  }
-  if (locale === 'ko') {
-    return Array.from({ length: 12 }, (_, idx) => `${idx + 1}월`);
   }
   return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 }

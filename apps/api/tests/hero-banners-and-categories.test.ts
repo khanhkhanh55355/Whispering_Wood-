@@ -77,8 +77,6 @@ describe('Hero banners, category archways and scoped media signing', () => {
         description: 'Mô tả tiếng Việt cho slide 2',
         translations: {
           en: { title: 'Second Slide', description: 'English description' },
-          zh: { title: '第二张幻灯片' },
-          ko: { title: '', description: '' },
         },
         imageUrl: 'https://res.cloudinary.com/demo/image/upload/hero-2.webp',
         mobileUrl: 'https://res.cloudinary.com/demo/image/upload/hero-2-mobile.webp',
@@ -91,7 +89,6 @@ describe('Hero banners, category archways and scoped media signing', () => {
     expect(first.body.data.description).toBe('Mô tả tiếng Việt cho slide 2');
     expect(first.body.data.translations).toEqual({
       en: { title: 'Second Slide', description: 'English description' },
-      zh: { title: '第二张幻灯片' },
     });
 
     const second = await request(app)
@@ -100,7 +97,7 @@ describe('Hero banners, category archways and scoped media signing', () => {
       .send({
         title: `Slide Một ${suffix}`,
         description: 'Mô tả slide đầu tiên',
-        translations: { ko: { title: '첫 번째 슬라이드', description: '한국어 설명' } },
+        translations: { en: { title: 'First Slide', description: 'English first description' } },
         imageUrl: 'https://res.cloudinary.com/demo/image/upload/hero-1.webp',
         sortOrder: 10,
         isActive: true,
@@ -134,7 +131,7 @@ describe('Hero banners, category archways and scoped media signing', () => {
     expect(ours.map((b) => b.id)).toEqual([second.body.data.id, first.body.data.id]);
     expect(ours[0]?.description).toBe('Mô tả slide đầu tiên');
     expect(ours[0]?.translations).toEqual({
-      ko: { title: '첫 번째 슬라이드', description: '한국어 설명' },
+      en: { title: 'First Slide', description: 'English first description' },
     });
 
     // Patch banner description & clear translations

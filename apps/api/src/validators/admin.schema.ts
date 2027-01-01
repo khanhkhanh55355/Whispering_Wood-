@@ -79,6 +79,46 @@ export const adminOrderQuery = paginationSchema
     path: ['to'],
     message: 'Đến ngày phải sau hoặc bằng Từ ngày.',
   });
+export const adminAccountsQuery = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+  q: z.string().trim().max(255).optional(),
+  tier: z.enum(['STANDARD', 'VIP']).optional(),
+  status: z.enum(['ACTIVE', 'SUSPENDED', 'PENDING_DELETION']).optional(),
+  totp: z.enum(['ENABLED', 'DISABLED']).optional(),
+});
+export const adminAuditLogsQuery = catalogPagination
+  .extend({
+    q: z.string().trim().max(255).optional(),
+    action: z.string().trim().max(100).optional(),
+    entityType: z.string().trim().max(100).optional(),
+    actorRole: z.enum(['ADMIN', 'STAFF', 'MEMBER']).optional(),
+    from: z.string().date().optional(),
+    to: z.string().date().optional(),
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    path: ['to'],
+    message: 'Đến ngày phải sau hoặc bằng Từ ngày.',
+  });
+export const adminJournalQuery = z
+  .object({
+    page: z.coerce.number().int().positive().default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(24),
+    q: z.string().trim().max(255).optional(),
+    from: z.string().date().optional(),
+    to: z.string().date().optional(),
+  })
+  .refine((v) => !v.from || !v.to || v.from <= v.to, {
+    path: ['to'],
+    message: 'Đến ngày phải sau hoặc bằng Từ ngày.',
+  });
+export const adminReviewsQuery = catalogPagination.extend({
+  q: z.string().trim().max(255).optional(),
+  rating: z.coerce.number().int().min(1).max(5).optional(),
+  isVisible: z
+    .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+    .optional(),
+});
 export const accountCreateSchema = registerSchema.extend({
   role: z.enum(['STAFF', 'ADMIN']).optional(),
 });
@@ -213,7 +253,7 @@ export const productFields = z
   .strict();
 export const productCreateSchema = productFields.extend({
   variants: z.array(variantCreateSchema).max(100).optional(),
-  translations: z.array(productTranslationSchema).max(4).optional(),
+  translations: z.array(productTranslationSchema).max(2).optional(),
   media: z.array(mediaSchema).max(100).optional(),
   tagIds: z.array(z.string().uuid()).max(10).optional(),
 });
@@ -230,8 +270,6 @@ export const tagSchema = z
     slug,
     nameVi: text,
     nameEn: text.nullable().optional(),
-    nameZh: text.nullable().optional(),
-    nameKo: text.nullable().optional(),
   })
   .strict();
 export const tagPatchSchema = tagSchema.partial();
@@ -286,13 +324,11 @@ const bannerLocaleTranslationSchema = z
 const bannerTranslationsSchema = z
   .object({
     en: bannerLocaleTranslationSchema.optional(),
-    zh: bannerLocaleTranslationSchema.optional(),
-    ko: bannerLocaleTranslationSchema.optional(),
   })
   .strict()
   .transform((v) => {
-    const out: Partial<Record<'en' | 'zh' | 'ko', { title?: string; description?: string }>> = {};
-    for (const loc of ['en', 'zh', 'ko'] as const) if (v[loc]) out[loc] = v[loc];
+    const out: Partial<Record<'en', { title?: string; description?: string }>> = {};
+    if (v.en) out.en = v.en;
     return Object.keys(out).length ? out : null;
   });
 const bannerFields = z
@@ -404,7 +440,7 @@ export const policySchema = z
           .strict(),
       )
       .min(1)
-      .max(4),
+      .max(2),
   })
   .strict()
   .refine(
@@ -647,7 +683,7 @@ export const postTranslationSchema = z
 const postTranslationsArray = z
   .array(postTranslationSchema)
   .min(1)
-  .max(4)
+  .max(2)
   .refine(
     (rows) => new Set(rows.map((r) => r.locale)).size === rows.length,
     'Ngôn ngữ bài viết bị trùng.',

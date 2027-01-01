@@ -2983,3 +2983,179 @@
     width: calc(100vw - 32px);
   }
 }
+
+/* ERP Workspace Enhancements (Noctra Woods tokens only) */
+.erp-cmd-item[data-active="true"] {
+  background: var(--bg-elevated);
+  color: var(--accent-gold);
+}
+
+.erp-cmd-foot {
+  padding: 8px 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.erp-order-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 10px 12px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-elevated);
+}
+
+.erp-timeline-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.erp-timeline-dot {
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-surface);
+}
+
+.erp-timeline-step[data-done="true"] {
+  color: var(--text-primary);
+}
+
+.erp-timeline-step[data-done="true"] .erp-timeline-dot {
+  border-color: var(--accent-celestial);
+  background: var(--accent-celestial);
+}
+
+.erp-timeline-step[data-current="true"] {
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.erp-timeline-step[data-current="true"] .erp-timeline-dot {
+  border-color: var(--accent-gold);
+  background: var(--accent-gold);
+}
+
+.erp-usage-bar {
+  margin-top: 4px;
+  height: 4px;
+  width: 88px;
+  background: var(--border-subtle);
+  overflow: hidden;
+}
+
+.erp-usage-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent-gold);
+}
+
+.erp-voucher-code-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.erp-voucher-code-row > .ww-field {
+  flex: 1;
+}
+
+.erp-offer-preview {
+  background: var(--bg-elevated);
+}
+
+.erp-danger-zone {
+  border-color: var(--accent-error);
+  background: var(--bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.erp-danger-zone h4 {
+  margin: 0;
+  color: var(--accent-error);
+}
+
+.erp-review-stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-gold);
+  font-weight: 700;
+}
+
+.erp-review-comment {
+  margin: 0;
+  max-width: 420px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.erp-review-thumb {
+  width: 40px;
+  height: 40px;
+  display: inline-block;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.erp-review-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.erp-audit-diff {
+  margin: 8px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.erp-audit-diff-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.erp-audit-diff-row dt {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.erp-audit-diff-row dd {
+  margin: 0;
+  word-break: break-word;
+}
+
+.erp-diff-before {
+  color: var(--accent-rose);
+}
+
+.erp-diff-after {
+  color: var(--accent-celestial);
+}
+
+@media (max-width: 760px) {
+  .erp-order-timeline {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .erp-audit-diff-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .erp-voucher-code-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

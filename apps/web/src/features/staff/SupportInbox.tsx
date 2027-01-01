@@ -46,8 +46,12 @@ export function SupportInbox() {
     router.replace(qs ? `${path}?${qs}` : path, { scroll: false });
     setPage(1);
   };
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const initialConvId = params.get("id");
+  const [selectedId, setSelectedId] = useState<string | null>(initialConvId);
   const [selectedCache, setSelectedCache] = useState<StaffConversation | null>(null);
+  useEffect(() => {
+    if (initialConvId) setSelectedId(initialConvId);
+  }, [initialConvId]);
   const [quickFilter, setQuickFilter] = useState("");
   const list = useResource(
     () => staffApi.conversations({ page, type, status }),

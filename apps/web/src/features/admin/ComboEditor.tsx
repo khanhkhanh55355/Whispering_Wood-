@@ -1,10 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { ErpState, Pager, StatusBadge } from "@/components/admin/ErpUi";
+import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
+import { ErpTableFixture } from "@/components/ui/SkeletonFixtures";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -24,58 +27,147 @@ import type { Combo } from "@/types/catalog.types";
 export function ComboEditor() {
   const { t: copy, locale } = useLocale();
   const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
   const list = useAdminResource(
     () => adminApi.list("combos", { page }),
     `combos:${page}`,
   );
   const [selected, setSelected] = useState<Combo | "new" | null>(null);
+  const rows = (list.data?.data ?? []).filter((c) => {
+    const term = q.trim().toLowerCase();
+    if (!term) return true;
+    return [c.titleVi, c.titleEn ?? "", c.slug, ...c.items.map((i) => i.variant.sku)]
+      .join(" ")
+      .toLowerCase()
+      .includes(term);
+  });
   return (
     <section className="erp-form">
       <div className="erp-heading">
         <h2 className="text-2xl">{copy("erp111")}</h2>
         <Button onClick={() => setSelected("new")}>{copy("erp112")}</Button>
       </div>
-      <ErpState {...list} />
-      {list.data && (
-        <>
-          <div className="erp-table-wrap">
-            <table className="erp-table">
-              <thead>
-                <tr>
-                  <th>{copy("erp111")}</th>
-                  <th>{copy("erp113")}</th>
-                  <th>{copy("erp114")}</th>
-                  <th>{copy("erp75")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.data.map((c) => (
-                  <tr key={c.id}>
-                    <td>{c.titleVi}</td>
-                    <td className="erp-money tabular-nums">
-                      {c.comboPrice.toLocaleString(locale)}đ
-                    </td>
-                    <td>
-                      {c.items.map((i) => (
-                        <p key={i.id}>
-                          {i.variant.sku} × {i.quantity}
-                        </p>
-                      ))}
-                    </td>
-                    <td>
-                      <Button variant="secondary" onClick={() => setSelected(c)}>
-                        {copy("erp116")}
-                      </Button>
-                    </td>
+      <div className="erp-actions erp-filter-bar">
+        <label className="erp-filter-search">
+          {copy("erp29")}
+          <input
+            type="search"
+            className="ww-input"
+            placeholder={copy("erpComboSearch")}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+        </label>
+      </div>
+      <ErpState error={list.error} retry={list.retry} />
+      <BoneSkeleton
+        name="erp-combos-table"
+        surface="erp"
+        loading={list.loading}
+        fixture={<ErpTableFixture cols={5} rows={4} />}
+      >
+        {list.data && (
+          <>
+            <div className="erp-table-wrap">
+              <table className="erp-table">
+                <thead>
+                  <tr>
+                    <th>{copy("erp111")}</th>
+                    <th>{copy("erpComboStatusCol")}</th>
+                    <th>{copy("erp113")}</th>
+                    <th>{copy("erpComboRetailCol")}</th>
+                    <th>{copy("erp114")}</th>
+                    <th>{copy("erp75")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-            {!list.data.data.length && <p className="erp-panel">{copy("erp117")}</p>}
-          </div>
-          <Pager page={page} onPage={setPage} total={list.data.meta?.total ?? 0} />
-        </>
-      )}
+                </thead>
+                <tbody>
+                  {rows.map((c) => {
+                    const retail = c.items.reduce(
+                      (sum, i) => sum + i.variant.price * i.quantity,
+                      0,
+                    );
+                    const diff = retail - c.comboPrice;
+                    const pct = retail > 0 ? Math.round((Math.abs(diff) / retail) * 100) : 0;
+                    return (
+                      <tr key={c.id}>
+                        <td>
+                          <div className="erp-prod-cell">
+                            <div className="erp-prod-thumb" data-theme="dark">
+                              {c.coverUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img src={c.coverUrl} alt="" loading="lazy" />
+                              ) : (
+                                <span className="erp-prod-thumb-fallback" aria-hidden="true">✦</span>
+                              )}
+                            </div>
+                            <div className="erp-prod-meta">
+                              <strong>{c.titleVi}</strong>
+                              {c.titleEn && <small className="ww-muted">{c.titleEn}</small>}
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <StatusBadge tone={c.isPublished ? "celestial" : "gold"}>
+                            {c.isPublished ? copy("erp161") : copy("erp162")}
+                          </StatusBadge>
+                        </td>
+                        <td className="erp-money tabular-nums">
+                          {c.comboPrice.toLocaleString(locale)}đ
+                        </td>
+                        <td className="tabular-nums">
+                          {retail > 0 ? (
+                            <div className="erp-status-stack">
+                              <span className="ww-muted">{retail.toLocaleString(locale)}đ</span>
+                              {diff > 0 && (
+                                <StatusBadge tone="celestial">
+                                  -{pct}% (-{diff.toLocaleString(locale)}đ)
+                                </StatusBadge>
+                              )}
+                              {diff < 0 && (
+                                <StatusBadge tone="error">+{pct}%</StatusBadge>
+                              )}
+                            </div>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td>
+                          {c.items.map((i) => (
+                            <p key={i.id} className="tabular-nums">
+                              {i.variant.sku} × {i.quantity}
+                            </p>
+                          ))}
+                        </td>
+                        <td>
+                          <div className="erp-actions">
+                            <Button variant="secondary" onClick={() => setSelected(c)}>
+                              {copy("erp116")}
+                            </Button>
+                            {c.isPublished && (
+                              <a
+                                className="ww-button erp-icon-link"
+                                data-variant="secondary"
+                                href={`/combo/${c.slug}`}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={copy("erpInvViewShop")}
+                              >
+                                <ExternalLink size={13} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {!rows.length && <p className="erp-panel">{copy("erp117")}</p>}
+            </div>
+            <Pager page={page} onPage={setPage} total={list.data.meta?.total ?? 0} />
+          </>
+        )}
+      </BoneSkeleton>
       {selected && (
         <ComboForm
           key={selected === "new" ? "new" : selected.id}

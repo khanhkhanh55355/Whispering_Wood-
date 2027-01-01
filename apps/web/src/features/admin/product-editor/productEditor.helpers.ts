@@ -4,7 +4,7 @@ export type EditorTab = "general" | "variants" | "translations" | "media" | "tag
 
 export type TranslationDraft = { title: string; shortSummary: string; storyMarkdown: string };
 
-export const LOCALES: Locale[] = ["vi", "en", "zh", "ko"];
+export const LOCALES: Locale[] = ["vi", "en"];
 
 export function toMediaInput(items: C.ProductMedia[]): C.MediaInput[] {
   return items.map(({ mediaType, url, publicId, role, variantId }, index) => ({
@@ -31,16 +31,6 @@ export function buildTranslationDrafts(
       title: byLocale.get("en")?.title ?? "",
       shortSummary: byLocale.get("en")?.shortSummary ?? "",
       storyMarkdown: byLocale.get("en")?.storyMarkdown ?? "",
-    },
-    zh: {
-      title: byLocale.get("zh")?.title ?? "",
-      shortSummary: byLocale.get("zh")?.shortSummary ?? "",
-      storyMarkdown: byLocale.get("zh")?.storyMarkdown ?? "",
-    },
-    ko: {
-      title: byLocale.get("ko")?.title ?? "",
-      shortSummary: byLocale.get("ko")?.shortSummary ?? "",
-      storyMarkdown: byLocale.get("ko")?.storyMarkdown ?? "",
     },
   };
 }

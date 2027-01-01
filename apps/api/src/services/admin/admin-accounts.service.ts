@@ -1,6 +1,10 @@
 import { Prisma, type User, type Role } from '@prisma/client';
 import { z } from 'zod';
-import type { accountCreateSchema, accountPatchSchema } from '../../validators/admin.schema';
+import type {
+  accountCreateSchema,
+  accountPatchSchema,
+  adminAccountsQuery,
+} from '../../validators/admin.schema';
 import { prisma } from '../../lib/prisma';
 import { AppError } from '../../lib/errors';
 import { hashPassword } from '../../lib/crypto';
@@ -9,10 +13,37 @@ import { sendEmail } from '../../integrations/resend.adapter';
 import { logger } from '../../lib/logger';
 import { publicUser } from '.././auth.service';
 
-export async function listAccounts(group: 'customers' | 'staff', page: number, limit: number) {
-  const where = {
+export async function listAccounts(
+  group: 'customers' | 'staff',
+  query: z.infer<typeof adminAccountsQuery>,
+) {
+  const { page, limit, q, tier, status, totp } = query;
+  const term = q?.trim();
+  const where: Prisma.UserWhereInput = {
     role: group === 'customers' ? ('MEMBER' as Role) : { in: ['STAFF', 'ADMIN'] as Role[] },
     isDeleted: false,
+    ...(group === 'customers' && tier ? { tier } : {}),
+    ...(status === 'ACTIVE'
+      ? { isSuspended: false, deletionScheduledAt: null }
+      : status === 'SUSPENDED'
+        ? { isSuspended: true }
+        : status === 'PENDING_DELETION'
+          ? { deletionScheduledAt: { not: null } }
+          : {}),
+    ...(group === 'staff' && totp === 'ENABLED'
+      ? { totpEnabledAt: { not: null } }
+      : group === 'staff' && totp === 'DISABLED'
+        ? { totpEnabledAt: null }
+        : {}),
+    ...(term
+      ? {
+          OR: [
+            { fullName: { contains: term, mode: 'insensitive' } },
+            { email: { contains: term, mode: 'insensitive' } },
+            { phone: { contains: term } },
+          ],
+        }
+      : {}),
   };
   const [users, total] = await prisma.$transaction([
     prisma.user.findMany({

@@ -1,10 +1,14 @@
 "use client";
+import Link from "next/link";
 import { useLocale } from "@/features/account/AppProviders";
 import { useState } from "react";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
 import { Button } from "@/components/ui/Button";
+import { DatePickerInput } from "@/components/ui/DatePickerInput";
+import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
+import { ErpTableFixture } from "@/components/ui/SkeletonFixtures";
 import { ErpState, Pager, saveFile } from "@/components/admin/ErpUi";
 export function csvCell(value: unknown) {
   const text = String(value ?? "");
@@ -15,46 +19,75 @@ export function csvCell(value: unknown) {
     '"'
   );
 }
-export function FinancialJournal() {
+export function FinancialJournal({
+  fixedKind,
+}: {
+  fixedKind?: "payments" | "refunds";
+} = {}) {
   const { t: copy, locale } = useLocale();
-  const [kind, setKind] = useState<"payments" | "refunds">("payments");
+  const [internalKind, setInternalKind] = useState<"payments" | "refunds">("payments");
+  const kind = fixedKind ?? internalKind;
   const [page, setPage] = useState(1);
+  const [q, setQ] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const query = {
+    page,
+    q: q.trim() || undefined,
+    from: from || undefined,
+    to: to || undefined,
+  };
   const payments = useAdminResource(
-    () => adminApi.paymentJournal({ page }),
-    `payments:${page}`,
+    () => adminApi.paymentJournal(query),
+    `payments:${page}:${q.trim()}:${from}:${to}`,
     kind === "payments",
+    { keepPreviousData: true },
   );
   const refunds = useAdminResource(
-    () => adminApi.refundJournal({ page }),
-    `refunds:${page}`,
+    () => adminApi.refundJournal(query),
+    `refunds:${page}:${q.trim()}:${from}:${to}`,
     kind === "refunds",
+    { keepPreviousData: true },
   );
   const form = useAuthForm();
+  const hasFilters = Boolean(q.trim() || from || to);
   return (
     <section className="erp-form">
       <div className="erp-heading">
-        <h2 className="text-2xl">{copy("erp134")}</h2>
+        <h2 className="text-2xl">
+          {fixedKind === "payments"
+            ? copy("erp135")
+            : fixedKind === "refunds"
+              ? copy("erp136")
+              : copy("erp134")}
+        </h2>
         <div className="erp-actions">
-          <Button
-            variant="secondary"
-            className={kind === "payments" ? "erp-selected" : undefined}
-            aria-pressed={kind === "payments"}
-            onClick={() => {
-              setKind("payments");
-              setPage(1);
-            }}
-          >
-            {copy("erp135")}</Button>
-          <Button
-            variant="secondary"
-            className={kind === "refunds" ? "erp-selected" : undefined}
-            aria-pressed={kind === "refunds"}
-            onClick={() => {
-              setKind("refunds");
-              setPage(1);
-            }}
-          >
-            {copy("erp136")}</Button>
+          {!fixedKind && (
+            <>
+              <Button
+                variant="secondary"
+                className={kind === "payments" ? "erp-selected" : undefined}
+                aria-pressed={kind === "payments"}
+                onClick={() => {
+                  setInternalKind("payments");
+                  setPage(1);
+                }}
+              >
+                {copy("erp135")}
+              </Button>
+              <Button
+                variant="secondary"
+                className={kind === "refunds" ? "erp-selected" : undefined}
+                aria-pressed={kind === "refunds"}
+                onClick={() => {
+                  setInternalKind("refunds");
+                  setPage(1);
+                }}
+              >
+                {copy("erp136")}
+              </Button>
+            </>
+          )}
           <Button
             state={form.busy ? "loading" : "default"}
             onClick={() => {
@@ -76,6 +109,9 @@ export function FinancialJournal() {
                     const result = await adminApi.paymentJournal({
                       page: p,
                       limit: 100,
+                      q: q.trim() || undefined,
+                      from: from || undefined,
+                      to: to || undefined,
                     });
                     rows.push(
                       ...result.data.map((r) => [
@@ -91,6 +127,9 @@ export function FinancialJournal() {
                     const result = await adminApi.refundJournal({
                       page: p,
                       limit: 100,
+                      q: q.trim() || undefined,
+                      from: from || undefined,
+                      to: to || undefined,
                     });
                     rows.push(
                       ...result.data.map((r) => [
@@ -122,99 +161,181 @@ export function FinancialJournal() {
           </Button>
         </div>
       </div>
+      <div className="erp-actions erp-filter-bar">
+        <label className="erp-filter-search">
+          {copy("erp29")}
+          <input
+            type="search"
+            className="ww-input"
+            placeholder={copy("erpJournalSearchPlaceholder")}
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+          />
+        </label>
+        <div className="ww-field">
+          <label>{copy("erpDateFrom")}</label>
+          <DatePickerInput
+            mode="date"
+            value={from}
+            max={to || undefined}
+            onValueChange={(next) => {
+              setFrom(next);
+              setPage(1);
+            }}
+          />
+        </div>
+        <div className="ww-field">
+          <label>{copy("erpDateTo")}</label>
+          <DatePickerInput
+            mode="date"
+            value={to}
+            min={from || undefined}
+            onValueChange={(next) => {
+              setTo(next);
+              setPage(1);
+            }}
+          />
+        </div>
+        {hasFilters && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setQ("");
+              setFrom("");
+              setTo("");
+              setPage(1);
+            }}
+          >
+            {copy("erpInvClearFilters")}
+          </Button>
+        )}
+      </div>
       <ErpState error={form.error} />
       {kind === "payments" ? (
         <>
-          <ErpState {...payments} />
-          {payments.data && (
-            <>
-              <div className="erp-table-wrap">
-                <table className="erp-table">
-                  <thead>
-                    <tr>
-                      <th>{copy("erp70")}</th>
-                      <th>{copy("erp147")}</th>
-                      <th>{copy("erp137")}</th>
-                      <th>{copy("erp1")}</th>
-                      <th>{copy("erp148")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {payments.data.data.map((p) => (
-                      <tr key={p.id}>
-                        <td>{p.order.orderCode}</td>
-                        <td>{p.sepayTxId}</td>
-                        <td>{p.amount.toLocaleString(locale)}đ</td>
-                        <td>
-                          {new Date(p.paidAt).toLocaleString(locale, {
-                            timeZone: "Asia/Ho_Chi_Minh",
-                          })}
-                        </td>
-                        <td>
-                          {p.content}
-
-                        </td>
+          <ErpState error={payments.error} retry={payments.retry} />
+          <BoneSkeleton
+            name="erp-payments-journal"
+            surface="erp"
+            loading={payments.loading}
+            fixture={<ErpTableFixture cols={5} rows={5} />}
+          >
+            {payments.data && (
+              <>
+                <div className="erp-table-wrap">
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>{copy("erp70")}</th>
+                        <th>{copy("erp147")}</th>
+                        <th>{copy("erp137")}</th>
+                        <th>{copy("erp1")}</th>
+                        <th>{copy("erp148")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!payments.data.data.length && (
-                  <p className="erp-panel">{copy("erp150")}</p>
-                )}
-              </div>
-              <Pager
-                page={page}
-                onPage={setPage}
-                total={payments.data.meta?.total ?? 0}
-              />
-            </>
-          )}
+                    </thead>
+                    <tbody>
+                      {payments.data.data.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <Link
+                              className="ww-text-link tabular-nums"
+                              href={`/admin/don-hang?q=${encodeURIComponent(p.order.orderCode)}`}
+                            >
+                              {p.order.orderCode}
+                            </Link>
+                          </td>
+                          <td className="tabular-nums">{p.sepayTxId}</td>
+                          <td className="erp-money tabular-nums">
+                            {p.amount.toLocaleString(locale)}đ
+                          </td>
+                          <td className="tabular-nums">
+                            {new Date(p.paidAt).toLocaleString(locale, {
+                              timeZone: "Asia/Ho_Chi_Minh",
+                            })}
+                          </td>
+                          <td>{p.content}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!payments.data.data.length && (
+                    <p className="erp-panel">{copy("erp150")}</p>
+                  )}
+                </div>
+                <Pager
+                  page={page}
+                  onPage={setPage}
+                  total={payments.data.meta?.total ?? 0}
+                />
+              </>
+            )}
+          </BoneSkeleton>
         </>
       ) : (
         <>
-          <ErpState {...refunds} />
-          {refunds.data && (
-            <>
-              <div className="erp-table-wrap">
-                <table className="erp-table">
-                  <thead>
-                    <tr>
-                      <th>{copy("erp70")}</th>
-                      <th>{copy("erp151")}</th>
-                      <th>{copy("erp152")}</th>
-                      <th>{copy("erp141")}</th>
-                      <th>{copy("erp140")}</th>
-                      <th>{copy("erp1")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {refunds.data.data.map((r) => (
-                      <tr key={r.id}>
-                        <td>{r.order.orderCode}</td>
-                        <td>{r.refundReferenceId}</td>
-                        <td>{r.amount.toLocaleString(locale)}đ</td>
-                        <td>{r.pointsRevoked}</td>
-                        <td>{r.reason}</td>
-                        <td>
-                          {new Date(r.createdAt).toLocaleString(locale, {
-                            timeZone: "Asia/Ho_Chi_Minh",
-                          })}
-                        </td>
+          <ErpState error={refunds.error} retry={refunds.retry} />
+          <BoneSkeleton
+            name="erp-refunds-journal"
+            surface="erp"
+            loading={refunds.loading}
+            fixture={<ErpTableFixture cols={6} rows={5} />}
+          >
+            {refunds.data && (
+              <>
+                <div className="erp-table-wrap">
+                  <table className="erp-table">
+                    <thead>
+                      <tr>
+                        <th>{copy("erp70")}</th>
+                        <th>{copy("erp151")}</th>
+                        <th>{copy("erp152")}</th>
+                        <th>{copy("erp141")}</th>
+                        <th>{copy("erp140")}</th>
+                        <th>{copy("erp1")}</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {!refunds.data.data.length && (
-                  <p className="erp-panel">{copy("erp153")}</p>
-                )}
-              </div>
-              <Pager
-                page={page}
-                onPage={setPage}
-                total={refunds.data.meta?.total ?? 0}
-              />
-            </>
-          )}
+                    </thead>
+                    <tbody>
+                      {refunds.data.data.map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <Link
+                              className="ww-text-link tabular-nums"
+                              href={`/admin/don-hang?q=${encodeURIComponent(r.order.orderCode)}`}
+                            >
+                              {r.order.orderCode}
+                            </Link>
+                          </td>
+                          <td className="tabular-nums">{r.refundReferenceId}</td>
+                          <td className="erp-money tabular-nums">
+                            {r.amount.toLocaleString(locale)}đ
+                          </td>
+                          <td className="tabular-nums">{r.pointsRevoked}</td>
+                          <td>{r.reason}</td>
+                          <td className="tabular-nums">
+                            {new Date(r.createdAt).toLocaleString(locale, {
+                              timeZone: "Asia/Ho_Chi_Minh",
+                            })}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {!refunds.data.data.length && (
+                    <p className="erp-panel">{copy("erp153")}</p>
+                  )}
+                </div>
+                <Pager
+                  page={page}
+                  onPage={setPage}
+                  total={refunds.data.meta?.total ?? 0}
+                />
+              </>
+            )}
+          </BoneSkeleton>
         </>
       )}
     </section>

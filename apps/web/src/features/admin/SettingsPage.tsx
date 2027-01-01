@@ -2,16 +2,20 @@
 import { useLocale } from "@/features/account/AppProviders";
 import dynamic from "next/dynamic";
 import { useState } from "react";
+import { ExternalLink } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { adminApi } from "@/lib/api/admin.api";
 import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
-import { ErpHeading, ErpState, ErpTabs, Pager } from "@/components/admin/ErpUi";
+import { ErpHeading, ErpState, ErpTabs, Pager, StatusBadge } from "@/components/admin/ErpUi";
 import { AuditLogTable } from "@/components/admin/AuditLogTable";
 import { Button } from "@/components/ui/Button";
 import { DatePickerInput } from "@/components/ui/DatePickerInput";
 import { Input } from "@/components/ui/Input";
+import { BoneSkeleton } from "@/components/ui/BoneSkeleton";
+import { ErpTableFixture } from "@/components/ui/SkeletonFixtures";
+import { MarkdownEditorField } from "./news/MarkdownToolbar";
 import { emitToast } from "@/lib/toast";
 import { HTTPS_URL_PATTERN, failValidation, isValidHttpsUrl, isValidIsoDate, isValidMonthDay, isValidSlug, optionalTrimmed, toSlug } from "@/lib/validation";
 import type { PolicyPage, PolicyInput, StoreSetting } from "@/types/catalog.types";
@@ -120,6 +124,7 @@ function StoreSettingsForm({
   const { t: copy } = useLocale();
   const form = useAuthForm();
   const [isPaused, setIsPaused] = useState(Boolean(initial.isMaintenanceMode));
+  const [confirmPause, setConfirmPause] = useState(Boolean(initial.isMaintenanceMode));
   const [holidayDates, setHolidayDates] = useState<string[]>(() =>
     [...(initial.holidayDates ?? [])].filter(isValidIsoDate).sort(),
   );
@@ -227,13 +232,29 @@ function StoreSettingsForm({
             type="checkbox"
             name="maintenance"
             checked={isPaused}
-            onChange={(e) => setIsPaused(e.target.checked)}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setIsPaused(next);
+              if (!next) setConfirmPause(false);
+              else if (initial.isMaintenanceMode) setConfirmPause(true);
+            }}
           />
           <span className="erp-settings-toggle-copy">
             <strong>{copy("erp302")}</strong>
             <small className="ww-muted">{copy("erpStorePauseHint")}</small>
           </span>
         </label>
+        {isPaused && !initial.isMaintenanceMode && (
+          <label className="erp-panel erp-danger-zone ww-check">
+            <input
+              type="checkbox"
+              checked={confirmPause}
+              onChange={(e) => setConfirmPause(e.target.checked)}
+              required
+            />
+            <span>{copy("erpStoreMaintenanceConfirm")}</span>
+          </label>
+        )}
 
         <div className="ww-field">
           <label htmlFor="erp-store-pause-msg">{copy("erp303")}</label>
@@ -342,7 +363,11 @@ function StoreSettingsForm({
             </p>
           )}
         </div>
-        <Button type="submit" state={form.busy ? "loading" : "default"}>
+        <Button
+          type="submit"
+          state={form.busy ? "loading" : "default"}
+          disabled={isPaused && !initial.isMaintenanceMode && !confirmPause}
+        >
           {copy("erp307")}
         </Button>
       </footer>
@@ -361,27 +386,79 @@ function PoliciesEditor() {
   return (
     <section className="erp-form">
       <div className="erp-heading">
-        <h2 className="text-2xl">{copy("erp308")}</h2>
+        <div>
+          <h2 className="text-2xl">{copy("erp308")}</h2>
+          <p className="ww-muted">{copy("erp310")}</p>
+        </div>
         <Button variant="secondary" onClick={() => setSelected("new")}>
-          {copy("erp309")}</Button>
+          {copy("erp309")}
+        </Button>
       </div>
-      <p>
-        {copy("erp310")}</p>
-      <ErpState {...policies} />
-      <div className="erp-actions">
-        {policies.data?.data.map((p) => (
-          <Button variant="secondary" key={p.id} onClick={() => setSelected(p)}>
-            {p.slug}
-          </Button>
-        ))}
-      </div>
-      {policies.data && (
-        <Pager
-          page={page}
-          onPage={setPage}
-          total={policies.data.meta?.total ?? 0}
-        />
-      )}
+      <ErpState error={policies.error} retry={policies.retry} />
+      <BoneSkeleton
+        name="erp-policies-table"
+        surface="erp"
+        loading={policies.loading}
+        fixture={<ErpTableFixture cols={4} rows={5} />}
+      >
+        {policies.data && (
+          <>
+            <div className="erp-table-wrap">
+              <table className="erp-table">
+                <thead>
+                  <tr>
+                    <th>{copy("erpPolicyTableTitle")}</th>
+                    <th>{copy("erpPolicyTableSlug")}</th>
+                    <th>{copy("erpPolicyTableLocales")}</th>
+                    <th>{copy("erp75")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {policies.data.data.map((p) => {
+                    const viTr = p.translations.find((tr) => tr.locale === "vi");
+                    const enTr = p.translations.find((tr) => tr.locale === "en");
+                    return (
+                      <tr key={p.id}>
+                        <td><strong>{viTr?.title ?? p.slug}</strong></td>
+                        <td className="ww-muted tabular-nums">/chinh-sach/{p.slug}</td>
+                        <td>
+                          <div className="erp-actions">
+                            <StatusBadge tone={viTr ? "celestial" : "neutral"}>VI</StatusBadge>
+                            <StatusBadge tone={enTr ? "celestial" : "neutral"}>EN</StatusBadge>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="erp-actions">
+                            <Button variant="secondary" onClick={() => setSelected(p)}>
+                              {copy("erp187")}
+                            </Button>
+                            <a
+                              className="ww-button erp-icon-link"
+                              data-variant="secondary"
+                              href={`/chinh-sach/${p.slug}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              title={copy("erpPolicyViewLive")}
+                              aria-label={`${copy("erpPolicyViewLive")}: ${viTr?.title ?? p.slug}`}
+                            >
+                              <ExternalLink size={13} aria-hidden="true" />
+                            </a>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <Pager
+              page={page}
+              onPage={setPage}
+              total={policies.data.meta?.total ?? 0}
+            />
+          </>
+        )}
+      </BoneSkeleton>
       {selected && (
         <PolicyForm
           key={selected === "new" ? "new" : selected.id}
@@ -409,11 +486,13 @@ function PolicyForm({
   const p = policy === "new" ? undefined : policy;
   const form = useAuthForm();
   const [translations, setTranslations] = useState<PolicyInput["translations"]>(
-    p?.translations.map(({ locale, title, bodyMarkdown }) => ({
-      locale,
-      title,
-      bodyMarkdown,
-    })) ?? [{ locale: "vi", title: "", bodyMarkdown: "" }],
+    p?.translations
+      .filter((tr) => tr.locale === "vi" || tr.locale === "en")
+      .map(({ locale, title, bodyMarkdown }) => ({
+        locale,
+        title,
+        bodyMarkdown,
+      })) ?? [{ locale: "vi", title: "", bodyMarkdown: "" }],
   );
   const [locale, setLocale] = useState<Locale>("vi");
   const current = translations.find((t) => t.locale === locale);
@@ -423,6 +502,8 @@ function PolicyForm({
         ? rows.map((r) => (r.locale === locale ? { ...r, [key]: value } : r))
         : [...rows, { locale, title: "", bodyMarkdown: "", [key]: value }],
     );
+  const hasLoc = (loc: Locale) =>
+    translations.some((t) => t.locale === loc && (t.title.trim() || t.bodyMarkdown.trim()));
   return (
     <form
       className="erp-panel erp-form"
@@ -449,39 +530,45 @@ function PolicyForm({
         });
       }}
     >
-      <label>
-        {copy("erp190")}<select
-          className="ww-input"
-          value={locale}
-          onChange={(e) => setLocale(e.target.value as Locale)}
-        >
-          {["vi", "en", "zh", "ko"].map((x) => (
-            <option key={x} value={x}>{label(x)}</option>
-          ))}
-        </select>
-      </label>
+      <div className="erp-heading">
+        <h3>{p ? `/chinh-sach/${p.slug}` : copy("erp309")}</h3>
+        <ErpTabs
+          label={copy("erp190")}
+          active={locale}
+          onSelect={setLocale}
+          tabs={(["vi", "en"] as const).map((loc) => ({
+            key: loc,
+            label: label(loc),
+            dotTone: hasLoc(loc) ? "celestial" : "neutral",
+          }))}
+        />
+      </div>
       <Input
         label={copy("erp312")}
         value={current?.title ?? ""}
         onChange={(e) => update("title", e.target.value)}
         maxLength={255}
       />
-      <label>
-        {copy("erp193")}<textarea
-          className="ww-input"
-          value={current?.bodyMarkdown ?? ""}
-          onChange={(e) => update("bodyMarkdown", e.target.value)}
-          maxLength={200000}
-        />
-      </label>
-      <p>
-        {copy("erp313")}</p>
+      <MarkdownEditorField
+        label={copy("erp193")}
+        value={current?.bodyMarkdown ?? ""}
+        onChange={(next) => update("bodyMarkdown", next)}
+        disabled={form.busy}
+        onError={(msg) => {
+          void form.run(async () => {
+            failValidation(msg);
+          });
+        }}
+      />
+      <p className="ww-muted">{copy("erp313")}</p>
       <ErpState error={form.error} />
       <div className="erp-actions">
         <Button type="submit" state={form.busy ? "loading" : "default"}>
-          {copy("erp314")}</Button>
-        <Button variant="secondary" disabled={form.busy} onClick={close}>
-          {copy("erp315")}</Button>
+          {copy("erp314")}
+        </Button>
+        <Button type="button" variant="secondary" disabled={form.busy} onClick={close}>
+          {copy("erp315")}
+        </Button>
       </div>
     </form>
   );

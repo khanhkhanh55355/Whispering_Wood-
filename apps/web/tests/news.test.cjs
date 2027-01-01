@@ -158,13 +158,13 @@ test('buildPostMetadata and buildPostStructuredData build Article SEO with cover
   assert.equal(ld.breadcrumbJsonLd.itemListElement.length, 3);
 });
 
-test('all 4 locale dictionaries contain matching Shop News keys', () => {
+test('all locale dictionaries contain matching Shop News keys', () => {
   const readUi = (loc) =>
     Object.keys(
       JSON.parse(fs.readFileSync(path.resolve(__dirname, `../messages/${loc}.json`), 'utf8')).ui,
     ).sort();
   const viKeys = readUi('vi');
-  for (const loc of ['en', 'zh', 'ko']) {
+  for (const loc of ['en']) {
     assert.deepEqual(readUi(loc), viKeys, `Locale ${loc} UI keys drifted from vi.json`);
   }
   assert.ok(viKeys.includes('newsNav'));

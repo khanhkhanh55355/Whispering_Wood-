@@ -35,7 +35,7 @@ import {
   type NewsCtaKind,
 } from './ctaPresets';
 
-const ALL_LOCALES: readonly Locale[] = ['vi', 'en', 'zh', 'ko'];
+const ALL_LOCALES: readonly Locale[] = ['vi', 'en'];
 
 type DraftLocaleContent = { title: string; excerpt: string; bodyMarkdown: string };
 
@@ -51,16 +51,6 @@ function buildInitialTranslations(post?: AdminShopPost): Record<Locale, DraftLoc
       title: byLocale.get('en')?.title ?? '',
       excerpt: byLocale.get('en')?.excerpt ?? '',
       bodyMarkdown: byLocale.get('en')?.bodyMarkdown ?? '',
-    },
-    zh: {
-      title: byLocale.get('zh')?.title ?? '',
-      excerpt: byLocale.get('zh')?.excerpt ?? '',
-      bodyMarkdown: byLocale.get('zh')?.bodyMarkdown ?? '',
-    },
-    ko: {
-      title: byLocale.get('ko')?.title ?? '',
-      excerpt: byLocale.get('ko')?.excerpt ?? '',
-      bodyMarkdown: byLocale.get('ko')?.bodyMarkdown ?? '',
     },
   };
 }

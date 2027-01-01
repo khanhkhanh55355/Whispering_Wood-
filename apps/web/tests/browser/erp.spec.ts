@@ -481,7 +481,7 @@ for (const width of [320, 768, 1280])
         ),
       ).toBe(true);
       await expect(page.locator("canvas")).toHaveCount(0);
-      for (const locale of ['vi', 'en', 'zh', 'ko']) {
+      for (const locale of ['vi', 'en']) {
         await page.locator('.erp-topbar .ww-locale').selectOption(locale);
         for (const theme of ['dark', 'light']) {
           if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.erp-topbar button[aria-pressed]').click();
@@ -619,7 +619,7 @@ test("Admin saves reservation bounds and nullable promotion cap", async ({
 test('catalog dialog close control follows each selected language', async ({ page }) => {
   await mock(page, 'ADMIN');
   await page.goto('/admin/san-pham');
-  for (const [locale, add, close] of [['vi', 'Thêm sản phẩm', 'Đóng'], ['en', 'Add product', 'Close'], ['zh', '添加商品', '关闭'], ['ko', '상품 추가', '닫기']]) {
+  for (const [locale, add, close] of [['vi', 'Thêm sản phẩm', 'Đóng'], ['en', 'Add product', 'Close']]) {
     await page.locator('.erp-topbar .ww-locale').selectOption(locale);
     await page.getByRole('button', { name: add, exact: true }).click();
     const dialog = page.getByRole('dialog');
@@ -638,7 +638,7 @@ test('Staff inventory and support thread remain readable in all viewport and the
       await page.goto(path);
       await expect(page.locator('#erp-main h1')).toBeVisible();
       if (path.endsWith('ho-tro')) await page.getByRole('button', { name: /TK-01/ }).click();
-      for (const locale of ['vi', 'en', 'zh', 'ko']) {
+      for (const locale of ['vi', 'en']) {
         await page.locator('.erp-topbar .ww-locale').selectOption(locale);
         for (const theme of ['dark', 'light']) {
           if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.erp-topbar button[aria-pressed]').click();
@@ -725,7 +725,7 @@ test('P0 chat labels, scrolling and visibility polling share the staff dashboard
   await page.getByRole('button', { name: /TK-01/ }).click();
   const messages = page.locator('.erp-messages');
   await expect(messages.locator('article')).toHaveCount(20);
-  for (const [locale, customer] of [['vi', 'Kh\u00e1ch h\u00e0ng'], ['en', 'Customer'], ['zh', '\u5ba2\u6237'], ['ko', '\uace0\uac1d']]) {
+  for (const [locale, customer] of [['vi', 'Kh\u00e1ch h\u00e0ng'], ['en', 'Customer']]) {
     await page.locator('.erp-topbar .ww-locale').selectOption(locale);
     await expect(messages.locator('[data-sender="CUSTOMER"]').first()).toContainText(customer);
   }
@@ -811,7 +811,7 @@ for (const [width, theme] of [[1280, 'dark'], [320, 'light']] as const) {
     await page.goto('/admin');
     await expect(page.locator('.analytics-hit')).toHaveCount(12);
     if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('.erp-topbar button[aria-pressed]').click();
-    for (const locale of ['vi', 'en', 'zh', 'ko']) {
+    for (const locale of ['vi', 'en']) {
       await page.locator('.erp-topbar .ww-locale').selectOption(locale);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
       await expect(page.locator('.erp-analytics')).not.toContainText('analytics_');

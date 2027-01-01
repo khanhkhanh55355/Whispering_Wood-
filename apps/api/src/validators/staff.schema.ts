@@ -26,6 +26,7 @@ export const staffInventoryQuery = z.object({
   page: z.coerce.number().int().positive().default(1),
   limit: z.coerce.number().int().min(1).max(100).default(24),
   q: z.string().trim().max(255).optional(),
+  stockMode: z.enum(['IN_STOCK', 'ORDER', 'PRE_ORDER', 'OUT_OF_STOCK']).optional(),
 });
 export const staffProductQuery = z.object({
   page: z.coerce.number().int().positive().default(1),

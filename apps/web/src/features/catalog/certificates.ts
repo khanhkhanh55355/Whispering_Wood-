@@ -43,8 +43,6 @@ export function extractIsoDatePart(iso?: string | null): string {
 const DATE_LOCALES: Record<Locale, string> = {
   vi: 'vi-VN',
   en: 'en-US',
-  zh: 'zh-CN',
-  ko: 'ko-KR',
 };
 
 export function formatCertificateDate(

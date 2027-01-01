@@ -70,13 +70,13 @@ export interface StaffCustomerPatchRequest {
   fullName?: string; phone?: string | null; birthday?: ISODate | null; address?: CreateAddressRequest;
   addressId?: string; addressPatch?: UpdateAddressRequest; reason: string;
 }
-export interface StaffInventoryQuery { page?: number; limit?: number; q?: string }
+export interface StaffInventoryQuery { page?: number; limit?: number; q?: string; stockMode?: StockMode }
 export interface StaffInventoryItem {
   id: string; sku: string; nameVi: string; nameEn: string | null;
   price: Vnd; salePrice: Vnd | null; saleStartAt: ISODate | null; saleEndAt: ISODate | null; effectivePrice: Vnd; isOnSale: boolean;
-  stockQuantity: number; allowOrder: boolean;
+  stockQuantity: number; lowStockThreshold?: number; allowOrder: boolean;
   isPreOrder: boolean; isActive: boolean; etaText: string | null; etaDate: ISODate | null; stockMode: StockMode;
-  product: { id: string; titleVi: string; titleEn: string };
+  product: { id: string; slug?: string; titleVi: string; titleEn: string; isPublished?: boolean; coverUrl?: string | null };
 }
 export interface StaffProductQuery { page?: number; limit?: number; q?: string; category?: string; isPublished?: boolean }
 export interface StaffProductVariant extends ProductVariant { effectivePrice: Vnd; isOnSale: boolean; stockMode: StockMode }

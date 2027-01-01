@@ -1,8 +1,6 @@
 import { test, expect, type Page } from './security.fixture';
 import vi from '../../messages/vi.json';
 import en from '../../messages/en.json';
-import zh from '../../messages/zh.json';
-import ko from '../../messages/ko.json';
 
 const studios = [{ id: 'other', slug: 'other', name: 'Other', sortOrder: 0, isActive: true }, { id: 'studio', slug: 'forest', name: 'Forest Studio', sortOrder: 1, isActive: true }];
 const variant = { id: 'variant', productId: 'product', slug: 'standard', sku: 'DECK-1', nameVi: 'Standard', price: 500000, effectivePrice: 500000, stockQuantity: 3, isActive: true, isPreOrder: false, stockMode: 'IN_STOCK', isOnSale: false };
@@ -51,7 +49,7 @@ async function mock(page: Page, options: { empty?: boolean; role?: 'MEMBER' | 'A
   return calls;
 }
 
-const matrix = (['vi', 'en', 'zh', 'ko'] as const).flatMap(locale => ([320, 768, 1280] as const).flatMap(width => (['dark', 'light'] as const).map(theme => ({ locale, width, theme, dict: { vi, en, zh, ko }[locale] }))));
+const matrix = (['vi', 'en'] as const).flatMap(locale => ([320, 768, 1280] as const).flatMap(width => (['dark', 'light'] as const).map(theme => ({ locale, width, theme, dict: { vi, en }[locale] }))));
 for (const { locale, width, theme, dict } of matrix) {
   test(`collector, Studio filter and PDP at ${width}px ${locale} ${theme}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

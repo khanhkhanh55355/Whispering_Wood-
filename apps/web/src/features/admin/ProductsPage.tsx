@@ -2,12 +2,14 @@
 import dynamic from "next/dynamic";
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import {
+  Check,
   ChevronDown,
   ChevronRight,
   Copy,
   ExternalLink,
   Layers,
   LayoutGrid,
+  Link2,
   Pencil,
   SlidersHorizontal,
 } from "lucide-react";
@@ -29,11 +31,12 @@ import {
   saveFile,
 } from "@/components/admin/ErpUi";
 import { useAdminResource } from "./useAdmin";
-import { emitToast } from "@/lib/toast";
+import { copyToClipboard, emitToast } from "@/lib/toast";
 import { getPublishReadiness } from "./product-editor/productEditor.helpers";
 import { dedupeMetaParts } from "@/features/catalog/luxuryHelpers";
 import { StudiosPanel, allStudios } from "./StudiosPanel";
 import { TagsPanel, allTags } from "./TagsPanel";
+import { ReviewsPanel } from "./ReviewsPanel";
 import {
   QuickPriceEtaModal,
   QuickStockModal,
@@ -64,7 +67,7 @@ const InventoryMatrixView = dynamic(
   { ssr: false, loading: () => <ErpState loading /> },
 );
 
-type ProductsPageTab = "products" | "combos" | "studios" | "tags";
+type ProductsPageTab = "products" | "combos" | "studios" | "tags" | "reviews";
 type CatalogViewMode = "catalog" | "matrix";
 type SavedViewKey =
   | "all"
@@ -75,7 +78,19 @@ type SavedViewKey =
   | "on_sale"
   | "collector";
 
-const PAGE_TABS: ProductsPageTab[] = ["products", "combos", "studios", "tags"];
+const PAGE_TABS: ProductsPageTab[] = ["products", "combos", "studios", "tags", "reviews"];
+const VALID_STATUS_FILTERS: readonly AdminProductStatusFilter[] = ["ALL", "PUBLISHED", "DRAFT"];
+const VALID_STOCK_FILTERS: readonly AdminProductStockFilter[] = [
+  "ALL",
+  "IN_STOCK",
+  "LOW_STOCK",
+  "OUT_OF_STOCK",
+  "ORDER_OR_PREORDER",
+  "ON_SALE",
+  "COLLECTOR",
+];
+const VALID_SORTS: readonly AdminProductSort[] = ["newest", "updated", "stock_asc", "title_asc"];
+const STAFF_STOCK_MODES: readonly C.StockMode[] = ["IN_STOCK", "ORDER", "PRE_ORDER", "OUT_OF_STOCK"];
 
 function coverOf(product: C.Product): string | null {
   const media = product.media ?? [];
@@ -120,11 +135,42 @@ export function ProductsPage() {
 
   const [page, setPage] = useState(1);
   const [q, setQ] = useState(initialQ);
-  const [categoryId, setCategoryId] = useState("");
-  const [studioId, setStudioId] = useState("");
-  const [statusFilter, setStatusFilter] = useState<AdminProductStatusFilter>("ALL");
-  const [stockFilter, setStockFilter] = useState<AdminProductStockFilter>("ALL");
-  const [sort, setSort] = useState<AdminProductSort>("newest");
+  const [categoryId, setCategoryId] = useState(() => params.get("categoryId") ?? "");
+  const [studioId, setStudioId] = useState(() => params.get("studioId") ?? "");
+  const [statusFilter, setStatusFilter] = useState<AdminProductStatusFilter>(() => {
+    const raw = params.get("status");
+    return raw && VALID_STATUS_FILTERS.includes(raw as AdminProductStatusFilter)
+      ? (raw as AdminProductStatusFilter)
+      : "ALL";
+  });
+  const [stockFilter, setStockFilter] = useState<AdminProductStockFilter>(() => {
+    const raw = params.get("stockFilter");
+    return raw && VALID_STOCK_FILTERS.includes(raw as AdminProductStockFilter)
+      ? (raw as AdminProductStockFilter)
+      : "ALL";
+  });
+  const [sort, setSort] = useState<AdminProductSort>(() => {
+    const raw = params.get("sort");
+    return raw && VALID_SORTS.includes(raw as AdminProductSort)
+      ? (raw as AdminProductSort)
+      : "newest";
+  });
+  const [staffStockMode, setStaffStockMode] = useState<C.StockMode | "">("");
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    const nextQ = params.get("q") ?? "";
+    const nextStock = params.get("stockFilter");
+    const nextStatus = params.get("status");
+    if (nextQ !== q && params.has("q")) setQ(nextQ);
+    if (nextStock && VALID_STOCK_FILTERS.includes(nextStock as AdminProductStockFilter)) {
+      setStockFilter(nextStock as AdminProductStockFilter);
+    }
+    if (nextStatus && VALID_STATUS_FILTERS.includes(nextStatus as AdminProductStatusFilter)) {
+      setStatusFilter(nextStatus as AdminProductStatusFilter);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params]);
 
   const [excel, setExcel] = useState(false);
   const [selected, setSelected] = useState<string | null>(editParam);
@@ -207,11 +253,24 @@ export function ProductsPage() {
   );
 
   const inventory = useResource(
-    () => staffApi.inventory({ page, q }),
-    `inventory:${user?.id}:${page}:${q}`,
+    () =>
+      staffApi.inventory({
+        page,
+        q: q.trim() || undefined,
+        stockMode: staffStockMode || undefined,
+      }),
+    `inventory:${user?.id}:${page}:${q.trim()}:${staffStockMode}`,
     user?.role === "STAFF",
     { keepPreviousData: true },
   );
+
+  const handleCopyQuick = (key: string, text: string) => {
+    void copyToClipboard(text).then(() => {
+      setCopiedKey(key);
+      emitToast({ message: `${copy("erpCopied")}: ${text}`, tone: "celestial", durationMs: 2000 });
+      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1600);
+    });
+  };
 
   const reload = () => {
     if (admin && activeTab === "products" && viewParam === "catalog") products.retry();
@@ -263,28 +322,20 @@ export function ProductsPage() {
   const applySavedView = (key: SavedViewKey) => {
     setPage(1);
     setCheckedIds(new Set());
-    if (key === "all") {
-      setStatusFilter("ALL");
-      setStockFilter("ALL");
-    } else if (key === "published") {
-      setStatusFilter("PUBLISHED");
-      setStockFilter("ALL");
-    } else if (key === "draft") {
-      setStatusFilter("DRAFT");
-      setStockFilter("ALL");
-    } else if (key === "low_out") {
-      setStatusFilter("ALL");
-      setStockFilter("LOW_STOCK");
-    } else if (key === "order_pre") {
-      setStatusFilter("ALL");
-      setStockFilter("ORDER_OR_PREORDER");
-    } else if (key === "on_sale") {
-      setStatusFilter("ALL");
-      setStockFilter("ON_SALE");
-    } else if (key === "collector") {
-      setStatusFilter("ALL");
-      setStockFilter("COLLECTOR");
-    }
+    let nextStatus: AdminProductStatusFilter = "ALL";
+    let nextStock: AdminProductStockFilter = "ALL";
+    if (key === "published") nextStatus = "PUBLISHED";
+    else if (key === "draft") nextStatus = "DRAFT";
+    else if (key === "low_out") nextStock = "LOW_STOCK";
+    else if (key === "order_pre") nextStock = "ORDER_OR_PREORDER";
+    else if (key === "on_sale") nextStock = "ON_SALE";
+    else if (key === "collector") nextStock = "COLLECTOR";
+    setStatusFilter(nextStatus);
+    setStockFilter(nextStock);
+    updateUrlParams({
+      status: nextStatus === "ALL" ? null : nextStatus,
+      stockFilter: nextStock === "ALL" ? null : nextStock,
+    });
   };
 
   const counts = products.data?.counts;
@@ -346,6 +397,7 @@ export function ProductsPage() {
               { key: "combos", label: copy("erpProductsTabCombos") },
               { key: "studios", label: copy("studio") },
               { key: "tags", label: copy("erpProdTabTags") },
+              { key: "reviews", label: copy("erpProductsTabReviews") },
             ]}
           />
           {activeTab === "products" ? (
@@ -533,6 +585,14 @@ export function ProductsPage() {
                           setStockFilter("ALL");
                           setSort("newest");
                           setPage(1);
+                          updateUrlParams({
+                            q: null,
+                            categoryId: null,
+                            studioId: null,
+                            status: null,
+                            stockFilter: null,
+                            sort: null,
+                          });
                         }}
                       >
                         {copy("erpInvClearFilters")}
@@ -1009,72 +1069,209 @@ export function ProductsPage() {
             <StudiosPanel />
           ) : activeTab === "tags" ? (
             <TagsPanel />
+          ) : activeTab === "reviews" ? (
+            <ReviewsPanel />
           ) : (
             <ComboEditor />
           )}
         </>
       ) : (
         <>
-          <label>
-            {copy("erp167")}
-            <input
-              className="ww-input"
-              maxLength={255}
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
+          <div className="erp-saved-views" role="group" aria-label={copy("erp74")}>
+            <button
+              type="button"
+              className="erp-tab"
+              aria-pressed={staffStockMode === ""}
+              onClick={() => {
+                setStaffStockMode("");
                 setPage(1);
               }}
-            />
-          </label>
+            >
+              {copy("erpStaffInvFilterAll")}
+            </button>
+            {STAFF_STOCK_MODES.map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                className="erp-tab"
+                aria-pressed={staffStockMode === mode}
+                onClick={() => {
+                  setStaffStockMode(mode);
+                  setPage(1);
+                }}
+              >
+                {label(mode)}
+              </button>
+            ))}
+          </div>
+          <div className="erp-actions erp-filter-bar">
+            <label className="erp-filter-search">
+              {copy("erp167")}
+              <input
+                type="search"
+                className="ww-input"
+                maxLength={255}
+                value={q}
+                onChange={(e) => {
+                  setQ(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </label>
+            {(q.trim() || staffStockMode) && (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => {
+                  setQ("");
+                  setStaffStockMode("");
+                  setPage(1);
+                }}
+              >
+                {copy("erpInvClearFilters")}
+              </Button>
+            )}
+          </div>
           <ErpState error={inventory.error} retry={inventory.retry} />
           <div className="ww-soft-refresh" data-fetching={inventory.fetching ? "true" : undefined}>
             {inventory.fetching && <span className="ww-refresh-bar" aria-hidden="true" />}
             <div className="ww-soft-refresh-body">
-              <ErpState loading={inventory.loading} />
-              {inventory.data && (
-                <>
-                  <div className="erp-table-wrap" tabIndex={0} role="region" aria-label={copy("tableScrollHint")}>
-                    <p className="erp-table-hint">{copy("tableScrollHint")}</p>
-                    <table className="erp-table">
-                      <thead>
-                        <tr>
-                          <th>{copy("erp54")}</th>
-                          <th>{copy("erp168")}</th>
-                          <th>{copy("erp169")}</th>
-                          <th>{copy("erp74")}</th>
-                          <th>{copy("erp170")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {inventory.data.data.map((v) => (
-                          <tr key={v.id}>
-                            <td>{v.sku}</td>
-                            <td>
-                              {v.product.titleVi} / {v.nameVi}
-                            </td>
-                            <td className="tabular-nums">{v.stockQuantity}</td>
-                            <td>
-                              <StatusBadge tone={stockModeTone(v.stockMode)}>
-                                {label(v.stockMode)}
-                              </StatusBadge>
-                            </td>
-                            <td>{v.etaText ?? "—"}</td>
+              <BoneSkeleton
+                name="erp-staff-inventory-table"
+                surface="erp"
+                loading={inventory.loading}
+                fixture={<ErpTableFixture cols={6} rows={6} />}
+              >
+                {inventory.data && (
+                  <>
+                    <div className="erp-table-wrap" tabIndex={0} role="region" aria-label={copy("tableScrollHint")}>
+                      <p className="erp-table-hint">{copy("tableScrollHint")}</p>
+                      <table className="erp-table">
+                        <thead>
+                          <tr>
+                            <th>{copy("erp168")}</th>
+                            <th>{copy("erp54")}</th>
+                            <th>{copy("erpStaffInvPriceCol")}</th>
+                            <th>{copy("erp169")}</th>
+                            <th>{copy("erp74")} / {copy("erp170")}</th>
+                            <th>{copy("erp75")}</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                    {!inventory.data.data.length && (
-                      <p className="erp-panel">{copy("erp171")}</p>
-                    )}
-                  </div>
-                  <Pager
-                    page={page}
-                    onPage={setPage}
-                    total={inventory.data.meta?.total ?? 0}
-                  />
-                </>
-              )}
+                        </thead>
+                        <tbody>
+                          {inventory.data.data.map((v) => {
+                            const isLow =
+                              v.stockMode === "IN_STOCK" &&
+                              v.lowStockThreshold !== undefined &&
+                              v.stockQuantity <= v.lowStockThreshold;
+                            const storeUrl =
+                              v.product.slug && typeof window !== "undefined"
+                                ? `${window.location.origin}/san-pham/${v.product.slug}`
+                                : v.product.slug
+                                  ? `/san-pham/${v.product.slug}`
+                                  : null;
+                            return (
+                              <tr key={v.id}>
+                                <td>
+                                  <div className="erp-prod-cell">
+                                    <div className="erp-prod-thumb" data-theme="dark">
+                                      {v.product.coverUrl ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={v.product.coverUrl} alt="" loading="lazy" />
+                                      ) : (
+                                        <span className="erp-prod-thumb-fallback" aria-hidden="true">✦</span>
+                                      )}
+                                    </div>
+                                    <div className="erp-prod-meta">
+                                      <strong>{v.product.titleVi}</strong>
+                                      <small className="ww-muted">{v.nameVi}</small>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="tabular-nums">
+                                  <strong>{v.sku}</strong>
+                                </td>
+                                <td className="erp-money tabular-nums">
+                                  {v.isOnSale ? (
+                                    <div className="erp-status-stack">
+                                      <strong>{v.effectivePrice.toLocaleString(locale)}đ</strong>
+                                      <small className="ww-muted" style={{ textDecoration: "line-through" }}>
+                                        {v.price.toLocaleString(locale)}đ
+                                      </small>
+                                    </div>
+                                  ) : (
+                                    `${v.price.toLocaleString(locale)}đ`
+                                  )}
+                                </td>
+                                <td className="tabular-nums">
+                                  <StatusBadge
+                                    tone={
+                                      v.stockQuantity <= 0
+                                        ? "error"
+                                        : isLow
+                                          ? "rose"
+                                          : "celestial"
+                                    }
+                                  >
+                                    {v.stockQuantity}
+                                  </StatusBadge>
+                                </td>
+                                <td>
+                                  <div className="erp-status-stack">
+                                    <StatusBadge tone={stockModeTone(v.stockMode)}>
+                                      {label(v.stockMode)}
+                                    </StatusBadge>
+                                    {v.etaText && <small className="ww-muted">{v.etaText}</small>}
+                                  </div>
+                                </td>
+                                <td>
+                                  <div className="erp-actions">
+                                    <Button
+                                      type="button"
+                                      variant="secondary"
+                                      data-copied={copiedKey === `sku:${v.id}` ? "true" : undefined}
+                                      onClick={() => handleCopyQuick(`sku:${v.id}`, v.sku)}
+                                    >
+                                      {copiedKey === `sku:${v.id}` ? (
+                                        <Check size={13} aria-hidden="true" />
+                                      ) : (
+                                        <Copy size={13} aria-hidden="true" />
+                                      )}
+                                      <span>{copy("erpStaffInvCopySku")}</span>
+                                    </Button>
+                                    {storeUrl && v.product.isPublished !== false && (
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        data-copied={copiedKey === `link:${v.id}` ? "true" : undefined}
+                                        onClick={() => handleCopyQuick(`link:${v.id}`, storeUrl)}
+                                      >
+                                        {copiedKey === `link:${v.id}` ? (
+                                          <Check size={13} aria-hidden="true" />
+                                        ) : (
+                                          <Link2 size={13} aria-hidden="true" />
+                                        )}
+                                        <span>{copy("erpStaffInvCopyLink")}</span>
+                                      </Button>
+                                    )}
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                      {!inventory.data.data.length && (
+                        <p className="erp-panel">{copy("erp171")}</p>
+                      )}
+                    </div>
+                    <Pager
+                      page={page}
+                      onPage={setPage}
+                      total={inventory.data.meta?.total ?? 0}
+                    />
+                  </>
+                )}
+              </BoneSkeleton>
             </div>
           </div>
         </>

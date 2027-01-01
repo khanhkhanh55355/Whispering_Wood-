@@ -3,11 +3,12 @@ import { useState } from "react";
 import { useLocale } from "@/features/account/AppProviders";
 import { useResource } from "@/features/catalog/useResource";
 import { invalidateStoreConfig } from "@/features/catalog/useStoreConfig";
-import { useAuthForm } from "@/features/account/useAuthForm";
+import { useAuthForm } from "@/features/staff/useErp";
 import { adminApi } from "@/lib/api/admin.api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { StoreStates } from "@/components/store/StoreStates";
+import { ErpState, StatusBadge } from "@/components/admin/ErpUi";
+import { emitToast } from "@/lib/toast";
 import { failValidation, isValidSlug, requireTrimmed, toSlug } from "@/lib/validation";
 import type { Studio } from "@/types/catalog.types";
 
@@ -20,30 +21,62 @@ export async function allStudios() {
   }
 }
 export function StudiosPanel() {
-  const { t, errorText } = useLocale();
+  const { t } = useLocale();
   const form = useAuthForm();
   const [editing, setEditing] = useState<Studio | null>(null);
   const [revision, setRevision] = useState(0);
   const list = useResource(allStudios, `studios:${revision}`);
   return (
-    <section className="erp-panel erp-form">
-      <h2>{t("studio")}</h2>
-      <p>{t("studioArchiveHint")}</p>
-      <StoreStates
-        loading={list.loading}
-        error={list.error}
-        retry={list.retry}
-      />
-      <div className="erp-actions">
-        {list.data?.map((s) => (
-          <Button variant="secondary" key={s.id} onClick={() => setEditing(s)}>
-            {s.name} · {s.isActive ? t("studioActive") : t("studioArchived")}
+    <section className="erp-form">
+      <div className="erp-heading">
+        <div>
+          <h2 className="text-2xl">{t("studio")}</h2>
+          <p className="ww-muted">{t("studioArchiveHint")}</p>
+        </div>
+        {editing && (
+          <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
+            {t("close")}
           </Button>
-        ))}
+        )}
       </div>
+      <ErpState loading={list.loading} error={list.error} retry={list.retry} />
+      {list.data && (
+        <div className="erp-table-wrap">
+          <table className="erp-table">
+            <thead>
+              <tr>
+                <th>{t("studioName")}</th>
+                <th>Slug</th>
+                <th>{t("displayOrder")}</th>
+                <th>{t("erp74")}</th>
+                <th>{t("erp75")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.data.map((s) => (
+                <tr key={s.id}>
+                  <td><strong>{s.name}</strong></td>
+                  <td className="ww-muted tabular-nums">{s.slug}</td>
+                  <td className="tabular-nums">{s.sortOrder}</td>
+                  <td>
+                    <StatusBadge tone={s.isActive ? "celestial" : "rose"}>
+                      {s.isActive ? t("studioActive") : t("studioArchived")}
+                    </StatusBadge>
+                  </td>
+                  <td>
+                    <Button variant="secondary" onClick={() => setEditing(s)}>
+                      {t("erp187")}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       <form
         key={editing?.id ?? `new:${revision}`}
-        className="erp-form"
+        className="erp-panel erp-form"
         onSubmit={(event) => {
           event.preventDefault();
           const data = new FormData(event.currentTarget);
@@ -65,9 +98,12 @@ export function StudiosPanel() {
             setRevision((n) => n + 1);
             invalidateStoreConfig();
             form.setSuccess(t("saved"));
+            emitToast({ message: t("saved"), tone: "celestial" });
           });
         }}
       >
+        <h3>{editing ? `${t("erp187")}: ${editing.name}` : t("studio")}</h3>
+        <ErpState error={form.error} />
         <div className="erp-grid">
           <Input
             name="name"
@@ -98,22 +134,17 @@ export function StudiosPanel() {
           {t("studioActive")}
         </label>
         <div className="erp-actions">
-          <Button type="submit" disabled={form.busy}>
+          <Button type="submit" state={form.busy ? "loading" : "default"}>
             {t("save")}
           </Button>
           {editing && (
-            <Button variant="secondary" onClick={() => setEditing(null)}>
+            <Button type="button" variant="secondary" onClick={() => setEditing(null)}>
               {t("close")}
             </Button>
           )}
         </div>
+        {form.success && <p role="status" className="ww-success">{form.success}</p>}
       </form>
-      {form.error && (
-        <p className="ww-error" role="alert">
-          {errorText(form.error)}
-        </p>
-      )}
-      {form.success && <p role="status">{form.success}</p>}
     </section>
   );
 }

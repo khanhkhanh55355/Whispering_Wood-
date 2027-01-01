@@ -59,7 +59,7 @@ export function KpiCards({
           key: "lowStock",
           label: copy("erp63"),
           value: lowStockTotal,
-          href: "/admin/san-pham",
+          href: "/admin/san-pham?stockFilter=LOW_STOCK",
           tone: lowStockTotal > 0 ? "rose" : "neutral",
         },
         {

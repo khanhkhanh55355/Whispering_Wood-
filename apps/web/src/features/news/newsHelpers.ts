@@ -34,8 +34,7 @@ export function formatNewsDate(iso: string | null | undefined, locale: Locale): 
   if (!iso) return '—';
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return '—';
-  const bcp47 =
-    locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ko' ? 'ko-KR' : 'en-US';
+  const bcp47 = locale === 'vi' ? 'vi-VN' : 'en-US';
   return new Intl.DateTimeFormat(bcp47, {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
@@ -48,8 +47,7 @@ export function formatNewsDateTime(iso: string | null | undefined, locale: Local
   if (!iso) return '—';
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) return '—';
-  const bcp47 =
-    locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ko' ? 'ko-KR' : 'en-US';
+  const bcp47 = locale === 'vi' ? 'vi-VN' : 'en-US';
   return new Intl.DateTimeFormat(bcp47, {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',

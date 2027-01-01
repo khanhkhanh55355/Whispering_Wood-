@@ -58,20 +58,18 @@ test('resolveBannerText uses locale translation and falls back cleanly to Vietna
     description: 'Mô tả gốc',
     translations: {
       en: { title: 'English Title', description: 'English Desc' },
-      zh: { title: '中文标题' },
     },
   };
   assert.deepEqual(hero.resolveBannerText(banner, 'vi'), { title: 'Tiêu đề gốc', description: 'Mô tả gốc' });
   assert.deepEqual(hero.resolveBannerText(banner, 'en'), { title: 'English Title', description: 'English Desc' });
-  assert.deepEqual(hero.resolveBannerText(banner, 'zh'), { title: '中文标题', description: 'Mô tả gốc' });
-  assert.deepEqual(hero.resolveBannerText(banner, 'ko'), { title: 'Tiêu đề gốc', description: 'Mô tả gốc' });
+  assert.deepEqual(hero.resolveBannerText({ title: 'Tiêu đề gốc', description: 'Mô tả gốc', translations: null }, 'en'), { title: 'Tiêu đề gốc', description: 'Mô tả gốc' });
 });
 
 test('normalizeBannerTranslations strips blanks and safeHeroHref blocks unsafe URLs', () => {
-  assert.equal(hero.normalizeBannerTranslations({ en: { title: '   ', description: '' }, ko: {} }), null);
+  assert.equal(hero.normalizeBannerTranslations({ en: { title: '   ', description: '' } }), null);
   assert.deepEqual(
-    hero.normalizeBannerTranslations({ en: { title: '  Moon  ', description: '' }, zh: { description: '  说明  ' } }),
-    { en: { title: 'Moon' }, zh: { description: '说明' } },
+    hero.normalizeBannerTranslations({ en: { title: '  Moon  ', description: '' } }),
+    { en: { title: 'Moon' } },
   );
   assert.deepEqual(hero.safeHeroHref('/san-pham?category=tarot'), { href: '/san-pham?category=tarot', external: false });
   assert.deepEqual(hero.safeHeroHref('https://whisperingwoods.vn/tarot'), { href: 'https://whisperingwoods.vn/tarot', external: true });

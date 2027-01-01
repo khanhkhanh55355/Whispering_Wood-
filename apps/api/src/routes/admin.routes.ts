@@ -43,12 +43,12 @@ adminRouter.get(
 );
 adminRouter.get(
   '/sepay/transactions',
-  validate(paginationSchema, 'query'),
+  validate(schema.adminJournalQuery, 'query'),
   asyncHandler(controller.paymentJournal),
 );
 adminRouter.get(
   '/refunds',
-  validate(paginationSchema, 'query'),
+  validate(schema.adminJournalQuery, 'query'),
   asyncHandler(controller.refundJournal),
 );
 adminRouter.get(
@@ -79,7 +79,7 @@ for (const group of ['customers', 'staff']) {
   const sensitiveStaffGuard = group === 'staff' ? [requireStepUpTotp] : [];
   adminRouter.get(
     `/${group}`,
-    validate(paginationSchema, 'query'),
+    validate(schema.adminAccountsQuery, 'query'),
     asyncHandler(controller.accounts),
   );
   adminRouter.get(`/${group}/:id`, validate(idParams, 'params'), asyncHandler(controller.account));
@@ -296,6 +296,11 @@ adminRouter.patch(
   asyncHandler(controller.changePost),
 );
 adminRouter.delete('/posts/:id', validate(idParams, 'params'), asyncHandler(controller.deletePost));
+adminRouter.get(
+  '/reviews',
+  validate(schema.adminReviewsQuery, 'query'),
+  asyncHandler(controller.listReviews),
+);
 adminRouter.patch(
   '/reviews/:id',
   validate(idParams, 'params'),
@@ -334,7 +339,7 @@ for (const resource of [
   'policies',
   'reviews',
 ] as const) {
-  if (resource !== 'products') {
+  if (resource !== 'products' && resource !== 'reviews') {
     adminRouter.get(
       `/${resource}`,
       validate(catalogPagination, 'query'),
@@ -350,7 +355,7 @@ for (const resource of [
 adminRouter.get('/settings', asyncHandler(controller.settings));
 adminRouter.get(
   '/audit-logs',
-  validate(catalogPagination, 'query'),
+  validate(schema.adminAuditLogsQuery, 'query'),
   asyncHandler(controller.auditLogs),
 );
 adminRouter.post(

@@ -4,6 +4,10 @@ import { analytics as readAnalytics } from '../services/analytics.service';
 import {
   analyticsQuerySchema,
   adminOrderQuery,
+  adminAccountsQuery,
+  adminAuditLogsQuery,
+  adminJournalQuery,
+  adminReviewsQuery,
   adminPostsQuery,
   adminProductsQuery,
   adminInventoryQuery,
@@ -51,12 +55,12 @@ export async function unmatchedPayments(req: Request, res: Response) {
   res.json({ success: true, ...(await payments.listUnmatched(q.page, q.limit)) });
 }
 export async function paymentJournal(req: Request, res: Response) {
-  const q = paginationSchema.parse(req.query);
-  res.json({ success: true, ...(await payments.paymentJournal(q.page, q.limit)) });
+  const q = adminJournalQuery.parse(req.query);
+  res.json({ success: true, ...(await payments.paymentJournal(q)) });
 }
 export async function refundJournal(req: Request, res: Response) {
-  const q = paginationSchema.parse(req.query);
-  res.json({ success: true, ...(await payments.refundJournal(q.page, q.limit)) });
+  const q = adminJournalQuery.parse(req.query);
+  res.json({ success: true, ...(await payments.refundJournal(q)) });
 }
 export async function orderFinance(req: Request, res: Response) {
   res.json({ success: true, data: await payments.orderFinance(String(req.params.id)) });
@@ -94,8 +98,8 @@ export async function cancelOrder(req: Request, res: Response) {
 const group = (req: Request) =>
   req.path.startsWith('/customers') ? ('customers' as const) : ('staff' as const);
 export async function accounts(req: Request, res: Response) {
-  const q = paginationSchema.parse(req.query);
-  res.json({ success: true, ...(await service.listAccounts(group(req), q.page, q.limit)) });
+  const q = adminAccountsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAccounts(group(req), q)) });
 }
 export async function account(req: Request, res: Response) {
   res.json({ success: true, data: await service.getAccount(group(req), String(req.params.id)) });
@@ -196,7 +200,7 @@ export async function putTranslation(req: Request, res: Response) {
     data: await service.putTranslation(
       req.user!,
       String(req.params.id),
-      req.params.locale as 'vi' | 'en' | 'zh' | 'ko',
+      req.params.locale as 'vi' | 'en',
       req.body,
     ),
   });
@@ -207,7 +211,7 @@ export async function deleteTranslation(req: Request, res: Response) {
     data: await service.deleteTranslation(
       req.user!,
       String(req.params.id),
-      req.params.locale as 'vi' | 'en' | 'zh' | 'ko',
+      req.params.locale as 'vi' | 'en',
     ),
   });
 }
@@ -338,6 +342,10 @@ export async function deletePost(req: Request, res: Response) {
 export async function saveSettings(req: Request, res: Response) {
   res.status(200).json({ success: true, data: await service.saveSettings(req.user!, req.body) });
 }
+export async function listReviews(req: Request, res: Response) {
+  const q = adminReviewsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAdminReviews(q)) });
+}
 export async function moderateReview(req: Request, res: Response) {
   res.status(200).json({
     success: true,
@@ -379,8 +387,8 @@ export async function settings(_req: Request, res: Response) {
   res.json({ success: true, data: await service.getSettings() });
 }
 export async function auditLogs(req: Request, res: Response) {
-  const q = catalogPagination.parse(req.query);
-  res.json({ success: true, ...(await service.listAuditLogs(q.page, q.limit)) });
+  const q = adminAuditLogsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAuditLogs(q)) });
 }
 export async function importExcel(req: Request, res: Response) {
   const { dryRun, dryRunSnapshotHash } = req.query as unknown as {

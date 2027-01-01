@@ -15,24 +15,38 @@ import {
   isValidVoucherCode,
   requireTrimmed,
 } from "@/lib/validation";
+import { emitToast } from "@/lib/toast";
 import type { Voucher, VoucherInput } from "@/types/catalog.types";
 import { DiscountFields } from "./OfferSettingsPanel";
 
+function randomVoucherCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out = "WW-";
+  for (let i = 0; i < 6; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  return out;
+}
+
 export function VoucherForm({
   voucher,
+  duplicateFrom,
   close,
   saved,
 }: {
   voucher: Voucher | "new";
+  duplicateFrom?: Voucher;
   close: () => void;
   saved: () => void;
 }) {
   const { t: copy, label } = useLocale();
   const v = voucher === "new" ? undefined : voucher;
+  const seed = v ?? duplicateFrom;
   const form = useAuthForm();
   const [remove, setRemove] = useState(false);
-  const [scope, setScope] = useState<VoucherInput["scope"]>(v?.scope ?? "ALL");
-  const [targetIds, setTargetIds] = useState<string[]>(v?.scopeTargetIds ?? []);
+  const [codeValue, setCodeValue] = useState(
+    v ? v.code : duplicateFrom ? `${duplicateFrom.code}_COPY` : "",
+  );
+  const [scope, setScope] = useState<VoucherInput["scope"]>(seed?.scope ?? "ALL");
+  const [targetIds, setTargetIds] = useState<string[]>(seed?.scopeTargetIds ?? []);
   const [targetLabels, setTargetLabels] = useState<Record<string, string>>({});
   const [productPage, setProductPage] = useState(1);
   const [productFilter, setProductFilter] = useState("");
@@ -42,9 +56,15 @@ export function VoucherForm({
     scope === "CATEGORY",
   );
   const products = useAdminResource(
-    () => adminApi.list("products", { page: productPage, limit: 24 }),
-    `voucher-products:${productPage}`,
+    () =>
+      adminApi.products({
+        page: productPage,
+        limit: 20,
+        q: productFilter.trim() || undefined,
+      }),
+    `voucher-products:${productPage}:${productFilter.trim()}`,
     scope === "PRODUCT",
+    { keepPreviousData: true },
   );
 
   useEffect(() => {
@@ -76,11 +96,7 @@ export function VoucherForm({
     );
   };
 
-  const filteredProducts = (products.data?.data ?? []).filter((prod) => {
-    const term = productFilter.trim().toLowerCase();
-    if (!term) return true;
-    return `${prod.titleVi} ${prod.titleEn} ${prod.slug}`.toLowerCase().includes(term);
-  });
+  const filteredProducts = products.data?.data ?? [];
 
   const local = (s?: string) =>
     s
@@ -179,20 +195,33 @@ export function VoucherForm({
             };
             if (v) await adminApi.updateVoucher(v.id, body);
             else await adminApi.createVoucher(body);
+            emitToast({ message: copy("erpToastSaved"), tone: "celestial" });
             saved();
           });
         }}
       >
         <ErpState error={form.error} />
-        <Input
-          label={copy("erp245")}
-          name="code"
-          defaultValue={v?.code}
-          pattern={VOUCHER_CODE_PATTERN}
-          maxLength={64}
-          required
-        />
-        <DiscountFields offer={v} />
+        <div className="erp-voucher-code-row">
+          <Input
+            label={copy("erp245")}
+            name="code"
+            value={codeValue}
+            onChange={(e) => setCodeValue(e.target.value.toUpperCase())}
+            pattern={VOUCHER_CODE_PATTERN}
+            maxLength={64}
+            required
+          />
+          {!v && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setCodeValue(randomVoucherCode())}
+            >
+              {copy("erpVoucherGenerateCode")}
+            </Button>
+          )}
+        </div>
+        <DiscountFields offer={seed} warnPercentOver5 />
         <Input
           label={copy("erp246")}
           name="min"
@@ -200,7 +229,7 @@ export function VoucherForm({
           min={0}
           max={MAX_INT}
           step={1}
-          defaultValue={v?.minOrderValue ?? 0}
+          defaultValue={seed?.minOrderValue ?? 0}
           required
         />
         <label>
@@ -280,7 +309,10 @@ export function VoucherForm({
                   className="ww-input"
                   placeholder={copy("erpScopeFilterProducts")}
                   value={productFilter}
-                  onChange={(e) => setProductFilter(e.target.value)}
+                  onChange={(e) => {
+                    setProductFilter(e.target.value);
+                    setProductPage(1);
+                  }}
                 />
                 <ErpState {...products} />
                 <div className="erp-picker-list">
@@ -322,7 +354,7 @@ export function VoucherForm({
             min={1}
             max={MAX_INT}
             step={1}
-            defaultValue={v?.usageLimit ?? ""}
+            defaultValue={seed?.usageLimit ?? ""}
           />
           <Input
             label={copy("erp250")}
@@ -331,7 +363,7 @@ export function VoucherForm({
             min={1}
             max={MAX_INT}
             step={1}
-            defaultValue={v?.perUserLimit ?? 1}
+            defaultValue={seed?.perUserLimit ?? 1}
             required
           />
         </div>
@@ -340,20 +372,20 @@ export function VoucherForm({
             label={copy("erp251")}
             name="start"
             type="datetime-local"
-            defaultValue={local(v?.startAt)}
+            defaultValue={local(seed?.startAt)}
             required
           />
           <Input
             label={copy("erp252")}
             name="end"
             type="datetime-local"
-            defaultValue={local(v?.endAt)}
+            defaultValue={local(seed?.endAt)}
             required
           />
         </div>
         <label>
           <span>
-            <input type="checkbox" name="active" defaultChecked={v?.isActive ?? false} />{" "}
+            <input type="checkbox" name="active" defaultChecked={v ? v.isActive : false} />{" "}
             {copy("erp253")}
           </span>
         </label>

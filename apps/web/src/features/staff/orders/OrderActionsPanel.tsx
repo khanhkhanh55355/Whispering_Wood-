@@ -43,8 +43,37 @@ export function OrderActions({
     editable,
     execute,
   } = useOrderActions({ order, admin, initialAction, close, saved });
+  const timelineSteps = [
+    { key: "created", label: copy("erpOrderTimelineCreated"), done: true },
+    {
+      key: "paid",
+      label: copy("erpOrderTimelinePaid"),
+      done: Boolean(order.paidAt) || ["PAID", "CONFIRMED", "WAITING_RESTOCK", "PACKING", "SHIPPING", "COMPLETED", "REFUNDED"].includes(order.status),
+    },
+    {
+      key: "confirmed",
+      label: copy("erpOrderTimelineConfirmed"),
+      done: ["CONFIRMED", "WAITING_RESTOCK", "PACKING", "SHIPPING", "COMPLETED"].includes(order.status),
+    },
+    {
+      key: "packing",
+      label: copy("erpOrderTimelinePacking"),
+      done: ["PACKING", "SHIPPING", "COMPLETED"].includes(order.status),
+    },
+    {
+      key: "shipping",
+      label: copy("erpOrderTimelineShipping"),
+      done: ["SHIPPING", "COMPLETED"].includes(order.status),
+    },
+    {
+      key: "completed",
+      label: copy("erpOrderTimelineCompleted"),
+      done: order.status === "COMPLETED",
+    },
+  ];
   return (
     <Modal
+      variant="drawer"
       size="lg"
       open
       title={order.orderCode}
@@ -63,6 +92,23 @@ export function OrderActions({
           copyText={copyText}
           fullAddress={fullAddress}
         />
+
+        <ol className="erp-order-timeline" aria-label={copy("erpOrderTimelineTitle")}>
+          {timelineSteps.map((step, idx) => {
+            const isCurrent = step.done && !timelineSteps[idx + 1]?.done;
+            return (
+              <li
+                key={step.key}
+                className="erp-timeline-step"
+                data-done={step.done ? "true" : undefined}
+                data-current={isCurrent ? "true" : undefined}
+              >
+                <span className="erp-timeline-dot" aria-hidden="true" />
+                <span>{step.label}</span>
+              </li>
+            );
+          })}
+        </ol>
 
         <div className="erp-grid">
           <div className="erp-panel erp-detail-box">

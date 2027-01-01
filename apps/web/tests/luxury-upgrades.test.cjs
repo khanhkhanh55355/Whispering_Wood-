@@ -230,7 +230,7 @@ test('curated search topics cover 5 clean catalog/combo entry points and third c
   assert.equal(helpers.CURATED_SEARCH_TOPICS.length, 5);
   assert.ok(helpers.CURATED_SEARCH_TOPICS.some(topic => topic.href === '/combo'));
 
-  for (const locale of ['vi', 'en', 'zh', 'ko']) {
+  for (const locale of ['vi', 'en']) {
     const dict = JSON.parse(fs.readFileSync(path.join(root, `messages/${locale}.json`), 'utf8'));
     assert.ok(dict.ui.chatPromptAdvice, `${locale} missing chatPromptAdvice`);
     assert.ok(dict.ui.chatPromptOrderEta, `${locale} missing chatPromptOrderEta`);

@@ -183,7 +183,7 @@ export async function deleteVariant(actor: User, productId: string, id: string) 
 export async function putTranslation(
   actor: User,
   id: string,
-  locale: 'vi' | 'en' | 'zh' | 'ko',
+  locale: 'vi' | 'en',
   input: z.infer<typeof schema.translationSchema>,
 ) {
   return catalogWrite(async (tx) => {
@@ -201,11 +201,7 @@ export async function putTranslation(
   });
 }
 
-export async function deleteTranslation(
-  actor: User,
-  id: string,
-  locale: 'vi' | 'en' | 'zh' | 'ko',
-) {
+export async function deleteTranslation(actor: User, id: string, locale: 'vi' | 'en') {
   return catalogWrite(async (tx) => {
     await lockProduct(tx, id);
     await tx.productTranslation.delete({ where: { productId_locale: { productId: id, locale } } });
@@ -439,12 +435,49 @@ export async function listCatalogResource(resource: CatalogResource, page: numbe
     }
     case 'reviews': {
       const [rows, total] = await prisma.$transaction([
-        prisma.review.findMany({ ...paging, orderBy: { createdAt: 'desc' } }),
+        prisma.review.findMany({
+          ...paging,
+          include: {
+            product: { select: { id: true, slug: true, titleVi: true, titleEn: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
         prisma.review.count(),
       ]);
       return { data: rows, meta: { page, limit, total } };
     }
   }
+}
+
+export async function listAdminReviews(query: z.infer<typeof schema.adminReviewsQuery>) {
+  const term = query.q?.trim();
+  const where: Prisma.ReviewWhereInput = {
+    ...(query.rating !== undefined ? { rating: query.rating } : {}),
+    ...(query.isVisible !== undefined ? { isVisible: query.isVisible } : {}),
+    ...(term
+      ? {
+          OR: [
+            { authorName: { contains: term, mode: 'insensitive' } },
+            { comment: { contains: term, mode: 'insensitive' } },
+            { product: { titleVi: { contains: term, mode: 'insensitive' } } },
+            { product: { titleEn: { contains: term, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
+  const [rows, total] = await prisma.$transaction([
+    prisma.review.findMany({
+      where,
+      include: {
+        product: { select: { id: true, slug: true, titleVi: true, titleEn: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.review.count({ where }),
+  ]);
+  return { data: rows, meta: { page: query.page, limit: query.limit, total } };
 }
 
 export async function getCatalogResource(resource: CatalogResource, id: string) {

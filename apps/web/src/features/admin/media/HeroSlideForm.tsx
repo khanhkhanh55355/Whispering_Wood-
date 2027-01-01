@@ -67,14 +67,6 @@ export function HeroSlideForm({
       title: current?.translations?.en?.title ?? "",
       description: current?.translations?.en?.description ?? "",
     },
-    zh: {
-      title: current?.translations?.zh?.title ?? "",
-      description: current?.translations?.zh?.description ?? "",
-    },
-    ko: {
-      title: current?.translations?.ko?.title ?? "",
-      description: current?.translations?.ko?.description ?? "",
-    },
   });
   const [uploading, setUploading] = useState<"desktop" | "mobile" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -95,14 +87,6 @@ export function HeroSlideForm({
       en: {
         title: byLocale.get("en")?.title ?? "",
         description: byLocale.get("en")?.excerpt ?? "",
-      },
-      zh: {
-        title: byLocale.get("zh")?.title ?? "",
-        description: byLocale.get("zh")?.excerpt ?? "",
-      },
-      ko: {
-        title: byLocale.get("ko")?.title ?? "",
-        description: byLocale.get("ko")?.excerpt ?? "",
       },
     });
   };
@@ -191,7 +175,7 @@ export function HeroSlideForm({
       <div className="erp-heading">
         <h4>{current ? copy("editHeroSlide") : copy("newHeroSlide")}</h4>
         <div className="erp-actions">
-          {(["vi", "en", "zh", "ko"] as const).map((loc) => (
+          {(["vi", "en"] as const).map((loc) => (
             <button
               key={loc}
               type="button"

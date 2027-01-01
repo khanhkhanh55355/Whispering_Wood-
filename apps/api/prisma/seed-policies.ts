@@ -4,7 +4,7 @@ import { DEFAULT_POLICIES } from './policies.seed';
 const prisma = new PrismaClient();
 
 /**
- * Chỉ upsert PolicyPage & PolicyTranslation (4 ngôn ngữ vi/en/zh/ko).
+ * Chỉ upsert PolicyPage & PolicyTranslation (2 ngôn ngữ vi/en).
  * An toàn chạy trên Staging / Production (KHÔNG tạo user mẫu DEV hay sản phẩm mẫu).
  */
 async function main() {
@@ -14,7 +14,7 @@ async function main() {
       update: {},
       create: { slug: p.slug },
     });
-    for (const locale of [Locale.vi, Locale.en, Locale.zh, Locale.ko]) {
+    for (const locale of [Locale.vi, Locale.en]) {
       const tr = p.translations[locale];
       await prisma.policyTranslation.upsert({
         where: { policyPageId_locale: { policyPageId: page.id, locale } },
@@ -28,7 +28,7 @@ async function main() {
       });
     }
   }
-  console.log(`Synced ${DEFAULT_POLICIES.length} policy pages (4 locales each) successfully!`);
+  console.log(`Synced ${DEFAULT_POLICIES.length} policy pages (2 locales each) successfully!`);
 }
 
 main()

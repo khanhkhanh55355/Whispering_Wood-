@@ -1,7 +1,8 @@
 "use client";
 import type { MouseEvent } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, StickyNote } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
+import { formatDate } from "@/lib/format";
 import { Button } from "@/components/ui/Button";
 import { StatusBadge, orderStatusTone, paymentStatusTone } from "./ErpUi";
 import type { StaffOrder } from "@/types/support.types";
@@ -115,6 +116,13 @@ export function OrderTable({
               : null;
             const busy = busyOrderId === order.id;
             const selectable = showBulkSelect && order.status === "PAID";
+            const isOverdueEta = Boolean(
+              order.hasOrderItem &&
+                order.expectedEtaDate &&
+                Date.parse(order.expectedEtaDate) < Date.now() &&
+                ["PAID", "CONFIRMED", "WAITING_RESTOCK", "PACKING"].includes(order.status),
+            );
+            const hasCustomerNote = Boolean(order.customerNote?.trim());
             const handleRowClick = (event: MouseEvent<HTMLTableRowElement>) => {
               if (isInteractiveTarget(event.target)) return;
               if (window.getSelection()?.toString()) return;
@@ -140,9 +148,17 @@ export function OrderTable({
                 )}
                 <td>
                   <span className="erp-row-code">
-                    <span>{order.orderCode}</span>
+                    <span className="tabular-nums">{order.orderCode}</span>
                     <ChevronRight size={14} className="erp-row-affordance" aria-hidden="true" />
                   </span>
+                  <small className="ww-muted tabular-nums" style={{ display: "block" }}>
+                    {formatDate(order.createdAt, locale, true)}
+                  </small>
+                  {hasCustomerNote && (
+                    <span className="erp-meta-pill" title={order.customerNote ?? undefined}>
+                      <StickyNote size={11} aria-hidden="true" /> {copy("erpOrderHasNote")}
+                    </span>
+                  )}
                 </td>
                 <td>
                   {order.customerName}
@@ -170,6 +186,9 @@ export function OrderTable({
                     <StatusBadge tone={paymentStatusTone(order.paymentStatus)}>
                       {label(order.paymentStatus)}
                     </StatusBadge>
+                    {isOverdueEta && (
+                      <StatusBadge tone="error">{copy("erpOrderOverdueBadge")}</StatusBadge>
+                    )}
                   </div>
                 </td>
                 <td>

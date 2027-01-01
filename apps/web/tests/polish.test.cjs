@@ -8,8 +8,8 @@ const moduleUnderTest = { exports: {} };
 const source = ts.transpileModule(fs.readFileSync(path.join(root, 'src/lib/i18n.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } }).outputText;
 new Function('require', 'module', 'exports', source)(name => require(path.resolve(root, 'src/lib', name)), moduleUnderTest, moduleUnderTest.exports);
 const { getDictionary, translate, valueLabel, errorText } = moduleUnderTest.exports;
-test('all four dictionaries hide internal terminology and preserve known status labels', () => {
-  for (const locale of ['vi', 'en', 'zh', 'ko']) {
+test('both dictionaries hide internal terminology and preserve known status labels', () => {
+  for (const locale of ['vi', 'en']) {
     const ui = getDictionary(locale).ui;
     for (const value of Object.values(ui)) assert.doesNotMatch(value, /\b(?:byte|backend|dry-run|commit|InventoryLog|AuditLog|Webhook|Endpoint|Idempotent|Read-only|API)\b|\b(?:OQ|BR|TC)-\d+|\?\?/i);
     assert.equal(valueLabel(locale, 'en'), 'English');

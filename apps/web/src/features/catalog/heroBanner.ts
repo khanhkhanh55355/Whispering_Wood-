@@ -1,7 +1,7 @@
 import type { Banner, BannerTranslations } from '@/types/catalog.types';
 import type { Locale } from '@/types/common.types';
 
-export const BANNER_TRANSLATION_LOCALES = ['en', 'zh', 'ko'] as const;
+export const BANNER_TRANSLATION_LOCALES = ['en'] as const;
 export type BannerTranslationLocale = (typeof BANNER_TRANSLATION_LOCALES)[number];
 
 export function bannerScheduleState(

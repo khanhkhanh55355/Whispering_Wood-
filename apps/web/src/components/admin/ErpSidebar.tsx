@@ -185,6 +185,7 @@ const navigation = [
         >
           {navigation.map(([navKey, suffix, title], index) => {
             if (user.role === "STAFF" && index > 3) return null;
+            if (user.role === "ADMIN" && navKey === "support") return null;
             const badge = navBadges[navKey];
             return (
               <div key={navKey}>

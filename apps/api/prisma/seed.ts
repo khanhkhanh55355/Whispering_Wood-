@@ -102,14 +102,14 @@ async function main() {
     },
   });
 
-  // 4. Bộ 09 chính sách chuẩn Bộ Công Thương (+ disclaimer tương thích ngược), đủ 4 ngôn ngữ vi / en / zh / ko
+  // 4. Bộ 09 chính sách chuẩn Bộ Công Thương (+ disclaimer tương thích ngược), đủ 2 ngôn ngữ vi / en
   for (const p of DEFAULT_POLICIES) {
     const page = await prisma.policyPage.upsert({
       where: { slug: p.slug },
       update: {},
       create: { slug: p.slug },
     });
-    for (const locale of [Locale.vi, Locale.en, Locale.zh, Locale.ko]) {
+    for (const locale of [Locale.vi, Locale.en]) {
       const tr = p.translations[locale];
       await prisma.policyTranslation.upsert({
         where: { policyPageId_locale: { policyPageId: page.id, locale } },

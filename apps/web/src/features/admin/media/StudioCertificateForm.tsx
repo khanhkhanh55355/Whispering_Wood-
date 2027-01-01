@@ -69,14 +69,6 @@ export function StudioCertificateForm({
       title: current?.translations?.en?.title ?? "",
       description: current?.translations?.en?.description ?? "",
     },
-    zh: {
-      title: current?.translations?.zh?.title ?? "",
-      description: current?.translations?.zh?.description ?? "",
-    },
-    ko: {
-      title: current?.translations?.ko?.title ?? "",
-      description: current?.translations?.ko?.description ?? "",
-    },
   });
 
   const previewCopy = resolveCertificateText(
@@ -175,7 +167,7 @@ export function StudioCertificateForm({
       <div className="erp-heading">
         <h4>{current ? copy("erpCertEdit") : copy("erpCertNew")}</h4>
         <div className="erp-actions">
-          {(["vi", "en", "zh", "ko"] as const).map((loc) => (
+          {(["vi", "en"] as const).map((loc) => (
             <button
               key={loc}
               type="button"

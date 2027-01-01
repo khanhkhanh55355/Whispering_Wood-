@@ -141,7 +141,7 @@ test('completed member order shows backend points ledger and accepts a verified 
 });
 test('combo ORDER hides buy-separately suggestion and policy follows locale', async ({ page }) => {
   const { calls } = await apiMock(page); await page.goto('/combo/moon-combo'); await expect(page.getByText(/Combo được giao chung/)).toBeVisible(); await expect(page.getByText(/Các món có sẵn/)).toHaveCount(0);
-  await page.goto('/chinh-sach/return-policy'); await page.locator('header select').selectOption('ko'); await expect.poll(() => calls.filter(c => c.path === '/policies/return-policy').at(-1)?.query.get('locale')).toBe('ko');
+  await page.goto('/chinh-sach/return-policy'); await page.locator('header select').selectOption('en'); await expect.poll(() => calls.filter(c => c.path === '/policies/return-policy').at(-1)?.query.get('locale')).toBe('en');
 });
 test('all storefront screens fit 320–1280px, all locales and both themes', async ({ page }) => {
   test.setTimeout(900000);
@@ -158,7 +158,7 @@ test('all storefront screens fit 320–1280px, all locales and both themes', asy
           if (expanded !== open) await btn.click();
         }
       };
-      for (const locale of ['vi', 'en', 'zh', 'ko']) {
+      for (const locale of ['vi', 'en']) {
         await ensureDrawer(true);
         await page.locator('header select').selectOption(locale);
         for (const theme of ['dark', 'light']) {
@@ -204,7 +204,7 @@ test('refined storefront masthead, open sections and search work across locales 
   await page.goto('/');
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const locale of ['vi', 'en', 'zh', 'ko']) {
+    for (const locale of ['vi', 'en']) {
       await page.locator('header select').selectOption(locale);
       for (const theme of ['dark', 'light']) {
         if (await page.locator('html').getAttribute('data-theme') !== theme) await page.locator('header button[aria-pressed]').click();
@@ -307,7 +307,7 @@ test('round 2 storefront refinements: utility ticker, 4-item dropdown header, go
   await expect(page.locator('.ww-brand-subtitle')).toHaveText('Rừng Thì Thầm');
 
   const localeOptions = await page.locator('header select.ww-locale option').allTextContents();
-  expect(localeOptions).toEqual(['VN', 'EN', 'ZH', 'KO']);
+  expect(localeOptions).toEqual(['VN', 'EN']);
   await expect(page.locator('.ww-header-cart')).toHaveAttribute('aria-label', 'Giỏ hàng (0)');
   await expect(page.locator('.ww-header-cart')).toHaveText('0');
 

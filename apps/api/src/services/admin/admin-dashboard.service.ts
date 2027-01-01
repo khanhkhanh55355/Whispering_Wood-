@@ -199,15 +199,59 @@ export async function readOrder(id: string) {
   return publicOrder(order);
 }
 
-export async function listAuditLogs(page: number, limit: number) {
+const OFFSET_VN_MS = 7 * 3600_000;
+function dateBoundsVn(from?: string, to?: string): Prisma.DateTimeFilter | undefined {
+  if (!from && !to) return undefined;
+  const filter: Prisma.DateTimeFilter = {};
+  if (from) {
+    const [y, m, d] = from.split('-').map(Number);
+    filter.gte = new Date(Date.UTC(y!, m! - 1, d!) - OFFSET_VN_MS);
+  }
+  if (to) {
+    const [y, m, d] = to.split('-').map(Number);
+    filter.lt = new Date(Date.UTC(y!, m! - 1, d! + 1) - OFFSET_VN_MS);
+  }
+  return filter;
+}
+
+export async function listAuditLogs(query: {
+  page: number;
+  limit: number;
+  q?: string;
+  action?: string;
+  entityType?: string;
+  actorRole?: 'ADMIN' | 'STAFF' | 'MEMBER';
+  from?: string;
+  to?: string;
+}) {
+  const createdAt = dateBoundsVn(query.from, query.to);
+  const term = query.q?.trim();
+  const where: Prisma.AuditLogWhereInput = {
+    ...(query.action ? { action: { contains: query.action, mode: 'insensitive' } } : {}),
+    ...(query.entityType ? { entityType: { equals: query.entityType, mode: 'insensitive' } } : {}),
+    ...(query.actorRole ? { actorRole: query.actorRole } : {}),
+    ...(createdAt ? { createdAt } : {}),
+    ...(term
+      ? {
+          OR: [
+            { action: { contains: term, mode: 'insensitive' } },
+            { entityType: { contains: term, mode: 'insensitive' } },
+            { entityId: { contains: term, mode: 'insensitive' } },
+            { reason: { contains: term, mode: 'insensitive' } },
+            { ipAddress: { contains: term, mode: 'insensitive' } },
+          ],
+        }
+      : {}),
+  };
   const [data, total] = await prisma.$transaction([
     prisma.auditLog.findMany({
+      where,
       orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
     }),
-    prisma.auditLog.count(),
+    prisma.auditLog.count({ where }),
   ]);
-  return { data, meta: { page, limit, total } };
+  return { data, meta: { page: query.page, limit: query.limit, total } };
 }
 export { exportOrdersCsv } from '../staff.service';

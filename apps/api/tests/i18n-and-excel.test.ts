@@ -90,8 +90,8 @@ describe('Catalog and Excel (TC-12)', () => {
     if (adminId) await prisma.user.deleteMany({ where: { id: adminId } });
   });
 
-  it('TC-12: returns Vietnamese content when Korean translation is missing', async () => {
-    const res = await request(app).get(`/api/v1/products/test-${suffix}?locale=ko`);
+  it('TC-12: returns Vietnamese content when English translation is missing', async () => {
+    const res = await request(app).get(`/api/v1/products/test-${suffix}?locale=en`);
     expect(res.status).toBe(200);
     expect(res.body.data.title).toBe('Bộ bài khu rừng');
     expect(res.body.data.storyMarkdown).toBe('Câu chuyện tiếng Việt');
@@ -99,7 +99,7 @@ describe('Catalog and Excel (TC-12)', () => {
     expect(res.body.data.variants[0].stockMode).toBe('IN_STOCK');
     const filtered = await request(app)
       .get('/api/v1/products')
-      .query({ q: `SKU-${suffix}`, originCountry: 'VN', isOwnBrand: 'true', locale: 'ko' });
+      .query({ q: `SKU-${suffix}`, originCountry: 'VN', isOwnBrand: 'true', locale: 'en' });
     expect(filtered.status).toBe(200);
     expect(filtered.body.data.map((p: { id: string }) => p.id)).toContain(productId);
     const excluded = await request(app)
@@ -187,9 +187,9 @@ describe('Catalog and Excel (TC-12)', () => {
     expect(
       (
         await request(app)
-          .put(`/api/v1/admin/products/${id}/translations/ko`)
+          .put(`/api/v1/admin/products/${id}/translations/en`)
           .set('Authorization', `Bearer ${token}`)
-          .send({ title: '한국어 카드', storyMarkdown: '이야기' })
+          .send({ title: 'English Deck', storyMarkdown: 'Story' })
       ).status,
     ).toBe(200);
     expect(
@@ -223,10 +223,10 @@ describe('Catalog and Excel (TC-12)', () => {
           .send({ isPublished: true })
       ).status,
     ).toBe(200);
-    const detail = await request(app).get(`/api/v1/products/admin-${suffix}?locale=ko`);
+    const detail = await request(app).get(`/api/v1/products/admin-${suffix}?locale=en`);
     expect(detail.status).toBe(200);
-    expect(detail.body.data.title).toBe('한국어 카드');
-    expect(detail.body.data.contentLocale).toBe('ko');
+    expect(detail.body.data.title).toBe('English Deck');
+    expect(detail.body.data.contentLocale).toBe('en');
     const variant = created.body.data.variants[0];
     expect(
       (
@@ -261,12 +261,12 @@ describe('Catalog and Excel (TC-12)', () => {
     expect(
       (
         await request(app)
-          .delete(`/api/v1/admin/products/${id}/translations/ko`)
+          .delete(`/api/v1/admin/products/${id}/translations/en`)
           .set('Authorization', `Bearer ${token}`)
       ).status,
     ).toBe(200);
     expect(
-      (await request(app).get(`/api/v1/products/admin-${suffix}?locale=ko`)).body.data
+      (await request(app).get(`/api/v1/products/admin-${suffix}?locale=en`)).body.data
         .contentLocale,
     ).toBe('vi');
   });

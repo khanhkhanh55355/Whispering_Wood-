@@ -1,4 +1,4 @@
-export type Locale = 'vi' | 'en' | 'zh' | 'ko';
+export type Locale = 'vi' | 'en';
 export type Role = 'MEMBER' | 'STAFF' | 'ADMIN';
 export type MemberTier = 'STANDARD' | 'VIP';
 /** Serialized UTC timestamp, or YYYY-MM-DD for calendar dates. */

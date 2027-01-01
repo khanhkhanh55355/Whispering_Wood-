@@ -11,29 +11,86 @@ import { lockOrder, publicOrder, releasePendingBenefits } from './orders.service
 import { releaseInventory, reserveInventory } from './inventory.service';
 import { adjustPointsForRefund } from './loyalty.service';
 
-export async function paymentJournal(page: number, limit: number) {
+const OFFSET_VN_MS = 7 * 3600_000;
+function dateBoundsVn(from?: string, to?: string): Prisma.DateTimeFilter | undefined {
+  if (!from && !to) return undefined;
+  const filter: Prisma.DateTimeFilter = {};
+  if (from) {
+    const [y, m, d] = from.split('-').map(Number);
+    filter.gte = new Date(Date.UTC(y!, m! - 1, d!) - OFFSET_VN_MS);
+  }
+  if (to) {
+    const [y, m, d] = to.split('-').map(Number);
+    filter.lt = new Date(Date.UTC(y!, m! - 1, d! + 1) - OFFSET_VN_MS);
+  }
+  return filter;
+}
+
+export async function paymentJournal(query: {
+  page: number;
+  limit: number;
+  q?: string;
+  from?: string;
+  to?: string;
+}) {
+  const paidAt = dateBoundsVn(query.from, query.to);
+  const term = query.q?.trim();
+  const where: Prisma.PaymentTransactionWhereInput = {
+    ...(paidAt ? { paidAt } : {}),
+    ...(term
+      ? {
+          OR: [
+            { sepayTxId: { contains: term, mode: 'insensitive' } },
+            { content: { contains: term, mode: 'insensitive' } },
+            { order: { orderCode: { contains: term, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
   const [data, total] = await prisma.$transaction([
     prisma.paymentTransaction.findMany({
+      where,
       include: { order: { select: { orderCode: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
     }),
-    prisma.paymentTransaction.count(),
+    prisma.paymentTransaction.count({ where }),
   ]);
-  return { data, meta: { page, limit, total } };
+  return { data, meta: { page: query.page, limit: query.limit, total } };
 }
-export async function refundJournal(page: number, limit: number) {
+export async function refundJournal(query: {
+  page: number;
+  limit: number;
+  q?: string;
+  from?: string;
+  to?: string;
+}) {
+  const createdAt = dateBoundsVn(query.from, query.to);
+  const term = query.q?.trim();
+  const where: Prisma.RefundRecordWhereInput = {
+    ...(createdAt ? { createdAt } : {}),
+    ...(term
+      ? {
+          OR: [
+            { refundReferenceId: { contains: term, mode: 'insensitive' } },
+            { reason: { contains: term, mode: 'insensitive' } },
+            { order: { orderCode: { contains: term, mode: 'insensitive' } } },
+          ],
+        }
+      : {}),
+  };
   const [data, total] = await prisma.$transaction([
     prisma.refundRecord.findMany({
+      where,
       include: { order: { select: { orderCode: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * limit,
-      take: limit,
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
     }),
-    prisma.refundRecord.count(),
+    prisma.refundRecord.count({ where }),
   ]);
-  return { data, meta: { page, limit, total } };
+  return { data, meta: { page: query.page, limit: query.limit, total } };
 }
 export async function orderFinance(id: string) {
   return prisma.$transaction(

@@ -105,8 +105,6 @@ export function ProductTagsTab({
                 slug,
                 nameVi,
                 nameEn: null,
-                nameZh: null,
-                nameKo: null,
               })
             ).data;
             setIds((prev) =>

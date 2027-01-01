@@ -240,8 +240,6 @@ describe('studio certificates API', () => {
             title: 'Official Authorized Partner 2026',
             description: 'Official distribution partner in Vietnam.',
           },
-          zh: { title: '2026 官方授权合作伙伴' },
-          ko: { title: '2026 공식 파트너 인증' },
         },
         imageUrl: certImage('cert-1'),
         issuedDate: '2026-01-15',

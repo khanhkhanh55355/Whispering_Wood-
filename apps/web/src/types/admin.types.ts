@@ -132,3 +132,39 @@ export interface BulkProductsResult {
   updatedCount: number;
   skipped: { id: string; titleVi: string; reason: string }[];
 }
+
+export interface AdminAccountsQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  tier?: 'STANDARD' | 'VIP';
+  status?: 'ACTIVE' | 'SUSPENDED' | 'PENDING_DELETION';
+  totp?: 'ENABLED' | 'DISABLED';
+}
+
+export interface AdminAuditLogsQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  action?: string;
+  entityType?: string;
+  actorRole?: 'ADMIN' | 'STAFF' | 'MEMBER';
+  from?: string;
+  to?: string;
+}
+
+export interface AdminJournalQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  from?: string;
+  to?: string;
+}
+
+export interface AdminReviewsQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  rating?: number;
+  isVisible?: boolean;
+}

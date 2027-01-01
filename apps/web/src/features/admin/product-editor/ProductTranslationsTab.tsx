@@ -90,6 +90,7 @@ export function ProductTranslationsTab({
                 setTranslationDrafts((prev) => ({
                   ...prev,
                   [locale]: {
+                    ...prev[locale],
                     shortSummary: prev.vi.shortSummary,
                     storyMarkdown: prev.vi.storyMarkdown,
                   },
