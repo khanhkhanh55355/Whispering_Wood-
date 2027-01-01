@@ -42,6 +42,10 @@ export const adminApi = {
   },
   list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
   detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
+  products: (query?: AdminTypes.AdminProductsQuery) => get<AdminProduct[]>('/admin/products', query),
+  bulkProducts: (body: AdminTypes.BulkProductsRequest) => post<AdminTypes.BulkProductsResult>('/admin/products/bulk', body),
+  duplicateProduct: (id: string) => post<AdminProduct>(`/admin/products/${segment(id)}/duplicate`),
+  inventory: (query?: AdminTypes.AdminInventoryQuery) => get<AdminTypes.AdminInventoryRow[]>('/admin/inventory', query),
   createStudio: (body: C.StudioInput) => post<C.Studio>('/admin/studios', body),
   updateStudio: (id: string, body: C.StudioPatchInput) => patch<C.Studio>(`/admin/studios/${segment(id)}`, body),
   createProduct: (body: C.ProductCreateInput) => post<AdminProduct>('/admin/products', body),
@@ -89,6 +93,17 @@ export const adminApi = {
     const isCsv = file.type === 'text/csv' || ('name' in file && typeof (file as File).name === 'string' && (file as File).name.toLowerCase().endsWith('.csv'));
     return post<C.InventoryImportResult>('/admin/inventory/import-excel', file, { query: { dryRun, dryRunSnapshotHash }, headers: { 'Content-Type': isCsv ? 'text/csv' : 'application/octet-stream' } });
   },
-  exportInventory: (format: 'xlsx' | 'csv' = 'xlsx') => api('/admin/inventory/export-excel', { query: { format }, binary: true }),
+  exportInventory: (
+    format: 'xlsx' | 'csv' = 'xlsx',
+    options?: { template?: boolean; productIds?: string[] },
+  ) =>
+    api('/admin/inventory/export-excel', {
+      query: {
+        format,
+        ...(options?.template ? { template: 'true' } : {}),
+        ...(options?.productIds?.length ? { productIds: options.productIds.join(',') } : {}),
+      },
+      binary: true,
+    }),
   signMedia: (body: AdminTypes.AdminMediaSignRequest) => post<S.MediaUploadSignature>('/admin/media/sign', body),
 };

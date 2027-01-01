@@ -1,6 +1,6 @@
 "use client";
-import { useLocale } from "@/features/account/AppProviders";
 import { useEffect, useMemo, useState } from "react";
+import { useLocale } from "@/features/account/AppProviders";
 import { adminApi } from "@/lib/api/admin.api";
 import { useAdminResource } from "./useAdmin";
 import { useAuthForm } from "@/features/staff/useErp";
@@ -9,9 +9,18 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
 import { emitToast } from "@/lib/toast";
-import { MAX_INT, failValidation, isValidCloudinaryUrl, isValidSlug, optionalTrimmed, requireTrimmed, toSlug } from "@/lib/validation";
+import {
+  MAX_INT,
+  failValidation,
+  isValidCloudinaryUrl,
+  isValidSlug,
+  optionalTrimmed,
+  requireTrimmed,
+  toSlug,
+} from "@/lib/validation";
 import { uploadScopedImage } from "./media/uploadScopedImage";
 import type { Combo } from "@/types/catalog.types";
+
 export function ComboEditor() {
   const { t: copy, locale } = useLocale();
   const [page, setPage] = useState(1);
@@ -43,7 +52,9 @@ export function ComboEditor() {
                 {list.data.data.map((c) => (
                   <tr key={c.id}>
                     <td>{c.titleVi}</td>
-                    <td>{c.comboPrice.toLocaleString(locale)}đ</td>
+                    <td className="erp-money tabular-nums">
+                      {c.comboPrice.toLocaleString(locale)}đ
+                    </td>
                     <td>
                       {c.items.map((i) => (
                         <p key={i.id}>
@@ -52,25 +63,17 @@ export function ComboEditor() {
                       ))}
                     </td>
                     <td>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setSelected(c)}
-                      >
-                        {copy("erp116")}</Button>
+                      <Button variant="secondary" onClick={() => setSelected(c)}>
+                        {copy("erp116")}
+                      </Button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-            {!list.data.data.length && (
-              <p className="erp-panel">{copy("erp117")}</p>
-            )}
+            {!list.data.data.length && <p className="erp-panel">{copy("erp117")}</p>}
           </div>
-          <Pager
-            page={page}
-            onPage={setPage}
-            total={list.data.meta?.total ?? 0}
-          />
+          <Pager page={page} onPage={setPage} total={list.data.meta?.total ?? 0} />
         </>
       )}
       {selected && (
@@ -87,6 +90,7 @@ export function ComboEditor() {
     </section>
   );
 }
+
 type CachedVariant = {
   sku: string;
   productTitle: string;
@@ -116,25 +120,30 @@ function ComboForm({
   );
   const [coverUrl, setCoverUrl] = useState(c?.coverUrl ?? "");
   const [uploadingCover, setUploadingCover] = useState(false);
-  const [variantCache, setVariantCache] = useState<Record<string, CachedVariant>>(
-    () => {
-      const initial: Record<string, CachedVariant> = {};
-      for (const item of c?.items ?? []) {
-        initial[item.variantId] = {
-          sku: item.variant.sku,
-          productTitle: item.variant.product?.titleVi ?? item.variant.nameVi,
-          nameVi: item.variant.nameVi,
-          price: item.variant.price,
-        };
-      }
-      return initial;
-    },
-  );
+  const [variantCache, setVariantCache] = useState<Record<string, CachedVariant>>(() => {
+    const initial: Record<string, CachedVariant> = {};
+    for (const item of c?.items ?? []) {
+      initial[item.variantId] = {
+        sku: item.variant.sku,
+        productTitle: item.variant.product?.titleVi ?? item.variant.nameVi,
+        nameVi: item.variant.nameVi,
+        price: item.variant.price,
+      };
+    }
+    return initial;
+  });
   const [remove, setRemove] = useState(false);
   const [productPage, setProductPage] = useState(1);
+  const [variantSearch, setVariantSearch] = useState("");
   const products = useAdminResource(
-    () => adminApi.list("products", { page: productPage }),
-    `combo-products:${productPage}`,
+    () =>
+      adminApi.products({
+        page: productPage,
+        q: variantSearch.trim() || undefined,
+      }),
+    `combo-products:${productPage}:${variantSearch.trim()}`,
+    true,
+    { keepPreviousData: true },
   );
 
   useEffect(() => {
@@ -174,6 +183,7 @@ function ComboForm({
 
   return (
     <Modal
+      variant="drawer"
       size="lg"
       open
       title={c ? copy("erp116") : copy("erp118")}
@@ -191,15 +201,30 @@ function ComboForm({
             const titleEn = optionalTrimmed(d.get("titleEn"));
             if (titleEn && titleEn.length > 255) failValidation("Tên tiếng Anh tối đa 255 ký tự.");
             const slug = c?.slug ?? (toSlug(titleVi) || toSlug(titleEn ?? ""));
-            if (!isValidSlug(slug)) failValidation("Tên combo cần có chữ cái hoặc số để tạo đường dẫn hợp lệ.");
+            if (!isValidSlug(slug))
+              failValidation("Tên combo cần có chữ cái hoặc số để tạo đường dẫn hợp lệ.");
             const description = optionalTrimmed(d.get("description"));
-            if (description && description.length > 10000) failValidation("Mô tả tối đa 10.000 ký tự.");
+            if (description && description.length > 10000)
+              failValidation("Mô tả tối đa 10.000 ký tự.");
             const cleanCoverUrl = optionalTrimmed(coverUrl);
-            if (cleanCoverUrl && !isValidCloudinaryUrl(cleanCoverUrl)) failValidation("Ảnh bìa phải là URL HTTPS từ res.cloudinary.com.");
+            if (cleanCoverUrl && !isValidCloudinaryUrl(cleanCoverUrl))
+              failValidation("Ảnh bìa phải là URL HTTPS từ res.cloudinary.com.");
             const price = Number(comboPrice);
-            if (!Number.isInteger(price) || price < 1 || price > MAX_INT) failValidation(`Giá combo phải là số nguyên từ 1 đến ${MAX_INT}.`);
-            if (!items.length || items.some((it) => !it.variantId || !Number.isInteger(it.quantity) || it.quantity < 1 || it.quantity > MAX_INT)) {
-              failValidation("Mỗi thành phần combo phải chọn biến thể và có số lượng nguyên dương hợp lệ.");
+            if (!Number.isInteger(price) || price < 1 || price > MAX_INT)
+              failValidation(`Giá combo phải là số nguyên từ 1 đến ${MAX_INT}.`);
+            if (
+              !items.length ||
+              items.some(
+                (it) =>
+                  !it.variantId ||
+                  !Number.isInteger(it.quantity) ||
+                  it.quantity < 1 ||
+                  it.quantity > MAX_INT,
+              )
+            ) {
+              failValidation(
+                "Mỗi thành phần combo phải chọn biến thể và có số lượng nguyên dương hợp lệ.",
+              );
             }
             if (new Set(items.map((it) => it.variantId)).size !== items.length) {
               failValidation("Không được chọn trùng biến thể trong cùng một combo.");
@@ -312,13 +337,7 @@ function ComboForm({
             </strong>
             {retailTotal > 0 && hasValidPrice && (
               <StatusBadge
-                tone={
-                  savingsDiff > 0
-                    ? "celestial"
-                    : savingsDiff === 0
-                      ? "gold"
-                      : "error"
-                }
+                tone={savingsDiff > 0 ? "celestial" : savingsDiff === 0 ? "gold" : "error"}
               >
                 {savingsDiff > 0
                   ? `${copy("erpComboSavings")} ${savingsPercent}% (-${savingsDiff.toLocaleString(locale)}đ)`
@@ -331,23 +350,31 @@ function ComboForm({
         </div>
         <label>
           <span>
-            <input
-              type="checkbox"
-              name="published"
-              defaultChecked={c?.isPublished}
-            />{" "}
+            <input type="checkbox" name="published" defaultChecked={c?.isPublished} />{" "}
             {copy("erp124")}
           </span>
         </label>
-        <h3>{copy("erp125")}</h3>
+        <div className="erp-alert-head">
+          <h3>{copy("erp125")}</h3>
+          <input
+            type="search"
+            className="ww-input"
+            style={{ maxWidth: 280 }}
+            placeholder={copy("erpComboSearchPlaceholder")}
+            aria-label={copy("erpComboSearchPlaceholder")}
+            value={variantSearch}
+            onChange={(e) => {
+              setVariantSearch(e.target.value);
+              setProductPage(1);
+            }}
+          />
+        </div>
         <ErpState {...products} />
         {items.map((item, index) => {
           const cached = item.variantId ? variantCache[item.variantId] : undefined;
           const inCurrentPage =
             !!item.variantId &&
-            !!products.data?.data.some((p) =>
-              p.variants.some((v) => v.id === item.variantId),
-            );
+            !!products.data?.data.some((p) => p.variants.some((v) => v.id === item.variantId));
           return (
             <div key={index} className="erp-panel erp-form">
               <div className="erp-grid">
@@ -393,9 +420,7 @@ function ComboForm({
                   onChange={(e) =>
                     setItems(
                       items.map((v, i) =>
-                        i === index
-                          ? { ...v, quantity: Number(e.target.value) }
-                          : v,
+                        i === index ? { ...v, quantity: Number(e.target.value) } : v,
                       ),
                     )
                   }
@@ -438,11 +463,7 @@ function ComboForm({
         </div>
         {c && (
           <div className="erp-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setRemove(true)}
-            >
+            <Button type="button" variant="secondary" onClick={() => setRemove(true)}>
               {copy("erp132")}
             </Button>
             {remove && (

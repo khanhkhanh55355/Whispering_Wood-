@@ -1,6 +1,7 @@
 import type { ISODate, Vnd } from './common.types';
 import type { OrderStatus } from './orders.types';
 import type { MediaSignRequest } from './support.types';
+import type { CatalogVariant, Category, Studio } from './catalog.types';
 
 export type AdminMediaScope = 'product' | 'banner' | 'category' | 'certificate' | 'post';
 
@@ -57,4 +58,77 @@ export interface AdminAnalytics {
   qrFunnel?: { createdQrOrders: number; paidOrders: number; expiredOrders: number; conversionRate: number };
   customerMetrics?: { uniqueCustomers: number; newCustomers: number; returningCustomers: number; repeatRate: number; freeShipOrders: number; freeShipRate: number };
   promotionMetrics?: { voucherOrders: number; pointsOrders: number; totalDiscountAmount: number; totalPointsUsed: number; discountRevenueRatio: number; topVouchers: { voucherId: string; code: string; uses: number; totalDiscount: number; netRevenue: number }[] };
+}
+
+export type AdminProductStatusFilter = 'ALL' | 'PUBLISHED' | 'DRAFT';
+export type AdminProductStockFilter =
+  | 'ALL'
+  | 'IN_STOCK'
+  | 'LOW_STOCK'
+  | 'OUT_OF_STOCK'
+  | 'ORDER_OR_PREORDER'
+  | 'ON_SALE'
+  | 'COLLECTOR';
+export type AdminProductSort = 'newest' | 'updated' | 'stock_asc' | 'title_asc';
+
+export interface AdminProductsQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  categoryId?: string;
+  studioId?: string;
+  status?: AdminProductStatusFilter;
+  stockFilter?: AdminProductStockFilter;
+  sort?: AdminProductSort;
+}
+
+export type AdminInventoryStockFilter =
+  | 'ALL'
+  | 'IN_STOCK'
+  | 'LOW_STOCK'
+  | 'OUT_OF_STOCK'
+  | 'ORDER'
+  | 'PRE_ORDER'
+  | 'ON_SALE'
+  | 'WAITLIST'
+  | 'INACTIVE';
+export type AdminInventorySort = 'sku_asc' | 'stock_asc' | 'stock_desc' | 'price_asc' | 'price_desc';
+
+export interface AdminInventoryQuery {
+  page?: number;
+  limit?: number;
+  q?: string;
+  categoryId?: string;
+  studioId?: string;
+  stockFilter?: AdminInventoryStockFilter;
+  sort?: AdminInventorySort;
+}
+
+export interface AdminInventoryRow extends CatalogVariant {
+  waitingRestockQty: number;
+  product: {
+    id: string;
+    slug: string;
+    titleVi: string;
+    titleEn: string;
+    isPublished: boolean;
+    category: Pick<Category, 'id' | 'code' | 'slug'>;
+    studio: Pick<Studio, 'id' | 'name' | 'slug'> | null;
+    coverUrl: string | null;
+  };
+}
+
+export type BulkProductAction = 'PUBLISH' | 'UNPUBLISH' | 'ADD_TAGS' | 'REMOVE_TAGS' | 'SET_STUDIO';
+
+export interface BulkProductsRequest {
+  productIds: string[];
+  action: BulkProductAction;
+  tagIds?: string[];
+  studioId?: string;
+}
+
+export interface BulkProductsResult {
+  action: BulkProductAction;
+  updatedCount: number;
+  skipped: { id: string; titleVi: string; reason: string }[];
 }

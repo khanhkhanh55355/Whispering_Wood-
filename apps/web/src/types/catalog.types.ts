@@ -140,7 +140,22 @@ export interface StoreSetting {
 export type SettingsInput = Partial<Omit<StoreSetting, 'id' | 'updatedAt'>>;
 export interface StoreConfig { studios: (Studio & {productCount: number})[]; isMaintenanceMode: boolean; maintenanceMessage: string | null; messengerPageUrl: string | null; banners: Banner[]; categories: (Category & { productCount: number })[] }
 export interface InventoryAdjustment { variantId: string; delta: number; reason: string }
-export interface InventoryChange { waitingRestockQty: number; row: number; sku: string; beforeStock: number | null; afterStock: number; beforePrice: Vnd | null; afterPrice: Vnd; isNew: boolean }
+export interface InventoryChange {
+  waitingRestockQty: number;
+  row: number;
+  sku: string;
+  beforeStock: number | null;
+  afterStock: number;
+  beforePrice: Vnd | null;
+  afterPrice: Vnd;
+  beforeEtaText?: string | null;
+  afterEtaText?: string | null;
+  beforeAllowOrder?: boolean | null;
+  afterAllowOrder?: boolean;
+  beforeIsPreOrder?: boolean | null;
+  afterIsPreOrder?: boolean;
+  isNew: boolean;
+}
 export interface InventoryImportResult { dryRunSnapshotHash: string; dryRun: boolean; errors: { row: number; field: string; issue: string }[]; changes: InventoryChange[]; imported: number }
 export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 export interface AuditLog { id: string; actorId: string | null; actorRole: Role | null; action: string; entityType: string; entityId: string; beforeJson: JsonValue | null; afterJson: JsonValue | null; reason: string | null; ipAddress: string | null; createdAt: ISODate }

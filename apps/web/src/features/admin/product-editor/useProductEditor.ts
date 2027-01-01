@@ -18,6 +18,7 @@ export interface ProductEditorProps {
   id: string;
   close: () => void;
   saved: (savedId?: string) => void;
+  onSwitchProduct?: (nextId: string) => void;
 }
 export function useProductEditor({ id, close, saved }: ProductEditorProps) {
   const { t: copy, label, locale: uiLocale } = useLocale();

@@ -7,7 +7,25 @@ import { useLocale } from '@/features/account/AppProviders';
 const openDialogStack: HTMLDialogElement[] = [];
 let savedBodyOverflow: string | null = null;
 
-export function Modal({ open, title, onClose, children, closeLabel, size = "md" }: { open: boolean; title: string; onClose: () => void; children: ReactNode; closeLabel?: string; size?: "md" | "lg" | "xl" }) {
+export function Modal({
+  open,
+  title,
+  onClose,
+  children,
+  closeLabel,
+  size = "md",
+  variant = "modal",
+  headerActions,
+}: {
+  open: boolean;
+  title: string;
+  onClose: () => void;
+  children: ReactNode;
+  closeLabel?: string;
+  size?: "md" | "lg" | "xl";
+  variant?: "modal" | "drawer";
+  headerActions?: ReactNode;
+}) {
   const { t } = useLocale();
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
   useEffect(() => {
@@ -47,7 +65,26 @@ export function Modal({ open, title, onClose, children, closeLabel, size = "md" 
       }
     };
   }, [open]);
-  return <dialog ref={ref} aria-labelledby={titleId} className="ww-modal" data-size={size} onCancel={event => { event.preventDefault(); onClose(); }} onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="ww-modal-heading"><h2 id={titleId}>{title}</h2><Button variant="secondary" onClick={onClose} aria-label={closeLabel ?? t('close')}><X size={18} aria-hidden="true" /></Button></div>{children}
-  </dialog>;
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      className="ww-modal"
+      data-size={size}
+      data-variant={variant}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+    >
+      <div className="ww-modal-heading">
+        <h2 id={titleId}>{title}</h2>
+        <div className="ww-modal-heading-actions">
+          {headerActions}
+          <Button variant="secondary" onClick={onClose} aria-label={closeLabel ?? t('close')}>
+            <X size={18} aria-hidden="true" />
+          </Button>
+        </div>
+      </div>
+      {children}
+    </dialog>
+  );
 }

@@ -84,13 +84,10 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       if (isAdmin) {
         tasks.push(
           adminApi
-            .list("products", { limit: 100 })
+            .products({ q: term, limit: 5 })
             .then((res) => {
               if (!active) return;
               const matched = res.data
-                .filter((p: Product) =>
-                  [p.titleVi, p.titleEn, p.slug, ...p.variants.map((v) => v.sku)].join(" ").toLowerCase().includes(lower),
-                )
                 .slice(0, 5)
                 .map((p: Product) => ({ id: p.id, titleVi: p.titleVi, titleEn: p.titleEn, slug: p.slug, sku: p.variants[0]?.sku }));
               setProducts(matched);
@@ -201,7 +198,14 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             <div className="erp-cmd-group">
               <p className="erp-cmd-group-title">{copy("erpCmdProducts")}</p>
               {products.map((p) => (
-                <button key={p.id} type="button" className="erp-cmd-item" onClick={() => go("/admin/san-pham")}>
+                <button
+                  key={p.id}
+                  type="button"
+                  className="erp-cmd-item"
+                  onClick={() =>
+                    go(isAdmin ? `/admin/san-pham?edit=${encodeURIComponent(p.id)}` : "/admin/san-pham")
+                  }
+                >
                   <span>{locale === "vi" ? p.titleVi : p.titleEn || p.titleVi}</span>
                   {p.sku && <small className="ww-muted tabular-nums">{p.sku}</small>}
                 </button>

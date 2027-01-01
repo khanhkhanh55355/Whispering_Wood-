@@ -525,7 +525,91 @@ export const importQuerySchema = z.object({
     .default('true')
     .transform((v) => v === 'true'),
 });
-export const exportQuerySchema = z.object({ format: z.enum(['xlsx', 'csv']).default('xlsx') });
+export const exportQuerySchema = z.object({
+  format: z.enum(['xlsx', 'csv']).default('xlsx'),
+  template: z
+    .union([z.boolean(), z.enum(['true', 'false']).transform((v) => v === 'true')])
+    .optional(),
+  productIds: z
+    .union([
+      z
+        .string()
+        .trim()
+        .transform((raw) =>
+          raw
+            ? raw
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : undefined,
+        ),
+      z.array(z.string().trim()),
+    ])
+    .optional()
+    .pipe(z.array(z.string().uuid()).max(100).optional()),
+});
+export const adminProductsQuery = catalogPagination.extend({
+  q: z.string().transform(sanitizeSearchQuery).optional(),
+  categoryId: z.string().uuid().optional(),
+  studioId: z.string().uuid().optional(),
+  status: z.enum(['ALL', 'PUBLISHED', 'DRAFT']).optional(),
+  stockFilter: z
+    .enum([
+      'ALL',
+      'IN_STOCK',
+      'LOW_STOCK',
+      'OUT_OF_STOCK',
+      'ORDER_OR_PREORDER',
+      'ON_SALE',
+      'COLLECTOR',
+    ])
+    .optional(),
+  sort: z.enum(['newest', 'updated', 'stock_asc', 'title_asc']).optional(),
+});
+export const adminInventoryQuery = catalogPagination.extend({
+  q: z.string().transform(sanitizeSearchQuery).optional(),
+  categoryId: z.string().uuid().optional(),
+  studioId: z.string().uuid().optional(),
+  stockFilter: z
+    .enum([
+      'ALL',
+      'IN_STOCK',
+      'LOW_STOCK',
+      'OUT_OF_STOCK',
+      'ORDER',
+      'PRE_ORDER',
+      'ON_SALE',
+      'WAITLIST',
+      'INACTIVE',
+    ])
+    .optional(),
+  sort: z.enum(['sku_asc', 'stock_asc', 'stock_desc', 'price_asc', 'price_desc']).optional(),
+});
+export const bulkProductsSchema = z
+  .object({
+    productIds: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(100)
+      .refine((ids) => new Set(ids).size === ids.length, 'Danh sách sản phẩm bị trùng.'),
+    action: z.enum(['PUBLISH', 'UNPUBLISH', 'ADD_TAGS', 'REMOVE_TAGS', 'SET_STUDIO']),
+    tagIds: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(10)
+      .refine((ids) => new Set(ids).size === ids.length, 'Danh sách Tag bị trùng.')
+      .optional(),
+    studioId: z.string().uuid().optional(),
+  })
+  .strict()
+  .superRefine((v, ctx) => {
+    if ((v.action === 'ADD_TAGS' || v.action === 'REMOVE_TAGS') && !v.tagIds?.length) {
+      ctx.addIssue({ code: 'custom', path: ['tagIds'], message: 'Vui lòng chọn ít nhất một Tag.' });
+    }
+    if (v.action === 'SET_STUDIO' && !v.studioId) {
+      ctx.addIssue({ code: 'custom', path: ['studioId'], message: 'Vui lòng chọn Studio.' });
+    }
+  });
 export const reviewModerationSchema = z.object({ isVisible: z.boolean() }).strict();
 
 export const studioSchema = z

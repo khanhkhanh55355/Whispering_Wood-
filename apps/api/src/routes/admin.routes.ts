@@ -116,6 +116,21 @@ adminRouter.post(
   validate(schema.reasonSchema),
   asyncHandler(controller.resetStaffTotp),
 );
+adminRouter.get(
+  '/products',
+  validate(schema.adminProductsQuery, 'query'),
+  asyncHandler(controller.listProducts),
+);
+adminRouter.post(
+  '/products/bulk',
+  validate(schema.bulkProductsSchema),
+  asyncHandler(controller.bulkProducts),
+);
+adminRouter.post(
+  '/products/:id/duplicate',
+  validate(idParams, 'params'),
+  asyncHandler(controller.duplicateProduct),
+);
 adminRouter.post(
   '/products',
   validate(schema.productCreateSchema),
@@ -298,6 +313,11 @@ adminRouter.put(
   validate(schema.settingsSchema),
   asyncHandler(controller.saveSettings),
 );
+adminRouter.get(
+  '/inventory',
+  validate(schema.adminInventoryQuery, 'query'),
+  asyncHandler(controller.listInventory),
+);
 adminRouter.post(
   '/inventory/adjust',
   validate(schema.inventoryAdjustSchema),
@@ -314,11 +334,13 @@ for (const resource of [
   'policies',
   'reviews',
 ] as const) {
-  adminRouter.get(
-    `/${resource}`,
-    validate(catalogPagination, 'query'),
-    asyncHandler(controller.listCatalog(resource)),
-  );
+  if (resource !== 'products') {
+    adminRouter.get(
+      `/${resource}`,
+      validate(catalogPagination, 'query'),
+      asyncHandler(controller.listCatalog(resource)),
+    );
+  }
   adminRouter.get(
     `/${resource}/:id`,
     validate(idParams, 'params'),

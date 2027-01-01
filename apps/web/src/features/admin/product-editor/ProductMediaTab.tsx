@@ -1,4 +1,6 @@
 "use client";
+import { useState, type DragEvent } from "react";
+import { GripVertical, Upload } from "lucide-react";
 import { adminApi } from "@/lib/api/admin.api";
 import { uploadSignedMedia } from "@/lib/api/client";
 import { Button } from "@/components/ui/Button";
@@ -7,10 +9,84 @@ import type * as C from "@/types/catalog.types";
 import type { AdminMediaSignRequest } from "@/types/admin.types";
 import type { ProductEditorContext } from "./useProductEditor";
 import { toMediaInput } from "./productEditor.helpers";
-export function ProductMediaTab({ copy, label, form, current, run, sortedMedia, updateMedia }: Pick<
+
+const ACCEPTED_MIME = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "video/mp4",
+  "video/webm",
+]);
+
+export function ProductMediaTab({
+  copy,
+  label,
+  form,
+  current,
+  run,
+  sortedMedia,
+  updateMedia,
+}: Pick<
   ProductEditorContext,
   "id" | "copy" | "label" | "form" | "current" | "variant" | "run" | "sortedMedia" | "updateMedia"
 > & { current: C.Product }) {
+  const [draggingFiles, setDraggingFiles] = useState(false);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+
+  const uploadFiles = (rawFiles: File[]) => {
+    const remaining = Math.max(0, 100 - sortedMedia.length);
+    const files = rawFiles.filter((f) => ACCEPTED_MIME.has(f.type)).slice(0, remaining);
+    if (!files.length) return;
+    run(async () => {
+      const nextMedia: C.MediaInput[] = [...toMediaInput(sortedMedia)];
+      for (const file of files) {
+        const signature = (
+          await adminApi.signMedia({
+            mimeType: file.type as AdminMediaSignRequest["mimeType"],
+            sizeBytes: file.size,
+            productId: current.id,
+          })
+        ).data;
+        const url = await uploadSignedMedia(signature, file);
+        nextMedia.push({
+          mediaType: signature.resourceType === "video" ? "VIDEO" : "IMAGE",
+          url,
+          publicId: `${signature.params.folder}/${signature.params.public_id}`,
+          role: nextMedia.length ? "GALLERY" : "COVER",
+          sortOrder: nextMedia.length,
+          variantId: null,
+        });
+      }
+      await adminApi.media(current.id, nextMedia);
+    });
+  };
+
+  const handleFileDrop = (e: DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setDraggingFiles(false);
+    if (form.busy || current.media.length >= 100) return;
+    if (e.dataTransfer.files?.length) {
+      uploadFiles(Array.from(e.dataTransfer.files));
+    }
+  };
+
+  const handleCardDrop = (targetIndex: number) => {
+    if (dragIndex === null || dragIndex === targetIndex || form.busy) {
+      setDragIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+    const next = [...sortedMedia];
+    const [moved] = next.splice(dragIndex, 1);
+    if (moved) {
+      next.splice(targetIndex, 0, moved);
+      updateMedia(next);
+    }
+    setDragIndex(null);
+    setDragOverIndex(null);
+  };
+
   return (
     <div className="erp-form">
       <div className="erp-alert-head">
@@ -21,8 +97,22 @@ export function ProductMediaTab({ copy, label, form, current, run, sortedMedia, 
             {copy("erp197")} {copy("erpMediaMultiHint")}
           </p>
         </div>
-        <label className="erp-media-upload">
-          {copy("erp198")}
+      </div>
+
+      <div
+        className="erp-dropzone"
+        data-dragging={draggingFiles ? "true" : undefined}
+        onDragOver={(e) => {
+          if (dragIndex !== null) return;
+          e.preventDefault();
+          if (!form.busy && current.media.length < 100) setDraggingFiles(true);
+        }}
+        onDragLeave={() => setDraggingFiles(false)}
+        onDrop={handleFileDrop}
+      >
+        <Upload size={18} aria-hidden="true" />
+        <label className="erp-media-upload erp-dropzone-label">
+          <span>{copy("erp198")}</span>
           <input
             type="file"
             multiple
@@ -30,41 +120,42 @@ export function ProductMediaTab({ copy, label, form, current, run, sortedMedia, 
             accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
             disabled={form.busy || current.media.length >= 100}
             onChange={(e) => {
-              const remaining = Math.max(0, 100 - sortedMedia.length);
-              const files = Array.from(e.target.files ?? []).slice(0, remaining);
-              if (!files.length) return;
-              run(async () => {
-                const nextMedia: C.MediaInput[] = [...toMediaInput(sortedMedia)];
-                for (const file of files) {
-                  const signature = (
-                    await adminApi.signMedia({
-                      mimeType: file.type as AdminMediaSignRequest["mimeType"],
-                      sizeBytes: file.size,
-                      productId: current.id,
-                    })
-                  ).data;
-                  const url = await uploadSignedMedia(signature, file);
-                  nextMedia.push({
-                    mediaType: signature.resourceType === "video" ? "VIDEO" : "IMAGE",
-                    url,
-                    publicId: `${signature.params.folder}/${signature.params.public_id}`,
-                    role: nextMedia.length ? "GALLERY" : "COVER",
-                    sortOrder: nextMedia.length,
-                    variantId: null,
-                  });
-                }
-                await adminApi.media(current.id, nextMedia);
-              });
+              uploadFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
         </label>
+        <small className="ww-muted">{copy("erpMediaDropHint")}</small>
       </div>
 
       {sortedMedia.length ? (
         <div className="erp-media-grid">
           {sortedMedia.map((m, index) => (
-            <article className="erp-panel erp-media-card" key={m.id}>
+            <article
+              className="erp-panel erp-media-card"
+              key={m.id}
+              draggable={!form.busy}
+              data-dragging={dragIndex === index ? "true" : undefined}
+              data-drag-over={dragOverIndex === index && dragIndex !== index ? "true" : undefined}
+              onDragStart={(e) => {
+                setDragIndex(index);
+                e.dataTransfer.effectAllowed = "move";
+              }}
+              onDragOver={(e) => {
+                if (dragIndex === null) return;
+                e.preventDefault();
+                if (dragOverIndex !== index) setDragOverIndex(index);
+              }}
+              onDrop={(e) => {
+                if (dragIndex === null) return;
+                e.preventDefault();
+                handleCardDrop(index);
+              }}
+              onDragEnd={() => {
+                setDragIndex(null);
+                setDragOverIndex(null);
+              }}
+            >
               <div data-theme="dark" className="ww-media-frame erp-media-thumb">
                 {m.mediaType === "VIDEO" ? (
                   <video src={m.url} controls muted playsInline preload="metadata" />
@@ -74,9 +165,18 @@ export function ProductMediaTab({ copy, label, form, current, run, sortedMedia, 
                 )}
               </div>
               <div className="erp-media-meta">
-                <StatusBadge tone={m.role === "COVER" ? "gold" : "celestial"}>
-                  {label(m.role)}
-                </StatusBadge>
+                <div className="erp-actions">
+                  <span
+                    className="erp-drag-handle"
+                    title={copy("erpMediaDragHandle")}
+                    aria-hidden="true"
+                  >
+                    <GripVertical size={14} />
+                  </span>
+                  <StatusBadge tone={m.role === "COVER" ? "gold" : "celestial"}>
+                    {label(m.role)}
+                  </StatusBadge>
+                </div>
                 <small className="ww-muted">
                   #{index + 1} · {label(m.mediaType)}
                 </small>

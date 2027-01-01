@@ -162,6 +162,12 @@ export async function importInventory(
           afterStock: number;
           beforePrice: number | null;
           afterPrice: number;
+          beforeEtaText?: string | null;
+          afterEtaText?: string | null;
+          beforeAllowOrder?: boolean | null;
+          afterAllowOrder?: boolean;
+          beforeIsPreOrder?: boolean | null;
+          afterIsPreOrder?: boolean;
           isNew: boolean;
           waitingRestockQty: number;
         }[] = [];
@@ -282,6 +288,12 @@ export async function importInventory(
             afterStock: data.stockQuantity ?? variant?.stockQuantity ?? 0,
             beforePrice: variant?.price ?? null,
             afterPrice: data.price ?? variant?.price ?? 0,
+            beforeEtaText: variant?.etaText ?? null,
+            afterEtaText: data.etaText !== undefined ? data.etaText : (variant?.etaText ?? null),
+            beforeAllowOrder: variant?.allowOrder ?? null,
+            afterAllowOrder: data.allowOrder ?? variant?.allowOrder ?? false,
+            beforeIsPreOrder: variant?.isPreOrder ?? null,
+            afterIsPreOrder: data.isPreOrder ?? variant?.isPreOrder ?? false,
             isNew: !variant,
             waitingRestockQty: variant ? await waitingRestockQuantity(tx, variant.id) : 0,
           });
@@ -410,8 +422,37 @@ export async function importInventory(
       throw e;
     });
 }
-export async function exportInventory(format: 'xlsx' | 'csv') {
+export async function exportInventory(
+  format: 'xlsx' | 'csv',
+  options?: { template?: boolean; productIds?: string[] },
+) {
+  if (options?.template) {
+    return buildSpreadsheet(
+      columns,
+      [
+        {
+          sku: 'SAMPLE-DECK-STD',
+          stockQuantity: 10,
+          stockDelta: '',
+          price: 890000,
+          lowStockThreshold: 3,
+          productId: '',
+          productSlug: 'sample-tarot-deck',
+          titleVi: 'Bộ Bài Mẫu Tarot',
+          titleEn: 'Sample Tarot Deck',
+          categoryCode: 'TAROT',
+          variantSlug: 'standard',
+          nameVi: 'Bản Tiêu Chuẩn',
+          allowOrder: false,
+          isPreOrder: false,
+          etaText: 'Có sẵn tại shop',
+        },
+      ],
+      format,
+    );
+  }
   const variants = await prisma.productVariant.findMany({
+    where: options?.productIds?.length ? { productId: { in: options.productIds } } : undefined,
     include: { product: { include: { category: true } } },
     orderBy: { sku: 'asc' },
   });

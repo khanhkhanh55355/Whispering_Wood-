@@ -1,4 +1,5 @@
 "use client";
+import { Copy, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ErpState, ErpTabs } from "@/components/admin/ErpUi";
@@ -11,6 +12,7 @@ import { ProductVariantsTab } from "./product-editor/ProductVariantsTab";
 import { ProductTranslationsTab } from "./product-editor/ProductTranslationsTab";
 import { ProductMediaTab } from "./product-editor/ProductMediaTab";
 import { ProductTagsTab } from "./product-editor/ProductTagsTab";
+
 export function ProductEditor(props: ProductEditorProps) {
   const {
     id,
@@ -52,8 +54,10 @@ export function ProductEditor(props: ProductEditorProps) {
     updateMedia,
     savedTranslationMap,
   } = useProductEditor(props);
+
   const isCreateFlow = id === "new";
   const readiness = getPublishReadiness(current);
+
   const publishAndClose = () => {
     if (!current) return;
     void form.run(async () => {
@@ -63,11 +67,80 @@ export function ProductEditor(props: ProductEditorProps) {
       close();
     });
   };
+
+  const togglePublishInHeader = () => {
+    if (!current) return;
+    const nextPublished = !current.isPublished;
+    void form.run(async () => {
+      const updated = (await adminApi.updateProduct(current.id, { isPublished: nextPublished })).data;
+      setProduct(updated);
+      emitToast({
+        message: copy(nextPublished ? "erpProdPublishedToast" : "erpProdUnpublishedToast"),
+        tone: "celestial",
+      });
+      saved(current.id);
+    });
+  };
+
+  const duplicateFromHeader = () => {
+    if (!current) return;
+    void form.run(async () => {
+      const cloned = (await adminApi.duplicateProduct(current.id)).data;
+      emitToast({ message: copy("erpInvDuplicatedToast"), tone: "celestial" });
+      saved(cloned.id);
+      if (props.onSwitchProduct) {
+        props.onSwitchProduct(cloned.id);
+      } else {
+        setProduct(cloned);
+      }
+    });
+  };
+
+  const headerActions =
+    !isCreateFlow && current ? (
+      <div className="erp-drawer-header-tools">
+        <Button
+          type="button"
+          variant={current.isPublished ? "secondary" : "primary"}
+          state={form.busy ? "loading" : "default"}
+          disabled={form.busy || (!current.isPublished && !readiness.ready)}
+          onClick={togglePublishInHeader}
+        >
+          {current.isPublished ? copy("erpProdUnpublish") : copy("erpProdPublish")}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={form.busy}
+          title={copy("erpInvDuplicate")}
+          aria-label={copy("erpInvDuplicate")}
+          onClick={duplicateFromHeader}
+        >
+          <Copy size={14} aria-hidden="true" />
+        </Button>
+        {current.isPublished && (
+          <a
+            className="ww-button erp-icon-link"
+            data-variant="secondary"
+            href={`/san-pham/${current.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            title={copy("erpInvViewShop")}
+            aria-label={copy("erpInvViewShop")}
+          >
+            <ExternalLink size={14} aria-hidden="true" />
+          </a>
+        )}
+      </div>
+    ) : undefined;
+
   return (
     <Modal
+      variant="drawer"
       size="xl"
       open
       title={newProduct ? copy("erp173") : (current?.titleVi ?? copy("erp159"))}
+      headerActions={headerActions}
       onClose={requestClose}
     >
       <div className="erp-form erp-editor">

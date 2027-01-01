@@ -5,6 +5,8 @@ import {
   analyticsQuerySchema,
   adminOrderQuery,
   adminPostsQuery,
+  adminProductsQuery,
+  adminInventoryQuery,
   exportQuerySchema,
 } from '../validators/admin.schema';
 export async function analytics(req: Request, res: Response) {
@@ -126,6 +128,26 @@ export async function resetStaffTotp(req: Request, res: Response) {
     success: true,
     data: await service.resetStaffTotp(req.user!, String(req.params.id), req.body.reason),
   });
+}
+export async function listProducts(req: Request, res: Response) {
+  const q = adminProductsQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAdminProducts(q)) });
+}
+export async function bulkProducts(req: Request, res: Response) {
+  res.status(200).json({
+    success: true,
+    data: await service.bulkUpdateProducts(req.user!, req.body),
+  });
+}
+export async function duplicateProduct(req: Request, res: Response) {
+  res.status(201).json({
+    success: true,
+    data: await service.duplicateProduct(req.user!, String(req.params.id)),
+  });
+}
+export async function listInventory(req: Request, res: Response) {
+  const q = adminInventoryQuery.parse(req.query);
+  res.json({ success: true, ...(await service.listAdminInventory(q)) });
 }
 export async function createProduct(req: Request, res: Response) {
   res.status(201).json({ success: true, data: await service.createProduct(req.user!, req.body) });
@@ -378,16 +400,16 @@ export async function importExcel(req: Request, res: Response) {
   });
 }
 export async function exportExcel(req: Request, res: Response) {
-  const { format } = exportQuerySchema.parse(req.query);
-  const buffer = await inventory.exportInventory(format);
+  const { format, template, productIds } = exportQuerySchema.parse(req.query);
+  const buffer = await inventory.exportInventory(format, { template, productIds });
   await prisma.auditLog.create({
     data: {
       actorId: req.user!.id,
       actorRole: req.user!.role,
       action: 'INVENTORY_EXPORTED',
       entityType: 'Inventory',
-      entityId: 'export',
-      afterJson: { format },
+      entityId: template ? 'template' : 'export',
+      afterJson: { format, template: Boolean(template), productIdsCount: productIds?.length ?? 0 },
     },
   });
   res.set(
@@ -396,7 +418,10 @@ export async function exportExcel(req: Request, res: Response) {
       ? 'text/csv; charset=utf-8'
       : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   );
-  res.set('Content-Disposition', `attachment; filename="whispering-inventory.${format}"`);
+  const filename = template
+    ? `whispering-inventory-template.${format}`
+    : `whispering-inventory.${format}`;
+  res.set('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(buffer);
 }
 
