@@ -1,14 +1,17 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, X } from "lucide-react";
 import { useLocale } from "@/features/account/AppProviders";
 import type { ProductMedia } from "@/types/catalog.types";
 import { ProgressiveImage } from "@/components/ui/ProgressiveImage";
+import { acquireBodyScrollLock, trapFocusInContainer } from "@/components/ui/Modal";
 
 export function MediaGallery({ media, title }: { media: ProductMedia[]; title: string }) {
   const [selected, setSelected] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
   const { t } = useLocale();
   const safeIndex = selected < media.length ? selected : 0;
   const item = media[safeIndex] ?? media[0];
@@ -16,15 +19,23 @@ export function MediaGallery({ media, title }: { media: ProductMedia[]; title: s
 
   useEffect(() => {
     if (!lightboxOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const releaseScroll = acquireBodyScrollLock();
+    closeBtnRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setLightboxOpen(false);
+      else if (e.key === "Tab") trapFocusInContainer(lightboxRef.current, e);
       else if (e.key === "ArrowRight" && media.length > 1)
         setSelected((i) => (i + 1) % media.length);
       else if (e.key === "ArrowLeft" && media.length > 1)
         setSelected((i) => (i - 1 + media.length) % media.length);
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseScroll();
+      if (previous?.isConnected) previous.focus();
+    };
   }, [lightboxOpen, media.length]);
 
   const updateOrigin = (event: React.MouseEvent<HTMLDivElement>) => {
@@ -139,6 +150,7 @@ export function MediaGallery({ media, title }: { media: ProductMedia[]; title: s
 
       {lightboxOpen && (
         <div
+          ref={lightboxRef}
           className="ww-lightbox-backdrop"
           role="dialog"
           aria-modal="true"
@@ -149,6 +161,7 @@ export function MediaGallery({ media, title }: { media: ProductMedia[]; title: s
         >
           <div className="ww-lightbox-stage" data-theme="dark">
             <button
+              ref={closeBtnRef}
               type="button"
               className="ww-lightbox-close"
               aria-label={t("close")}

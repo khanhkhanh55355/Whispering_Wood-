@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { AppError } from '@/lib/api/client';
 import type { Address } from '@/types/auth.types';
 import { useLocale } from '@/features/account/AppProviders';
@@ -11,7 +11,8 @@ import { Button } from './Button';
 export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace, onOrderOnly }: {
   error?: AppError | null; onClose?: () => void; addresses?: Address[]; onReplace?: (id: string) => void; onOrderOnly?: () => void;
 }) {
-  const [globalError, setError] = useState<AppError | null>(null); const router = useRouter(); const { t, errorText } = useLocale();
+  const [globalError, setError] = useState<AppError | null>(null); const router = useRouter(); const pathname = usePathname() || '/'; const { t, errorText } = useLocale();
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   useEffect(() => {
     if (supplied !== undefined) return;
     const handler = (event: Event) => {
@@ -39,10 +40,10 @@ export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace
     {error?.retryAfter && <p className="tabular-nums">{t('rateLimit')} ({error.retryAfter})</p>}
     <div className="ww-actions">
       {error?.code === 'GUEST_ORDER_NOT_ALLOWED' && <><Link className="ww-button" href="/dang-nhap?next=%2Fthanh-toan" onClick={close}>{t('login')}</Link><Link className="ww-button" data-variant="secondary" href="/dang-ky" onClick={close}>{t('register')}</Link></>}
-      {error?.status === 401 && <Link className="ww-button" href="/dang-nhap" onClick={close}>{t('login')}</Link>}
+      {error?.status === 401 && <Link className="ww-button" href={isAdminRoute ? '/admin/dang-nhap' : '/dang-nhap'} onClick={close}>{t('login')}</Link>}
       {error?.code === 'INSUFFICIENT_STOCK' && <Link className="ww-button" href="/gio-hang" onClick={close}>{t('cart')}</Link>}
       {error?.code === 'ADDRESS_LIMIT_REACHED' && <>{addresses.map(address => <div key={address.id} className="min-w-0"><p className="break-words">{address.fullName} · {address.street}</p><Button variant="secondary" onClick={() => { onReplace?.(address.id); close(); }}>{t('selectAddress')}</Button></div>)}{onOrderOnly && <Button onClick={() => { onOrderOnly(); close(); }}>{t('orderOnly')}</Button>}</>}
-      <Button variant="secondary" onClick={() => { close(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button>
+      {!isAdminRoute && <Button variant="secondary" onClick={() => { close(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button>}
       <Button onClick={close}>{t('close')}</Button>
     </div>
   </Modal>;

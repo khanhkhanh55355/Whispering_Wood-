@@ -1,11 +1,11 @@
 import type * as S from '@/types/support.types';
 import type { Order } from '@/types/orders.types';
-import { api, get, post, patch, segment } from './client';
+import { api, get, post, patch, segment, type ApiOptions } from './client';
 const order = (id: string) => `/staff/orders/${segment(id)}`;
 const conversation = (id: string) => `/staff/support/conversations/${segment(id)}`;
 export const staffApi = {
   dashboard: () => get<S.StaffDashboard>('/staff/dashboard'),
-  orders: (query?: S.StaffOrderQuery) => get<S.StaffOrder[]>('/staff/orders', query),
+  orders: (query?: S.StaffOrderQuery, options?: ApiOptions) => get<S.StaffOrder[]>('/staff/orders', query, options),
   exportOrders: (query?: S.StaffOrderQuery) => api('/staff/orders/export', { query, binary: true }),
   bulkConfirm: (orderIds: string[]) => post<S.BulkConfirmResult>('/staff/orders/bulk-confirm', { orderIds }),
   order: (id: string) => get<S.StaffOrder>(order(id)),
@@ -17,7 +17,7 @@ export const staffApi = {
   shippingInfo: (id: string, body: S.ShippingInfoRequest) => patch<S.StaffOrder>(`${order(id)}/shipping-info`, body),
   delayEta: (id: string, body: S.DelayEtaRequest) => post<S.StaffOrder>(`${order(id)}/delay-eta`, body),
   inventory: (query?: S.StaffInventoryQuery) => get<S.StaffInventoryItem[]>('/staff/inventory/status', query),
-  products: (query?: S.StaffProductQuery) => get<S.StaffProduct[]>('/staff/products', query),
+  products: (query?: S.StaffProductQuery, options?: ApiOptions) => get<S.StaffProduct[]>('/staff/products', query, options),
   product: (id: string) => get<S.StaffProductDetail>(`/staff/products/${segment(id)}`),
   customer: (id: string) => get<S.StaffCustomer>(`/staff/customers/${segment(id)}`),
   updateCustomer: (id: string, body: S.StaffCustomerPatchRequest) => patch<S.StaffCustomer>(`/staff/customers/${segment(id)}`, body),

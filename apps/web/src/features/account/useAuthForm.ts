@@ -13,7 +13,7 @@ export function useAuthForm() {
       setError(failure); if (failure.retryAfter) setRetryAt(Date.now() + failure.retryAfter * 1000);
     } finally { setBusy(false); }
   }
-  return { busy, error, success, setSuccess, run };
+  return { busy, error, success, setSuccess, clearError: () => setError(null), run };
 }
 export function validPassword(password: string) {
   return password.length >= 8 && /[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password) && new TextEncoder().encode(password).length <= 72;

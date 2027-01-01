@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useLocale } from '@/features/account/AppProviders';
 import { classifySupportAttachment } from '@/features/support/messageLinks';
 import { optimizeCloudinaryUrl } from '@/lib/media';
+import { acquireBodyScrollLock } from '@/components/ui/Modal';
 
 export function SupportAttachments({
   attachments,
@@ -28,16 +29,20 @@ export function SupportAttachments({
 
   const imageItems = useMemo(() => items.filter((item) => item.kind === 'image'), [items]);
   const currentImage = activeImage !== null ? imageItems[activeImage] ?? null : null;
+  const lightboxOpen = Boolean(currentImage);
 
   useEffect(() => {
     const el = dialogRef.current;
-    if (!el) return;
-    if (currentImage) {
-      if (!el.open) el.showModal();
-    } else if (el.open) {
-      el.close();
-    }
-  }, [currentImage]);
+    if (!el || !lightboxOpen) return;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const releaseScroll = acquireBodyScrollLock();
+    if (!el.open) el.showModal();
+    return () => {
+      if (el.open) el.close();
+      releaseScroll();
+      if (previous?.isConnected) previous.focus();
+    };
+  }, [lightboxOpen]);
 
   if (!items.length) return null;
   const multi = items.length > 1;

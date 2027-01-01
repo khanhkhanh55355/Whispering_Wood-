@@ -45,7 +45,7 @@ export function OrderSupportTicketModal({ open, onClose, order, messengerUrl }: 
   const committedUsed = messages.reduce((sum, message) => sum + (message.attachments?.length ?? 0), 0);
   const remaining = Math.max(0, 10 - committedUsed - attachments.files.length);
   const messageCap = Math.max(0, 10 - committedUsed);
-  return <Modal open={open} onClose={onClose} title={t('ticketTitle')} closeLabel={t('close')}>
+  return <Modal open={open} onClose={() => { if (!busy && !attachments.uploading) onClose(); }} title={t('ticketTitle')} closeLabel={t('close')}>
     <p className="tabular-nums">{order.orderCode}</p>
     {!ticket && !eligible ? <div className="ww-stack"><p>{t('ticketExpired')}</p><div className="ww-actions">{messengerUrl && <a href={messengerUrl} className="ww-button" target="_blank" rel="noreferrer">{t('messenger')}</a>}<Button onClick={() => { onClose(); window.dispatchEvent(new Event('ww:open-chat')); }}>{t('support')}</Button></div></div> : <>
       {ticket && <><p role="status">{t('ticketCreated')} <span className="tabular-nums">{ticket.code}</span></p><div role="log" aria-live="polite">{messages.map(message => <article key={message.id} className="ww-message"><SupportMessageBody body={message.body} /><SupportAttachments attachments={message.attachments} label={t('attachment')} /><time dateTime={message.createdAt}>{formatDate(message.createdAt, locale, true)}</time></article>)}</div></>}

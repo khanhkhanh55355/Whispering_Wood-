@@ -12,6 +12,7 @@ import { ordersApi } from '@/lib/api/orders.api';
 import { catalogApi } from '@/lib/api/catalog.api';
 import { formatMoney } from '@/lib/format';
 import { Button } from '@/components/ui/Button';
+import { acquireBodyScrollLock } from '@/components/ui/Modal';
 import { ProgressiveImage } from '@/components/ui/ProgressiveImage';
 import { PendingOrderBanner } from '@/features/checkout/PendingOrders';
 import { emitToast } from '@/lib/toast';
@@ -110,12 +111,11 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     const dialog = dialogRef.current;
     if (!open || !dialog) return;
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const overflow = document.body.style.overflow;
+    const releaseScroll = acquireBodyScrollLock();
     dialog.showModal();
-    document.body.style.overflow = 'hidden';
     return () => {
-      dialog.close();
-      document.body.style.overflow = overflow;
+      if (dialog.open) dialog.close();
+      releaseScroll();
       if (previous?.isConnected) previous.focus();
     };
   }, [open]);
@@ -132,7 +132,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const totalDecks = deckQuantity(quote.data, config?.categories);
 
   const suggestions = useResource(
-    () => catalogApi.products({ stockMode: 'IN_STOCK', limit: 6, locale }).then(r => r.data),
+    () => catalogApi.products({ stockMode: 'IN_STOCK', limit: 6, locale }, { quiet: true }).then(r => r.data).catch(() => []),
     `drawer-suggest:${locale}`,
     open && cart.items.length > 0 && totalDecks < 2,
   );
@@ -140,8 +140,8 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   const mediaCatalog = useResource(
     async () => {
       const [productsRes, combosRes] = await Promise.all([
-        catalogApi.products({ limit: 100, locale }).then(r => r.data).catch(() => []),
-        catalogApi.combos({ limit: 50 }).then(r => r.data).catch(() => []),
+        catalogApi.products({ limit: 100, locale }, { quiet: true }).then(r => r.data).catch(() => []),
+        catalogApi.combos({ limit: 50 }, { quiet: true }).then(r => r.data).catch(() => []),
       ]);
       return { products: productsRes, combos: combosRes };
     },

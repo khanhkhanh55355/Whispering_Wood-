@@ -3,9 +3,11 @@ import { useEffect, useId, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { Button } from './Button';
 import { useLocale } from '@/features/account/AppProviders';
+import { acquireBodyScrollLock, trapFocusInContainer } from '@/lib/modalA11y';
+
+export { acquireBodyScrollLock, trapFocusInContainer };
 
 const openDialogStack: HTMLDialogElement[] = [];
-let savedBodyOverflow: string | null = null;
 
 export function Modal({
   open,
@@ -16,6 +18,7 @@ export function Modal({
   size = "md",
   variant = "modal",
   headerActions,
+  hideClose = false,
 }: {
   open: boolean;
   title: string;
@@ -25,6 +28,7 @@ export function Modal({
   size?: "md" | "lg" | "xl";
   variant?: "modal" | "drawer";
   headerActions?: ReactNode;
+  hideClose?: boolean;
 }) {
   const { t } = useLocale();
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
@@ -36,10 +40,7 @@ export function Modal({
     if (underlying && underlying !== dialog) {
       underlying.dataset.suspended = 'true';
     }
-    if (openDialogStack.length === 0) {
-      savedBodyOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
-    }
+    const releaseScroll = acquireBodyScrollLock();
     openDialogStack.push(dialog);
     delete dialog.dataset.suspended;
     dialog.showModal();
@@ -51,10 +52,8 @@ export function Modal({
       const nextTop = openDialogStack[openDialogStack.length - 1];
       if (nextTop) {
         delete nextTop.dataset.suspended;
-      } else {
-        document.body.style.overflow = savedBodyOverflow ?? '';
-        savedBodyOverflow = null;
       }
+      releaseScroll();
       if (
         previous &&
         previous.isConnected &&
@@ -72,16 +71,18 @@ export function Modal({
       className="ww-modal"
       data-size={size}
       data-variant={variant}
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      onCancel={event => { event.preventDefault(); if (!hideClose) onClose(); }}
+      onClick={event => { if (!hideClose && event.target === event.currentTarget) onClose(); }}
     >
       <div className="ww-modal-heading">
         <h2 id={titleId}>{title}</h2>
         <div className="ww-modal-heading-actions">
           {headerActions}
-          <Button variant="secondary" onClick={onClose} aria-label={closeLabel ?? t('close')}>
-            <X size={18} aria-hidden="true" />
-          </Button>
+          {!hideClose && (
+            <Button variant="secondary" onClick={onClose} aria-label={closeLabel ?? t('close')}>
+              <X size={18} aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </div>
       {children}

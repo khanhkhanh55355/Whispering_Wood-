@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Search, X } from "lucide-react";
 import { useAccount, useLocale } from "@/features/account/AppProviders";
+import { acquireBodyScrollLock, trapFocusInContainer } from "@/components/ui/Modal";
 import { adminApi } from "@/lib/api/admin.api";
 import { staffApi } from "@/lib/api/staff.api";
 import type { StaffOrder } from "@/types/support.types";
@@ -32,6 +33,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [customers, setCustomers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const isAdmin = user?.role === "ADMIN";
 
@@ -67,11 +69,18 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       setActiveIndex(0);
       return;
     }
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const releaseScroll = acquireBodyScrollLock();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
+      else if (e.key === "Tab") trapFocusInContainer(dialogRef.current, e);
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      releaseScroll();
+      if (previous?.isConnected) previous.focus();
+    };
   }, [open, onClose]);
 
   useEffect(() => {
@@ -89,7 +98,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     setLoading(true);
     const timer = window.setTimeout(() => {
       const tasks: Promise<void>[] = [
-        (isAdmin ? adminApi.orders({ q: term, limit: 5 }) : staffApi.orders({ q: term, limit: 5 }))
+        (isAdmin ? adminApi.orders({ q: term, limit: 5 }, { quiet: true }) : staffApi.orders({ q: term, limit: 5 }, { quiet: true }))
           .then((res) => {
             if (active) setOrders(res.data);
           })
@@ -100,7 +109,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       if (isAdmin) {
         tasks.push(
           adminApi
-            .products({ q: term, limit: 5 })
+            .products({ q: term, limit: 5 }, { quiet: true })
             .then((res) => {
               if (!active) return;
               const matched = res.data
@@ -112,7 +121,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
               if (active) setProducts([]);
             }),
           adminApi.customers
-            .list({ q: term, limit: 5 })
+            .list({ q: term, limit: 5 }, { quiet: true })
             .then((res) => {
               if (active) setCustomers(res.data.slice(0, 5));
             })
@@ -123,7 +132,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       } else {
         tasks.push(
           staffApi
-            .products({ q: term, limit: 5 })
+            .products({ q: term, limit: 5 }, { quiet: true })
             .then((res) => {
               if (!active) return;
               setProducts(res.data.map((p) => ({ id: p.id, titleVi: p.titleVi, titleEn: p.titleEn, slug: p.slug, sku: p.variants[0]?.sku })));
@@ -184,7 +193,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return (
     <div className="erp-cmd-backdrop" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="erp-cmd-dialog" role="dialog" aria-modal="true" aria-label={copy("erpCmdOpen")}>
+      <div ref={dialogRef} className="erp-cmd-dialog" role="dialog" aria-modal="true" aria-label={copy("erpCmdOpen")}>
         <div className="erp-cmd-input-row">
           <Search size={17} aria-hidden="true" />
           <input

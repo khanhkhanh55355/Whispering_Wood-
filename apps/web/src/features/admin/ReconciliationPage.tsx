@@ -393,7 +393,7 @@ function MatchPaymentModal({
     setSearching(true);
     const timer = window.setTimeout(() => {
       void adminApi
-        .orders({ q: term, limit: 6 })
+        .orders({ q: term, limit: 6 }, { quiet: true })
         .then((res) => {
           if (!active) return;
           setSuggestions(res.data);

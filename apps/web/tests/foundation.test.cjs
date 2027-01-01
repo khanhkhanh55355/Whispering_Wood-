@@ -421,4 +421,39 @@ test('quiet background API helpers suppress global modal on 502 and ErrorPopup u
 
   const errorPopupSource = fs.readFileSync(path.resolve(__dirname, '../src/components/ui/ErrorPopup.tsx'), 'utf8');
   assert.match(errorPopupSource, /error\.status >= 500 \|\| error\.code === 'INVALID_RESPONSE'/);
+  assert.match(errorPopupSource, /isAdminRoute \? '\/admin\/dang-nhap' : '\/dang-nhap'/);
+  assert.match(errorPopupSource, /\{!isAdminRoute && <Button variant="secondary" onClick=\{\(\) => \{ close\(\); window\.dispatchEvent\(new Event\('ww:open-chat'\)\); \}\}>\{t\('support'\)\}<\/Button>\}/);
+
+  const { adminApi } = load('src/lib/api/admin.api.ts');
+  const { staffApi } = load('src/lib/api/staff.api.ts');
+  await assert.rejects(adminApi.orders({ q: 'WW', limit: 5 }, { quiet: true }), { status: 502 });
+  await assert.rejects(adminApi.products({ q: 'tarot', limit: 5 }, { quiet: true }), { status: 502 });
+  await assert.rejects(adminApi.customers.list({ q: 'a@b.c', limit: 5 }, { quiet: true }), { status: 502 });
+  await assert.rejects(staffApi.orders({ q: 'WW', limit: 5 }, { quiet: true }), { status: 502 });
+  await assert.rejects(staffApi.products({ q: 'tarot', limit: 5 }, { quiet: true }), { status: 502 });
+  assert.equal(apiErrors.length, 0);
+});
+
+test('Modal scroll lock ref-counts nested overlays and mandatory TOTP hides close control', () => {
+  const originalDocument = global.document;
+  try {
+    global.document = { body: { style: { overflow: 'auto' } } };
+    const { acquireBodyScrollLock } = load('src/lib/modalA11y.ts');
+    const releaseDrawer = acquireBodyScrollLock();
+    assert.equal(global.document.body.style.overflow, 'hidden');
+    const releaseErrorModal = acquireBodyScrollLock();
+    assert.equal(global.document.body.style.overflow, 'hidden');
+    // Closing top modal while drawer stays open must keep body scroll locked.
+    releaseErrorModal();
+    releaseErrorModal(); // idempotent double release
+    assert.equal(global.document.body.style.overflow, 'hidden');
+    releaseDrawer();
+    assert.equal(global.document.body.style.overflow, 'auto');
+  } finally {
+    if (originalDocument === undefined) delete global.document;
+    else global.document = originalDocument;
+  }
+
+  const totpSource = fs.readFileSync(path.resolve(__dirname, '../src/components/admin/TotpSecurityModal.tsx'), 'utf8');
+  assert.match(totpSource, /hideClose=\{mandatory && !enabled\}/);
 });

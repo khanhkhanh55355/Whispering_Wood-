@@ -4,14 +4,14 @@ import type * as O from '@/types/orders.types';
 import type * as S from '@/types/support.types';
 import type * as AdminTypes from '@/types/admin.types';
 import type { Locale } from '@/types/common.types';
-import { api, get, post, patch, put, remove, segment } from './client';
+import { api, get, post, patch, put, remove, segment, type ApiOptions } from './client';
 type PageQuery = { page?: number; limit?: number };
 export type AdminProduct = C.Product;
 type Resources = { studios: C.Studio; products: AdminProduct; combos: C.Combo; vouchers: C.Voucher; banners: C.Banner; certificates: C.StudioCertificate; tags: C.Tag; categories: C.Category; policies: C.PolicyPage; reviews: C.AdminReview };
 function accounts(group: 'customers' | 'staff') {
   const path = `/admin/${group}`;
   return {
-    list: (query?: AdminTypes.AdminAccountsQuery) => get<A.UserProfile[]>(path, query),
+    list: (query?: AdminTypes.AdminAccountsQuery, options?: ApiOptions) => get<A.UserProfile[]>(path, query, options),
     detail: (id: string) => get<A.UserProfile>(`${path}/${segment(id)}`),
     create: (body: A.AdminCreateAccountRequest) => post<A.UserProfile>(path, body),
     update: (id: string, body: A.AdminUpdateAccountRequest) => patch<A.UserProfile>(`${path}/${segment(id)}`, body),
@@ -22,7 +22,7 @@ export const adminApi = {
   analytics: (query: AdminTypes.AnalyticsRange | AdminTypes.AnalyticsQuery = '30d') =>
     get<AdminTypes.AdminAnalytics>('/admin/analytics', typeof query === 'string' ? { range: query } : query),
   dashboard: () => get<AdminTypes.AdminDashboard>('/admin/dashboard'),
-  orders: (query?: S.StaffOrderQuery) => get<S.StaffOrder[]>('/admin/orders', query),
+  orders: (query?: S.StaffOrderQuery, options?: ApiOptions) => get<S.StaffOrder[]>('/admin/orders', query, options),
   exportOrders: (query?: S.StaffOrderQuery) => api('/admin/orders/export', { query, binary: true }),
   order: (id: string) => get<S.StaffOrder>(`/admin/orders/${segment(id)}`),
   cancel: (id: string, body: A.ReasonRequest) => post<O.Order>(`/admin/orders/${segment(id)}/cancel`, body),
@@ -42,7 +42,7 @@ export const adminApi = {
   },
   list: <K extends keyof Resources>(resource: K, query?: PageQuery) => get<Resources[K][]>(`/admin/${resource}`, query),
   detail: <K extends keyof Resources>(resource: K, id: string) => get<Resources[K]>(`/admin/${resource}/${segment(id)}`),
-  products: (query?: AdminTypes.AdminProductsQuery) => get<AdminProduct[]>('/admin/products', query),
+  products: (query?: AdminTypes.AdminProductsQuery, options?: ApiOptions) => get<AdminProduct[]>('/admin/products', query, options),
   bulkProducts: (body: AdminTypes.BulkProductsRequest) => post<AdminTypes.BulkProductsResult>('/admin/products/bulk', body),
   duplicateProduct: (id: string) => post<AdminProduct>(`/admin/products/${segment(id)}/duplicate`),
   inventory: (query?: AdminTypes.AdminInventoryQuery) => get<AdminTypes.AdminInventoryRow[]>('/admin/inventory', query),

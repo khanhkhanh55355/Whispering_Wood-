@@ -67,6 +67,7 @@ export function TotpSecurityModal({
     <Modal
       open={open}
       title={copy("erpTotpTitle")}
+      hideClose={mandatory && !enabled}
       onClose={() => {
         if (canClose) {
           setSetupData(null);
