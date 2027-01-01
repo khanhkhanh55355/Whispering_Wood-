@@ -71,8 +71,8 @@ export function HomePage({
   const products = useResource(
     async () => {
       const [preOrderRes, newestRes] = await Promise.all([
-        catalogApi.products({ locale, stockMode: 'PRE_ORDER', sort: 'newest', limit: 4 }).catch(() => ({ data: [] as Product[] })),
-        catalogApi.products({ locale, sort: 'newest', limit: 8 }),
+        catalogApi.products({ locale, stockMode: 'PRE_ORDER', sort: 'newest', limit: 4 }, { quiet: true }).catch(() => ({ data: [] as Product[] })),
+        catalogApi.products({ locale, sort: 'newest', limit: 8 }, { quiet: true }),
       ]);
       return selectForestPicks(preOrderRes.data, newestRes.data, 4);
     },
@@ -81,7 +81,11 @@ export function HomePage({
     { initialData: locale === 'vi' ? initialProducts : undefined },
   );
   const collector = useResource(
-    () => catalogApi.products({ locale, collectorHighlight: true, sort: 'collector_order', limit: 4 }).then(r => r.data),
+    () =>
+      catalogApi
+        .products({ locale, collectorHighlight: true, sort: 'collector_order', limit: 4 }, { quiet: true })
+        .then(r => r.data)
+        .catch(() => [] as Product[]),
     `home-collector:${locale}`,
     true,
     { initialData: locale === 'vi' ? initialCollector : undefined },
@@ -103,12 +107,12 @@ export function HomePage({
   const reviews = useResource(
     async () => {
       const bestsellers = await catalogApi
-        .products({ locale, sort: 'bestselling', limit: 4 })
+        .products({ locale, sort: 'bestselling', limit: 4 }, { quiet: true })
         .then(r => r.data)
         .catch(() => [] as Product[]);
       const candidates = bestsellers.length ? bestsellers : (products.data ?? []);
       const details = await Promise.all(
-        candidates.map(p => catalogApi.product(p.slug, locale).catch(() => null)),
+        candidates.map(p => catalogApi.product(p.slug, locale, { quiet: true }).catch(() => null)),
       );
       return details
         .flatMap(r => r?.data.reviews ?? [])

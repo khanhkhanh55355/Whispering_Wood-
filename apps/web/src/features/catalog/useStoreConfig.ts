@@ -5,11 +5,28 @@ import { catalogApi } from '@/lib/api/catalog.api';
 import { AppError } from '@/lib/api/client';
 
 const STORE_CONFIG_TTL_MS = 30_000;
+const TRANSIENT_RETRY_DELAYS_MS = [1200, 2500] as const;
 
 let cachedConfig: StoreConfig | null = null;
 let cachedAt = 0;
 let inFlight: Promise<StoreConfig> | null = null;
 const listeners = new Set<(config: StoreConfig | null) => void>();
+
+function isTransientConfigError(cause: unknown): boolean {
+  if (!(cause instanceof AppError)) return false;
+  if (cause.code === 'STORE_PAUSED' || cause.code === 'MAINTENANCE_MODE') return false;
+  return (
+    cause.code === 'NETWORK_ERROR' ||
+    cause.status === 502 ||
+    cause.status === 503 ||
+    cause.status === 504
+  );
+}
+
+function waitMs(ms: number): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 function getFreshCache(): StoreConfig | null {
   if (typeof window === 'undefined' || !cachedConfig) return null;
@@ -26,19 +43,34 @@ export function invalidateStoreConfig() {
   notify(null);
 }
 
-async function fetchStoreConfig(force = false): Promise<StoreConfig> {
+async function loadStoreConfigWithRetry(retryDelaysMs: readonly number[]): Promise<StoreConfig> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await catalogApi.config({ quiet: true });
+      return result.data;
+    } catch (cause) {
+      if (attempt >= retryDelaysMs.length || !isTransientConfigError(cause)) throw cause;
+      await waitMs(retryDelaysMs[attempt]!);
+    }
+  }
+}
+
+export async function fetchStoreConfig(
+  force = false,
+  retryDelaysMs: readonly number[] = TRANSIENT_RETRY_DELAYS_MS,
+): Promise<StoreConfig> {
   if (!force) {
     const fresh = getFreshCache();
     if (fresh) return fresh;
     if (inFlight) return inFlight;
   }
-  const request = catalogApi.config().then(result => {
+  const request = loadStoreConfigWithRetry(retryDelaysMs).then(data => {
     if (typeof window !== 'undefined') {
-      cachedConfig = result.data;
+      cachedConfig = data;
       cachedAt = Date.now();
-      notify(result.data);
+      notify(data);
     }
-    return result.data;
+    return data;
   }).finally(() => {
     if (inFlight === request) inFlight = null;
   });

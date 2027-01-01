@@ -2,7 +2,7 @@ import type * as A from '@/types/auth.types';
 import type { WishlistProduct } from '@/types/catalog.types';
 import type { Locale } from '@/types/common.types';
 import type { Order, OrderItem, OrderStatus } from '@/types/orders.types';
-import { get, post, patch, remove, segment } from './client';
+import { get, post, patch, remove, segment, type ApiOptions } from './client';
 export const authApi = {
   register: (body: A.RegisterRequest) => post<A.UserProfile>('/auth/register', body),
   login: (body: A.LoginRequest) => post<A.AuthSession>('/auth/login', body, { quiet: true }),
@@ -25,9 +25,9 @@ export const authApi = {
   createAddress: (body: A.CreateAddressRequest) => post<A.Address>('/me/addresses', body),
   updateAddress: (id: string, body: A.UpdateAddressRequest) => patch<A.Address>(`/me/addresses/${segment(id)}`, body),
   deleteAddress: (id: string) => remove(`/me/addresses/${segment(id)}`),
-  orders: (query?: { page?: number; limit?: number; status?: OrderStatus }) => get<(Order & { items: OrderItem[] })[]>('/me/orders', query),
+  orders: (query?: { page?: number; limit?: number; status?: OrderStatus }, options?: ApiOptions) => get<(Order & { items: OrderItem[] })[]>('/me/orders', query, options),
   points: (query?: { page?: number; limit?: number }) => get<A.MyPoints>('/me/points', query),
-  wishlist: (locale: Locale = 'vi') => get<WishlistProduct[]>('/me/wishlist', { locale }),
+  wishlist: (locale: Locale = 'vi', options?: ApiOptions) => get<WishlistProduct[]>('/me/wishlist', { locale }, options),
   addWishlist: (productId: string) => post<{ id: string; productId: string; createdAt: string }>('/me/wishlist', { productId }),
   removeWishlist: (productId: string) => remove(`/me/wishlist/${segment(productId)}`),
 };

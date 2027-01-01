@@ -63,7 +63,7 @@ export function usePendingOrders() {
   const resource = useResource(
     async () => {
       if (user?.role === "MEMBER") {
-        return (await authApi.orders({ status: "PENDING_PAYMENT", limit: 100 })).data;
+        return (await authApi.orders({ status: "PENDING_PAYMENT", limit: 100 }, { quiet: true })).data;
       }
       if (user) return [];
       const savedList = readPendingPayments(undefined).filter((entry) => Boolean(entry.token));
@@ -71,7 +71,7 @@ export function usePendingOrders() {
       const settled = await Promise.allSettled(
         savedList.map(async (entry) => ({
           entry,
-          order: (await ordersApi.detail(entry.code, entry.token)).data,
+          order: (await ordersApi.detail(entry.code, entry.token, { quiet: true })).data,
         })),
       );
       const activeOrders: OrderDetail[] = [];

@@ -364,3 +364,61 @@ test('member order status groups cover all backend statuses cleanly and filter w
   assert.match(urls[1], /status=SHIPPING/);
   assert.equal(shipping.data.length, 4);
 });
+
+test('store config background fetch stays quiet on 502 and recovers via transient retry', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const apiErrors = [];
+  global.window = {
+    dispatchEvent(event) {
+      if (event.type === 'ww:api-error') apiErrors.push(event.detail);
+    },
+  };
+  const storeConfigMod = load('src/features/catalog/useStoreConfig.ts');
+  storeConfigMod.invalidateStoreConfig();
+
+  let attempts = 0;
+  const payload = { isMaintenanceMode: false, maintenanceMessage: null, messengerPageUrl: null, banners: [], studios: [], categories: [] };
+  global.fetch = async () => {
+    attempts += 1;
+    if (attempts === 1) return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+    return json({ success: true, data: payload });
+  };
+
+  const config = await storeConfigMod.fetchStoreConfig(true, [0, 0]);
+  assert.equal(attempts, 2);
+  assert.equal(config.isMaintenanceMode, false);
+  assert.equal(apiErrors.length, 0, 'transient 502 on /store/config must never trigger global ErrorPopup');
+
+  // Even when every retry returns 502, no global error modal event is emitted.
+  storeConfigMod.invalidateStoreConfig();
+  attempts = 0;
+  global.fetch = async () => {
+    attempts += 1;
+    return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+  };
+  await assert.rejects(storeConfigMod.fetchStoreConfig(true, [0, 0]), { status: 502 });
+  assert.equal(attempts, 3);
+  assert.equal(apiErrors.length, 0);
+});
+
+test('quiet background API helpers suppress global modal on 502 and ErrorPopup uses serverError title for 5xx', async () => {
+  process.env.NEXT_PUBLIC_API_URL = 'https://shop.test/api/v1';
+  const apiErrors = [];
+  global.window = {
+    dispatchEvent(event) {
+      if (event.type === 'ww:api-error') apiErrors.push(event.detail);
+    },
+  };
+  const { ordersApi } = load('src/lib/api/orders.api.ts');
+  const { authApi } = load('src/lib/api/auth.api.ts');
+  global.fetch = async () => new Response('<html>502 Bad Gateway</html>', { status: 502 });
+
+  await assert.rejects(ordersApi.cart({ quiet: true }), { status: 502 });
+  await assert.rejects(ordersApi.detail('WW-1', 'tok-1', { quiet: true }), { status: 502 });
+  await assert.rejects(authApi.orders({ status: 'PENDING_PAYMENT', limit: 100 }, { quiet: true }), { status: 502 });
+  await assert.rejects(authApi.wishlist('vi', { quiet: true }), { status: 502 });
+  assert.equal(apiErrors.length, 0);
+
+  const errorPopupSource = fs.readFileSync(path.resolve(__dirname, '../src/components/ui/ErrorPopup.tsx'), 'utf8');
+  assert.match(errorPopupSource, /error\.status >= 500 \|\| error\.code === 'INVALID_RESPONSE'/);
+});

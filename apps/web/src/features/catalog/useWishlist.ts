@@ -14,7 +14,7 @@ async function loadIds(userId: string) {
   if (!inflight || cachedUserId !== userId) {
     cachedUserId = userId;
     inflight = authApi
-      .wishlist('vi')
+      .wishlist('vi', { quiet: true })
       .then(res => {
         cachedIds = new Set(res.data.map(p => p.id));
         return cachedIds;

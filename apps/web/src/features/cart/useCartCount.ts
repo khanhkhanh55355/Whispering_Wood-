@@ -23,7 +23,7 @@ export function useCartCount() {
     async function refresh() {
       if (loading) return;
       if (user?.role === 'MEMBER') {
-        try { const result = await ordersApi.cart(); if (active) setCount(result.data.items.reduce((sum, item) => sum + item.quantity, 0)); }
+        try { const result = await ordersApi.cart({ quiet: true }); if (active) setCount(result.data.items.reduce((sum, item) => sum + item.quantity, 0)); }
         catch { if (active) setCount(null); }
       } else if (active) setCount(readGuestCart().reduce((sum, item) => sum + item.quantity, 0));
     }

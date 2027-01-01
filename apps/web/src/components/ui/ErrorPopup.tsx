@@ -33,7 +33,8 @@ export function ErrorPopup({ error: supplied, onClose, addresses = [], onReplace
     EMAIL_NOT_CONFIGURED: ['serverError', 'emailDeliveryFailed'],
   };
   const copy = error ? mapping[error.code] : undefined;
-  return <Modal open={!!error} title={t(copy?.[0] ?? 'validationTitle')} onClose={close} closeLabel={t('close')}>
+  const fallbackTitle: MessageKey = error && (error.status >= 500 || error.code === 'INVALID_RESPONSE') ? 'serverError' : 'validationTitle';
+  return <Modal open={!!error} title={t(copy?.[0] ?? fallbackTitle)} onClose={close} closeLabel={t('close')}>
     <p role="alert">{copy ? t(copy[1]) : errorText(error)}</p>
     {error?.retryAfter && <p className="tabular-nums">{t('rateLimit')} ({error.retryAfter})</p>}
     <div className="ww-actions">
